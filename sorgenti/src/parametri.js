@@ -58,13 +58,25 @@ export const AUTO = {
   aiuto: { imbardata: 5200, tagliaGas: 0.62, slipMax: 2.6 },
 };
 
-// Le quattro superfici. picco = aderenza massima, scivola = quota che resta quando la gomma slitta.
+// Le superfici. picco = aderenza massima, scivola = quota che resta quando la gomma slitta.
 export const SUPERFICI = [
   { nome: 'asfalto', aderenza: 0.98, scivola: 0.80, slipPicco: 0.105, angoloPicco: 8.0, rotolamento: 0.014, scavo: 0.0, ruvido: 0.006, polvere: 0.05 },
   { nome: 'terra',   aderenza: 0.70, scivola: 0.86, slipPicco: 0.19,  angoloPicco: 12.5, rotolamento: 0.030, scavo: 0.01, ruvido: 0.014, polvere: 0.75 },
   { nome: 'sabbia',  aderenza: 0.55, scivola: 0.95, slipPicco: 0.34,  angoloPicco: 17.0, rotolamento: 0.082, scavo: 0.10, ruvido: 0.012, polvere: 1.0 },
   { nome: 'roccia',  aderenza: 0.82, scivola: 0.84, slipPicco: 0.13,  angoloPicco: 9.5, rotolamento: 0.022, scavo: 0.0, ruvido: 0.030, polvere: 0.28 },
+  { nome: 'sale',    aderenza: 0.84, scivola: 0.88, slipPicco: 0.15,  angoloPicco: 10.0, rotolamento: 0.016, scavo: 0.0, ruvido: 0.004, polvere: 0.45 },
 ];
+export const NS = SUPERFICI.length;
+
+/** Assi del mezzo, da davanti a dietro: quelli scritti in P.assi, oppure i due ricavati dalle voci semplici di sopra.
+ *  Ogni asse: z posizione, x metà carreggiata, r raggio ruota, largo mezza larghezza della gomma, inerzia della ruota, sterza (1 sì, 0 no, negativo = al contrario),
+ *  trazione (quota della coppia), freno (Nm per ruota), molla, compr, estens, barra, aderenza, attacco (altezza dell'attacco a riposo), su e giu (corsa). */
+export function assiDi(P) {
+  const S = P.sospensione || {}, R = P.ruota || {}, base = { finecorsa: S.finecorsa, r: R.raggio, inerzia: R.inerzia, largo: 0.12, sterza: 0, trazione: 0, freno: 0, barra: 0, aderenza: 1 };
+  if (P.assi) return P.assi.map(a => ({ ...base, ...S, ...a }));
+  return [{ ...base, largo: 0.118, z: P.passoAnt, x: P.carreggiataAnt, sterza: 1, freno: P.freni.ant, molla: S.mollaAnt, compr: S.compressAnt, estens: S.estensAnt, barra: S.barraAnt, aderenza: R.aderenzaAnt, attacco: S.attacco, su: S.corsaSu, giu: S.corsaGiu },
+    { ...base, largo: 0.143, z: P.passoPost, x: P.carreggiataPost, trazione: 1, freno: P.freni.post, molla: S.mollaPost, compr: S.compressPost, estens: S.estensPost, barra: S.barraPost, aderenza: R.aderenzaPost, attacco: S.attacco, su: S.corsaSu, giu: S.corsaGiu }];
+}
 
 export const PASSO = 1 / 120;  // passo fisso della fisica
 export const GRAVITA = 9.81;

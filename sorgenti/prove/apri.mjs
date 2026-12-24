@@ -1,11 +1,13 @@
-// Apre il gioco in un browser vero e dà alle prove gli attrezzi comuni.
-import { createRequire } from 'module';
-const { chromium } = createRequire(import.meta.url)('playwright'), PAGINA = new URL('../../index.html', import.meta.url).href;
+// Apre il gioco in un browser vero e dà alle prove gli attrezzi comuni. La pagina arriva da un piccolo server locale, come dal sito:
+// aperta dal disco (file://) Chromium ogni tanto perde la memoria della pagina quando la si ricarica.
+import { createRequire } from 'module'; import { createServer } from 'http'; import { readFileSync } from 'fs';
+const { chromium } = createRequire(import.meta.url)('playwright'), FILE = new URL('../../index.html', import.meta.url);
+let sito; const pagina = () => sito ||= new Promise(r => { const h = readFileSync(FILE), s = createServer((q, a) => { if (q.url !== '/') { a.statusCode = 404; return a.end(); } a.setHeader('content-type', 'text/html; charset=utf-8'); a.end(h); }); s.listen(0, '127.0.0.1', () => { s.unref(); r(`http://127.0.0.1:${s.address().port}/`); }); });
 
 export async function apri(nome, larg, alt, { tocco = false, qualita = 0, prima } = {}) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const x = await b.newContext({ viewport: { width: larg, height: alt }, deviceScaleFactor: 1, isMobile: tocco, hasTouch: tocco }), p = await x.newPage(), err = [], rete = []; let ko = 0;
-  p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text().slice(0, 500))); p.on('request', r => /^https?:/.test(r.url()) && rete.push(r.url()));
+  p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text().slice(0, 500))); const PAGINA = await pagina(); p.on('request', r => /^https?:/.test(r.url()) && r.url() !== PAGINA && !r.url().endsWith('/favicon.ico') && rete.push(r.url()));
   await p.addInitScript(q => { window.__fermaScala = true; if (!localStorage.getItem('ruggine.impostazioni')) localStorage.setItem('ruggine.impostazioni', JSON.stringify({ qualita: q })); }, qualita);
   if (prima) await p.addInitScript(prima); await p.goto(PAGINA); await p.waitForSelector('#avvio.pronto', { timeout: 90000 });
   const g = {

@@ -1,20 +1,21 @@
 // Collega il motore fisico Jolt al terreno e all'auto.
-export const LIV = { TERRENO: 0, ROCCIA: 1, OGGETTO: 2, AUTO: 3 };
+export const LIV = { TERRENO: 0, ROCCIA: 1, OGGETTO: 2, AUTO: 3, PALO: 4 }; // PALO: cose sottili, le ruote non ci salgono e la telecamera non se ne accorge
 
 export async function creaFisica(carica, terreno) {
   const J = await carica();
   const st = new J.JoltSettings();
-  st.mMaxWorkerThreads = 0; st.mMaxBodies = 1024; st.mMaxBodyPairs = 4096; st.mMaxContactConstraints = 2048;
-  const pf = new J.ObjectLayerPairFilterTable(4);
+  st.mMaxWorkerThreads = 0; st.mMaxBodies = 4096; st.mMaxBodyPairs = 4096; st.mMaxContactConstraints = 2048;
+  const pf = new J.ObjectLayerPairFilterTable(5);
   pf.EnableCollision(LIV.TERRENO, LIV.OGGETTO); pf.EnableCollision(LIV.TERRENO, LIV.AUTO);
   pf.EnableCollision(LIV.ROCCIA, LIV.OGGETTO); pf.EnableCollision(LIV.ROCCIA, LIV.AUTO);
+  pf.EnableCollision(LIV.PALO, LIV.OGGETTO); pf.EnableCollision(LIV.PALO, LIV.AUTO);
   pf.EnableCollision(LIV.OGGETTO, LIV.OGGETTO); pf.EnableCollision(LIV.OGGETTO, LIV.AUTO); pf.EnableCollision(LIV.AUTO, LIV.AUTO);
   const bpS = new J.BroadPhaseLayer(0), bpM = new J.BroadPhaseLayer(1);
-  const bpi = new J.BroadPhaseLayerInterfaceTable(4, 2);
+  const bpi = new J.BroadPhaseLayerInterfaceTable(5, 2);
   bpi.MapObjectToBroadPhaseLayer(0, bpS); bpi.MapObjectToBroadPhaseLayer(1, bpS);
-  bpi.MapObjectToBroadPhaseLayer(2, bpM); bpi.MapObjectToBroadPhaseLayer(3, bpM);
+  bpi.MapObjectToBroadPhaseLayer(4, bpS); bpi.MapObjectToBroadPhaseLayer(2, bpM); bpi.MapObjectToBroadPhaseLayer(3, bpM);
   st.mObjectLayerPairFilter = pf; st.mBroadPhaseLayerInterface = bpi;
-  st.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bpi, 2, pf, 4);
+  st.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bpi, 2, pf, 5);
   const jolt = new J.JoltInterface(st);
   return new Mondo(J, jolt, terreno);
 }
@@ -48,16 +49,17 @@ class Mondo {
     const J = this.J, s = new J.BoxShape(new J.Vec3(3000, 1, 3000), 0.05);
     this.corpo(s, 0, -1, 0, [0, 0, 0, 1], J.EMotionType_Static, LIV.TERRENO, b => { b.mFriction = 0.6; });
   }
+  /** Il terreno è diviso in piastrelle da 255 metri: crearne uno solo così grande costerebbe il doppio della memoria. */
   creaTerreno(t) {
-    const J = this.J, N = t.N, s = new J.HeightFieldShapeSettings();
-    s.mSampleCount = N; s.mBlockSize = 4; s.mBitsPerSample = 8;
-    s.mOffset.Set(-t.meta, 0, -t.meta); s.mScale.Set(t.passo, 1, t.passo);
-    s.mHeightSamples.resize(N * N);
-    const ptr = J.getPointer(s.mHeightSamples.data());
-    new Float32Array(J.HEAPF32.buffer, ptr, N * N).set(t.liscio);
-    const ris = s.Create(); if (ris.HasError()) throw new Error(ris.GetError().c_str());
-    this.corpo(ris.Get(), 0, 0, 0, [0, 0, 0, 1], J.EMotionType_Static, LIV.TERRENO, b => { b.mFriction = 0.55; b.mEnhancedInternalEdgeRemoval = true; });
-    J.destroy(s);
+    const J = this.J, N = t.N, n = 256, L = t.liscio;
+    for (let b = 0; (b + 1) * (n - 1) < N; b++) for (let a = 0; (a + 1) * (n - 1) < N; a++) {
+      const s = new J.HeightFieldShapeSettings(), i0 = a * (n - 1), j0 = b * (n - 1); s.mSampleCount = n; s.mBlockSize = 4; s.mBitsPerSample = 8;
+      s.mOffset.Set(i0 * t.passo - t.meta, 0, j0 * t.passo - t.meta); s.mScale.Set(t.passo, 1, t.passo); s.mHeightSamples.resize(n * n);
+      const H = new Float32Array(J.HEAPF32.buffer, J.getPointer(s.mHeightSamples.data()), n * n); for (let j = 0; j < n; j++) { const r = (j0 + j) * N + i0; H.set(L.subarray(r, r + n), j * n); }
+      const ris = s.Create(); if (ris.HasError()) throw new Error(ris.GetError().c_str());
+      this.corpo(ris.Get(), 0, 0, 0, [0, 0, 0, 1], J.EMotionType_Static, LIV.TERRENO, q => { q.mFriction = 0.55; q.mEnhancedInternalEdgeRemoval = true; });
+      J.destroy(s);
+    }
   }
   guscio(punti, raggio = 0.03) {
     const J = this.J, h = new J.ConvexHullShapeSettings(), v = new J.Vec3();
@@ -65,10 +67,19 @@ class Mondo {
     for (const p of punti) { v.Set(p[0], p[1], p[2]); h.mPoints.push_back(v); }
     J.destroy(v); return h;
   }
-  creaRoccia(punti, x, y, z, q) {
-    const J = this.J, r = this.guscio(punti).Create(); if (r.HasError()) throw new Error(r.GetError().c_str());
-    this.rocce++; return this.corpo(r.Get(), x, y, z, q, J.EMotionType_Static, LIV.ROCCIA, b => { b.mFriction = 0.7; });
+  /** Masso o palo. chiave: nome della forma, creata una volta sola e poi scalata (g: scala x, y, z). */
+  creaRoccia(chiave, punti, g, x, y, z, q, liv = LIV.ROCCIA) {
+    const J = this.J, F = this.forme || (this.forme = {}); let f = F[chiave]; if (!f) { const r = this.guscio(punti()).Create(); if (r.HasError()) throw new Error(r.GetError().c_str()); f = F[chiave] = r.Get(); f.AddRef(); }
+    let s = f; if (g) { const v = new J.Vec3(g[0], g[1], g[2]); s = new J.ScaledShape(f, v); J.destroy(v); }
+    this.rocce++; return this.corpo(s, x, y, z, q, J.EMotionType_Static, liv, b => { b.mFriction = 0.7; });
   }
+  /** Ostacolo fisso fatto di blocchi convessi (relitti, rampe, mezzi parcheggiati). Le ruote ci salgono sopra. */
+  creaFisso(gusci, x, y, z, q, attrito = 0.6, liv = LIV.ROCCIA) {
+    const J = this.J, comp = new J.StaticCompoundShapeSettings(), z0 = new J.Vec3(0, 0, 0), id = new J.Quat(0, 0, 0, 1); for (const g of gusci) comp.AddShapeShapeSettings(z0, id, this.guscio(g), 0);
+    const r = comp.Create(); if (r.HasError()) throw new Error(r.GetError().c_str());
+    this.rocce++; return this.corpo(r.Get(), x, y, z, q, J.EMotionType_Static, liv, b => { b.mFriction = attrito; });
+  }
+  togli(b) { const id = b.GetID(); this.bi.RemoveBody(id); this.bi.DestroyBody(id); }
   creaBidone(x, y, z, raggio, alto, massa) {
     const J = this.J, s = new J.CylinderShapeSettings(alto / 2, raggio, 0.02).Create().Get();
     const b = this.corpo(s, x, y, z, [0, 0, 0, 1], J.EMotionType_Dynamic, LIV.OGGETTO, c => {
@@ -80,12 +91,13 @@ class Mondo {
   creaCassa(P) {
     const J = this.J, comp = new J.StaticCompoundShapeSettings(), z0 = new J.Vec3(0, 0, 0), id = new J.Quat(0, 0, 0, 1);
     const basso = [], alto = [];
-    for (const s of [-1, 1]) {
+    if (!P.gusci) for (const s of [-1, 1]) {
       basso.push([s * 0.70, 0.27, 1.75], [s * 0.70, 0.27, -1.75], [s * 0.86, 0.42, 2.34], [s * 0.86, 0.48, -2.42], [s * 0.93, 0.62, 1.6], [s * 0.93, 0.62, -1.6],
         [s * 0.84, 0.80, 2.36], [s * 0.84, 0.86, -2.42], [s * 0.86, 0.94, 0.8], [s * 0.86, 0.97, -1.7]);
       alto.push([s * 0.80, 0.92, 0.75], [s * 0.80, 0.92, -1.75], [s * 0.60, 1.335, 0.02], [s * 0.60, 1.335, -0.75]);
     }
-    comp.AddShapeShapeSettings(z0, id, this.guscio(basso), 0); comp.AddShapeShapeSettings(z0, id, this.guscio(alto), 0);
+    // gusci: blocchi convessi che fanno da carrozzeria negli urti; ogni punto con x > 0 vale anche a destra
+    for (const g of P.gusci ? P.gusci.map(specchia) : [basso, alto]) comp.AddShapeShapeSettings(z0, id, this.guscio(g), 0);
     const pr = comp.Create(); if (pr.HasError()) throw new Error(pr.GetError().c_str());
     const c = pr.Get().GetCenterOfMass(), g = P.baricentro;
     const off = new J.Vec3(g[0] - c.GetX(), g[1] - c.GetY(), g[2] - c.GetZ());
@@ -126,7 +138,10 @@ class Mondo {
   avanza(dt) { this.jolt.Step(dt, 1); }
 }
 
+/** Completa un guscio specchiando i punti con x > 0. */
+export const specchia = g => g.flatMap(([x, y, z]) => x > 0 ? [[x, y, z], [-x, y, z]] : [[x, y, z]]);
+
 /** Piano infinito di una sola superficie: serve alle prove automatiche. */
 export function pianoDiProva(sup) {
-  return { altezza: () => 0, suolo: () => 0, normale: () => [0, 1, 0], superficie: (x, z, o) => { o[0] = o[1] = o[2] = o[3] = 0; o[sup] = 1; } };
+  return { altezza: () => 0, suolo: () => 0, normale: () => [0, 1, 0], superficie: (x, z, o) => { o[0] = o[1] = o[2] = o[3] = o[4] = 0; o[sup] = 1; } };
 }

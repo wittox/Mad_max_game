@@ -1,0 +1,102 @@
+// I posti da scoprire: costruzioni, mezzi parcheggiati, colonne di fumo che li segnalano, e i relitti lungo le strade.
+import * as T from 'three';
+import { U, ATMOSFERA } from './luce.js';
+import { SOLE } from './terreno.js';
+import { LIV } from './fisica.js';
+import { materialeLamiera, geo, creaFiamme, MezzoGrafica } from './mezzo_grafica.js';
+import { LUOGHI, OGGETTI } from './luoghi/tutti.js';
+import { mezzo } from './mezzi/tutti.js';
+import { caso } from './rumore.js';
+
+const giro = (rot, x, z) => { const c = Math.cos(rot), s = Math.sin(rot); return [x * c + z * s, z * c - x * s]; };
+const SOTTILI = new Set(['totem', 'cartello', 'traliccio']), VEDI = { traliccio: 950, serbatoio: 950, autobus: 700, container: 600, rampa: 550, relitto: 420, furgone: 450, totem: 380, cartello: 320, copertoni: 320 };
+
+/** Ombre lunghe di costruzioni, relitti e massi, disegnate una volta per tutte sul terreno: servono dove non arriva l'ombra precisa attorno all'auto. */
+export function stampaOmbre(t, cose) {
+  const N = t.N, M = t.meta, o = new Uint8Array(N * N).fill(255), [sx, sy, sz] = SOLE, L = t.liscio, alt = (x, z) => { const i = Math.max(0, Math.min(N - 1, Math.round(x + M))), j = Math.max(0, Math.min(N - 1, Math.round(z + M))); return L[j * N + i]; };
+  for (const { g, x, y, z, rot, scala = 1 } of cose) {
+    const n = g.p.length / 3, X = new Float32Array(n), Z = new Float32Array(n), c = Math.cos(rot) * scala, s = Math.sin(rot) * scala; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < n; i++) { const a = g.p[i * 3], b = g.p[i * 3 + 1] * scala, d = g.p[i * 3 + 2], wx = x + a * c + d * s, wz = z + d * c - a * s, wy = y + b; let u = wx, v = wz, k = 0; for (let q = 0; q < 3; q++) { k = Math.max(0, (wy - alt(u, v)) / sy); u = wx - sx * k; v = wz - sz * k; } X[i] = u + M; Z[i] = v + M; if (X[i] < x0) x0 = X[i]; if (X[i] > x1) x1 = X[i]; if (Z[i] < z0) z0 = Z[i]; if (Z[i] > z1) z1 = Z[i]; }
+    x0 = Math.max(1, Math.floor(x0) - 1); z0 = Math.max(1, Math.floor(z0) - 1); const w = Math.min(N - 2, Math.ceil(x1) + 1) - x0 + 1, h = Math.min(N - 2, Math.ceil(z1) + 1) - z0 + 1; if (w < 2 || h < 2) continue; const m = new Uint8Array(w * h * 4), W = w * 2, H = h * 2;
+    for (let q = 0; q < g.i.length; q += 3) { const a = g.i[q], b = g.i[q + 1], d = g.i[q + 2], ax = (X[a] - x0 + .5) * 2, az = (Z[a] - z0 + .5) * 2, bx = (X[b] - X[a]) * 2, bz = (Z[b] - Z[a]) * 2, dx = (X[d] - X[a]) * 2, dz = (Z[d] - Z[a]) * 2, k = Math.min(400, Math.ceil(Math.max(Math.hypot(bx, bz), Math.hypot(dx, dz), Math.hypot(bx - dx, bz - dz)) * 1.2)) || 1; for (let i = 0; i <= k; i++) for (let j = 0; i + j <= k; j++) { const u = (ax + (bx * i + dx * j) / k) | 0, v = (az + (bz * i + dz * j) / k) | 0; if (u >= 0 && v >= 0 && u < W && v < H) m[v * W + u] = 1; } }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const p = j * 2 * W + i * 2, k = m[p] + m[p + 1] + m[p + W] + m[p + W + 1]; if (k) { const id = (z0 + j) * N + x0 + i; o[id] = Math.min(o[id], 255 - k * 60); } }
+  }
+  const l = Math.hypot(sx, sz), ux = -sx / l, uz = -sz / l; // massi: un'ellisse allungata dalla parte opposta al sole
+  for (const r of t.rocce) { if (r.g < .8) continue; const lu = r.g * r.schiaccia * 1.25 * l / sy, x0 = Math.floor(Math.min(r.x, r.x + ux * lu) - r.g + M) - 1, x1 = Math.ceil(Math.max(r.x, r.x + ux * lu) + r.g + M) + 1, z0 = Math.floor(Math.min(r.z, r.z + uz * lu) - r.g + M) - 1, z1 = Math.ceil(Math.max(r.z, r.z + uz * lu) + r.g + M) + 1; for (let j = Math.max(0, z0); j <= Math.min(N - 1, z1); j++) for (let i = Math.max(0, x0); i <= Math.min(N - 1, x1); i++) { const a = i - M - r.x, b = j - M - r.z, q = Math.max(0, Math.min(1, (a * ux + b * uz) / lu)), d = Math.hypot(a - ux * lu * q, b - uz * lu * q), k = Math.max(0, Math.min(1, r.g * (1 - q * .45) + .5 - d)); if (k > 0) { const id = j * N + i; o[id] = Math.min(o[id], 255 - k * 225); } } }
+  return o;
+}
+
+/** Il materiale dei luoghi, più l'ombra del terreno calcolata in altezza (la cima di una torre resta al sole anche se la base è in ombra) e, per gli oggetti ripetuti, un colore per copia. */
+function materiale(tex, copie) {
+  const m = materialeLamiera(tex, 'luogo'), prima = m.onBeforeCompile;
+  m.onBeforeCompile = s => {
+    prima(s);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${copie ? 'attribute vec4 aIst;' : 'attribute float aBuio;'} varying float vSole;`)
+      .replace('#include <fog_vertex>', `#include <fog_vertex>\n{ vec4 w = vec4(transformed, 1.); ${copie ? 'w = instanceMatrix * w; vC *= mix(vec3(1.), aIst.rgb, step(aMat.w, .1)); vL.xz += instanceMatrix[3].xz * .37;' : ''} vSole = smoothstep(-.75, .05, (modelMatrix * w).y - ${copie ? 'aIst.w' : 'aBuio'}); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSole;').replace('#include <lights_fragment_begin>', () => T.ShaderChunk.lights_fragment_begin.replace('ombraMondo()', 'vSole'));
+  };
+  m.customProgramCacheKey = () => copie ? 'oggetti' : 'posti'; return m;
+}
+
+const PER = 26; // sbuffi per colonna: salgono tanto più in fretta quanto più sono larghi, così si toccano sempre e non sembrano palline in fila
+function creaFumi(posti, tex) { // fumo rosso da segnalazione: si vede da un chilometro e mezzo
+  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const O = [], K = []; posti.forEach((p, k) => { for (let i = 0; i < PER; i++) { O.push(p.fx, p.fy, p.fz, i / PER); K.push(k); } });
+  g.setAttribute('aO', new T.InstancedBufferAttribute(new Float32Array(O), 4)); g.setAttribute('aK', new T.InstancedBufferAttribute(new Float32Array(K), 1)); g.instanceCount = K.length; const acc = Array.from({ length: 8 }, () => 0);
+  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { ...U, uT: { value: tex }, uAcc: { value: acc } },
+    vertexShader: `attribute vec4 aO; attribute float aK; uniform float uTempo, uAcc[8]; varying vec2 vU, vQ; varying float vA, vRot, vT; varying vec3 vMondo;
+      void main(){ float t = fract(aO.w + uTempo * .021), k = aO.w * 97.; float r = 1.15 * exp(t * 2.65), h = (r - 1.15) * 6.9; vec3 p = aO.xyz + vec3(0., h, 0.) + vec3(1.1, 0., -.6) * pow(h / 105., 1.35) * 40. + vec3(sin(k), 0., cos(k * 1.7)) * r * .34;
+        vec4 c = viewMatrix * vec4(p, 1.); float d = -c.z, a = k + uTempo * .05 * sin(k * 3.), s = sin(a), o = cos(a); vRot = a; vQ = position.xy; c.xy += mat2(o, s, -s, o) * position.xy * r; float ti = floor(mod(k, 4.));
+        vU = (position.xy * .5 + .5) * .5 + vec2(mod(ti, 2.), floor(ti * .5)) * .5; vT = t; vA = uAcc[int(aK + .5)] * min(1., t * 9.) * pow(1. - t, .7) * smoothstep(6., 45., d); vMondo = transpose(mat3(viewMatrix)) * c.xyz; gl_Position = vA < .004 ? vec4(2., 2., 2., 1.) : projectionMatrix * c; }`,
+    fragmentShader: `varying vec2 vU, vQ; varying float vA, vRot, vT; varying vec3 vMondo; uniform sampler2D uT; ${ATMOSFERA}
+      void main(){ vec2 u = vec2(vU.x / 3., vU.y); float a = texture2D(uT, u + vec2(2. / 3., 0.)).r; a = smoothstep(.02, .8, a) * smoothstep(1., .25, length(vQ)) * vA * .72; if (a < .004) discard;
+        float R = texture2D(uT, u).r, A = texture2D(uT, u + vec2(1. / 3., 0.)).r; vec3 L = (viewMatrix * vec4(uSole, 0.)).xyz; float s = sin(-vRot), k = cos(-vRot); L.xy = mat2(k, s, -s, k) * L.xy; float l = (L.x > 0. ? R : 1. - R) * abs(L.x) + (L.y > 0. ? A : 1. - A) * abs(L.y); l /= abs(L.x) + abs(L.y) + .001;
+        vec3 c = mix(vec3(.62, .035, .018), vec3(.42, .075, .055), vT) * (vec3(2.4, 1.65, 1.1) * l + vec3(.42, .38, .37)); float dd = length(vMondo), f = 1. - exp(-dd * uFoschia * .55); c = mix(c, aria(vMondo), f); gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor = vec4(gl_FragColor.rgb * a, a); }` });
+  const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 28; o.userData.acc = acc; return o;
+}
+
+export class Posti {
+  /** G: { luoghi, oggetti } forme già calcolate; ao: ombre di contatto per nome; trovati: Set dei mezzi già presi */
+  constructor({ terreno, scena, fisica, tex, squadra, G, ao, trovati }) {
+    this.t = terreno; this.scena = scena; this.tex = tex; this.sq = squadra; this.ao = ao; this.trovati = trovati; this.cose = []; const q = new T.Quaternion(), su = new T.Vector3(0, 1, 0);
+    // luoghi
+    const mL = materiale(tex, false); this.luoghi = []; this.lista = [];
+    for (const p of terreno.posti) {
+      const def = LUOGHI[p.id], f = def && G.luoghi[p.id], m = mezzo(p.mezzo); let gr = null;
+      if (f) {
+        const o = geo(f, this.ombraDi(p.id, f)), n = f.p.length / 3, B = new Float32Array(n), b = p.buio; for (let i = 0; i < n; i++) { const [dx, dz] = giro(p.rot, f.p[i * 3], f.p[i * 3 + 2]), u = Math.max(0, Math.min(b.n - 1, Math.round(p.x + dx - b.x))), v = Math.max(0, Math.min(b.n - 1, Math.round(p.z + dz - b.z))); B[i] = b.A[v * b.n + u]; } o.setAttribute('aBuio', new T.BufferAttribute(B, 1));
+        gr = new T.Group(); gr.position.set(p.x, p.y, p.z); gr.rotation.y = p.rot; const w = new T.Mesh(o, mL); w.castShadow = w.receiveShadow = true; gr.add(w); if (def.fuochi) { const fi = creaFiamme(def.fuochi.map(q => ({ p: q.p, d: [0, 1, 0], r: q.r, l: q.l, quando: 'gas' }))); fi.userData.uF.set(0, 1, 0); gr.add(fi); } scena.add(gr); this.cose.push({ g: f, x: p.x, y: p.y, z: p.z, rot: p.rot });
+        if (fisica && def.gusci && def.gusci.length) { q.setFromAxisAngle(su, p.rot); fisica.creaFisso(def.gusci, p.x, p.y, p.z, [q.x, q.y, q.z, q.w]); }
+      }
+      if (!m) continue; const L = m.P.gusci ? Math.max(...m.P.gusci.flat().map(v => Math.abs(v[2]))) : 2.4, s = (def && def.segnale) || [p.raggio * .42, 0, -p.raggio * .30], [fx, fz] = giro(p.rot, s[0], s[2]);
+      this.lista.push({ ...p, def: m, raggioPresa: L + 4.2, fx: p.x + fx, fy: terreno.altezza(p.x + fx, p.z + fz) + s[1], fz: p.z + fz, gr });
+    }
+    if (this.lista.length) { this.fumi = creaFumi(this.lista, tex.sbuffi); scena.add(this.fumi); this.lista.forEach((p, k) => { this.fumi.userData.acc[k] = trovati.has(p.mezzo) ? 0 : 1; }); }
+    // oggetti ripetuti
+    const mO = materiale(tex, true), r = caso(515), e = new T.Euler(), pos = new T.Vector3(), sc = new T.Vector3(), TINTE = [[1, 1, 1], [1.5, .9, .7], [.7, .95, 1.15], [1.2, 1.15, .8], [.75, .7, .7], [.8, 1.05, .8]]; this.gruppi = [];
+    for (const nome in OGGETTI) {
+      const def = OGGETTI[nome], f = G.oggetti[nome], L = terreno.oggetti.filter(o => o.tipo === nome); if (!f || !L.length) continue; const g = geo(f, this.ombraDi('ogg_' + nome, f)), I = new T.InstancedMesh(g, mO, L.length), D = new Float32Array(L.length * 4), aI = new T.InstancedBufferAttribute(D, 4); aI.setUsage(T.DynamicDrawUsage); g.setAttribute('aIst', aI); I.count = 0; I.castShadow = I.receiveShadow = true; I.frustumCulled = false; scena.add(I);
+      const V = L.map((o, i) => { const n = SOTTILI.has(nome) || nome === 'serbatoio' ? [0, 1, 0] : terreno.normale(o.x, o.z); const rot = o.rot; q.setFromUnitVectors(su, pos.set(n[0], n[1], n[2])).multiply(new T.Quaternion().setFromAxisAngle(su, rot)); const s = o.scala || 1, y = o.y; const m = new T.Matrix4().compose(pos.set(o.x, y, o.z), q, sc.set(s, s, s)); this.cose.push({ g: f, x: o.x, y, z: o.z, rot, scala: s }); if (fisica && def.gusci && def.gusci.length) fisica.creaFisso(def.gusci, o.x, y, o.z, [q.x, q.y, q.z, q.w], .6, SOTTILI.has(nome) ? LIV.PALO : LIV.ROCCIA); return { m, x: o.x, z: o.z, c: [...TINTE[(r() * TINTE.length) | 0].map(v => v * (.85 + r() * .3)), o.buio ?? -1e3] }; });
+      this.gruppi.push({ I, aI, V, raggio: VEDI[nome] || 400 });
+    }
+    void e;
+  }
+  ombraDi(nome, f) { const a = this.ao[nome]; if (a && a.length !== f.p.length / 3) { console.warn('ombre di contatto da rifare:', nome); return null; } return a || null; }
+  /** Il mezzo parcheggiato si costruisce quando ci si avvicina: i conti li fa la squadra, qui resta solo il montaggio. */
+  async parcheggia(p) {
+    p.inCorso = true; try { if (!p.def._g) p.def._g = await this.sq.fai('mezzo', p.def.id); if (this.trovati.has(p.mezzo)) return; const m = p.graf = new MezzoGrafica(p.def, this.tex, this.ao[p.def.id] || null, this.scena); m.g.position.set(p.x, this.t.altezza(p.x, p.z), p.z); m.g.rotation.y = p.rot; m.matC.u.uPolvere.value = .62; m.matR.u.uPolvere.value = .75; m.matC.u.uFari.value = 0; } catch (e) { console.warn('mezzo non costruito:', p.mezzo, e); p.guasto = true; }
+  }
+  togli(p) { if (p.graf) { p.graf.elimina(); p.graf = null; } const k = this.lista.indexOf(p); if (this.fumi) this.fumi.userData.acc[k] = Math.min(this.fumi.userData.acc[k], .999); }
+  /** -> il posto del mezzo appena raggiunto, oppure null */
+  aggiorna(dt, x, z, cam, dett, tick) {
+    let preso = null;
+    this.lista.forEach((p, k) => {
+      const d = Math.hypot(p.x - x, p.z - z), t = this.trovati.has(p.mezzo); if (t) { const a = this.fumi.userData.acc; a[k] = Math.max(0, a[k] - dt * .25); if (p.graf) this.togli(p); return; }
+      if (d < 430 && !p.inCorso && !p.guasto) this.parcheggia(p); if (p.graf) p.graf.g.visible = d < 235 * dett; if (d < p.raggioPresa) preso = p; // più lontano di così sarebbe un puntino
+    });
+    if (tick % 6 === 0) { const d = cam.getWorldDirection(this._d || (this._d = new T.Vector3())), lato = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * .00873) * cam.aspect) + .35)); for (const { I, aI, V, raggio } of this.gruppi) { let n = 0; for (const o of V) { const a = o.x - cam.position.x, b = o.z - cam.position.z, q = Math.hypot(a, b); if (q > raggio * dett || (q > 70 && a * d.x + b * d.z < q * lato)) continue; I.setMatrixAt(n, o.m); aI.setXYZW(n++, ...o.c); } I.count = n; I.visible = n > 0; I.instanceMatrix.needsUpdate = aI.needsUpdate = true; } }
+    return preso;
+  }
+}

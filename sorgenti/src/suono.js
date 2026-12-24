@@ -2,22 +2,34 @@
 import { caso } from './rumore.js';
 const FS = 32000, lim = (x, a, b) => Math.max(a, Math.min(b, x));
 export const REGIMI = [780, 1300, 2050, 3000, 4100, 5300];
-
-/** V8 a croce: otto scoppi ogni due giri, irregolari su ciascuna bancata: da lì viene il borbottio. */
-export function campioneMotore(giri, carico, seme) {
-  const r = caso(seme), ciclo = 120 / giri, nc = Math.max(4, Math.round(1.15 / ciclo)), n = Math.round(ciclo * nc * FS), out = new Float32Array(n), acc = [0, 90, 180, 270, 360, 450, 540, 630], banca = [0, 1, 1, 0, 1, 0, 0, 1];
-  const E = [new Float32Array(n), new Float32Array(n)], N = new Float32Array(n), cil = acc.map(() => 1 + (r() - .5) * .22);
-  for (let c = 0; c < nc; c++) for (let k = 0; k < 8; k++) {
-    const t0 = ((c + acc[k] / 720) * ciclo + (r() - .5) * .00035) * FS, a = cil[k] * (1 + (r() - .5) * (carico ? .16 : .55)) * (carico ? 1 : .42), at = (carico ? .0011 : .0020) * FS, de = (.0052 + .004 * (780 / giri)) * FS, L = Math.min(n, de * 7) | 0;
+const regolari = n => Array.from({ length: n }, (_, i) => [720 / n * i, i % 2]), CROCE = [0, 1, 1, 0, 1, 0, 0, 1].map((b, i) => [i * 90, b]);
+/** Una voce per mezzo. scoppi: [angolo su due giri, bancata]; tubi: metri di scarico; cupo: risonanza della cassa; coda: durata dello scoppio; taglio: filtro sotto gas e in rilascio; batte: ticchettio da diesel.
+ *  CROCE è il V8 all'americana: scoppi irregolari su ciascuna bancata, da lì viene il borbottio. */
+export const VOCI = {
+  ruggine: {},
+  toro: { scoppi: regolari(12), regimi: [520, 850, 1300, 1900, 2700, 3500], tubi: [3.5, 4.3], cupo: 60, coda: 1.7, taglio: [950, .55, 430, .20], aria: 1.2, batte: .25, forte: 1.1, fischio: { tipo: 'compressore', da: 180, a: 1650, v: .040 } },
+  stambecco: { scoppi: regolari(8), regimi: [760, 1300, 2100, 3100, 4300, 5500], tubi: [1.25, 1.5], cupo: 150, coda: .95, taglio: [2500, .60, 1000, .25], aria: 1.5 },
+  mammut: { scoppi: regolari(16), regimi: [480, 700, 980, 1320, 1680, 2050], tubi: [5.4, 6.3], cupo: 41, coda: 2.3, taglio: [800, .55, 380, .20], aria: 1.3, batte: .6, forte: 1.25, fischio: { tipo: 'turbo', da: 700, a: 3300, v: .034 } },
+  scorpione: { scoppi: [[0, 0], [90, 1], [240, 0], [330, 1], [480, 0], [570, 1]], regimi: [950, 1700, 2800, 4200, 5600, 6900], tubi: [1.05, 1.2], cupo: 185, coda: .8, taglio: [3000, .50, 1200, .30], aria: 1.1 },
+  cerasta: { regimi: [820, 1400, 2200, 3300, 4600, 6000], tubi: [1.9, 2.25], cupo: 118, taglio: [1900, .55, 800, .22], fischio: { tipo: 'turbina', da: 900, a: 3900, v: .045 }, getto: 1 },
+  ariete: { regimi: [620, 1000, 1600, 2400, 3400, 4800], tubi: [2.9, 3.6], cupo: 76, coda: 1.35, taglio: [1300, .52, 580, .20], aria: 1.1, forte: 1.08, fischio: { tipo: 'compressore', da: 220, a: 2100, v: .026 } },
+};
+export function campioneMotore(giri, carico, seme, voce = {}) {
+  const V = { scoppi: CROCE, tubi: [2.35, 2.75], cupo: 105, coda: 1, taglio: [1500, .55, 700, .22], aria: 1, batte: 0, ...voce }, NC = V.scoppi.length, forza = Math.sqrt(8 / NC);
+  const r = caso(seme), ciclo = 120 / giri, nc = Math.max(4, Math.round(1.15 / ciclo)), n = Math.round(ciclo * nc * FS), out = new Float32Array(n), acc = V.scoppi.map(q => q[0]), banca = V.scoppi.map(q => q[1]);
+  const E = [new Float32Array(n), new Float32Array(n)], N = new Float32Array(n), cil = acc.map(() => (1 + (r() - .5) * .22) * forza);
+  for (let c = 0; c < nc; c++) for (let k = 0; k < NC; k++) {
+    const t0 = ((c + acc[k] / 720) * ciclo + (r() - .5) * .00035) * FS, a = cil[k] * (1 + (r() - .5) * (carico ? .16 : .55)) * (carico ? 1 : .42), at = (carico ? .0011 : .0020) * FS, de = (.0052 + .004 * Math.min(1.6, 780 / giri)) * V.coda * FS, L = Math.min(n, de * 7) | 0;
     for (let i = 0; i < L; i++) { const j = (Math.floor(t0) + i + n) % n, x = i / de, y = (1 - Math.exp(-i / at)) * Math.exp(-x) * (1 - x * .55); E[banca[k]][j] += y * a; N[j] += Math.exp(-i / (de * .8)) * a; }
+    if (V.batte) { const f = 6.28 * (1500 + r() * 900) / FS, d = .0016 * FS, A = V.batte * a * .5 * (.6 + r() * .8); for (let i = 0; i < d * 6; i++) E[banca[k]][(Math.floor(t0) + i + n) % n] += A * Math.sin(i * f) * Math.exp(-i / d); }
   }
   // due tubi di scarico di lunghezza diversa (eco negativa), filtro marmitta, saturazione
-  const D = [Math.round(FS * 2 * 2.35 / 480), Math.round(FS * 2 * 2.75 / 480)], B = D.map(d => new Float32Array(d)), P = [0, 0], lpF = 1 - Math.exp(-6.28 * (carico ? 1500 + giri * .55 : 700 + giri * .22) / FS); let l1 = 0, l2 = 0, hp = 0, pr = 0, nb = 0, nl = 0, b1 = 0, b2 = 0;
+  const D = V.tubi.map(l => Math.round(FS * 2 * l / 480)), B = D.map(d => new Float32Array(d)), P = [0, 0], lpF = 1 - Math.exp(-6.28 * (carico ? V.taglio[0] + giri * V.taglio[1] : V.taglio[2] + giri * V.taglio[3]) / FS); let l1 = 0, l2 = 0, hp = 0, pr = 0, nb = 0, nl = 0, b1 = 0, b2 = 0;
   const W = new Float32Array(n); for (let i = 0; i < n; i++) W[i] = r() * 2 - 1; // stesso rumore a ogni passata: cosi' il campione si richiude senza schiocco
-  const fb = 6.28 * (105 + giri * .012) / FS, q = .985;
+  const fb = 6.28 * (V.cupo + giri * .012) / FS, q = .985;
   for (let g = 0; g < 3; g++) for (let i = 0; i < n; i++) {
     let s = 0; for (let b = 0; b < 2; b++) { const o = B[b][P[b]], x = E[b][i] - o * .56; B[b][P[b]] = x * .7 + (B[b][(P[b] + 1) % D[b]]) * .3; P[b] = (P[b] + 1) % D[b]; s += x; }
-    const w = W[i]; nb += (w - nb) * .42; nl += (nb - nl) * .05; s += (nb - nl) * N[i] * (carico ? .55 + giri / 9000 : .18) + (nb - nl) * (carico ? .06 : .035);
+    const w = W[i]; nb += (w - nb) * .42; nl += (nb - nl) * .05; s += ((nb - nl) * N[i] * (carico ? .55 + giri / 9000 : .18) + (nb - nl) * (carico ? .06 : .035)) * V.aria;
     b1 += fb * b2; b2 += fb * (s * .22 - b1 - b2 * (1 - q) * 14); s += b1 * .9;                // risonanza della cassa
     l1 += lpF * (s - l1); l2 += lpF * (l1 - l2); let y = l2 * .72 + l1 * .28; hp += .0045 * (y - hp); y -= hp; y = Math.tanh(y * (carico ? 1.5 : 1.0)); pr = y; if (g === 2) out[i] = y;
   }
@@ -31,8 +43,10 @@ const somma = (...L) => { const o = new Float32Array(L[0][0].length); for (const
 function sassetti(s, quanti, fa, fb, seme) { const r = caso(seme), o = new Float32Array(s * FS | 0); for (let k = 0; k < quanti; k++) { const p = (r() * o.length) | 0, f = 6.28 * (fa + (fb - fa) * r()) / FS, d = (.0012 + r() * .005) * FS, a = Math.pow(r(), 2.5); for (let i = 0; i < d * 6; i++) o[(p + i) % o.length] += a * Math.sin(i * f) * Math.exp(-i / d); } return o; }
 function modi(s, L, seme, rum) { const r = caso(seme), o = new Float32Array(s * FS | 0); for (const [f, a, d] of L) { const w = 6.28318 * f / FS, ph = r() * 6; for (let i = 0; i < o.length; i++) o[i] += a * Math.sin(i * w + ph) * Math.exp(-i / (d * FS)); } if (rum) { let l = 0; for (let i = 0; i < o.length; i++) { l += (r() * 2 - 1 - l) * rum[1]; o[i] += l * rum[0] * Math.exp(-i / (rum[2] * FS)); } } for (let i = 0; i < 40; i++) o[i] *= i / 40; return norma(o, 1.1); }
 
+/** I 12 campioni del motore di un mezzo. */
+export function voceDi(id) { const S = {}, V = VOCI[id] || {}; (V.regimi || REGIMI).forEach((g, i) => { S['gas' + i] = campioneMotore(g, 1, 10 + i, V); S['ril' + i] = campioneMotore(g, 0, 40 + i, V); }); return S; }
 export function tuttiISuoni() { // nome -> Float32Array a 32 kHz
-  const S = {}; REGIMI.forEach((g, i) => { S['gas' + i] = campioneMotore(g, 1, 10 + i); S['ril' + i] = campioneMotore(g, 0, 40 + i); });
+  const S = {};
   const m = 6400; const w = bianco(2.6, 1), w2 = bianco(2.6, 2);
   S.asfalto = norma(ciclico(somma([filtra(w, 'b', 190, .6), 1], [filtra(w2, 'b', 720, .7), .38], [filtra(w, 'b', 1500, .8), .10]), m), .8);
   S.terra = norma(ciclico(somma([filtra(w, 'b', 260, .5), .7], [filtra(w2, 'b', 1500, .5), .30], [filtra(sassetti(2.6, 900, 700, 3600, 5), 'l', 5200), .75]), m), .8);
@@ -48,30 +62,43 @@ export function tuttiISuoni() { // nome -> Float32Array a 32 kHz
   S.bidone = modi(1.0, [[176, 1, .16], [293, .8, .22], [418, .55, .25], [702, .4, .20], [1015, .3, .15], [1490, .15, .1]], 7, [1.5, .4, .02]);
   for (let k = 0; k < 3; k++) S['sasso' + k] = modi(.12, [[640 + k * 410, 1, .010], [1420 + k * 530, .6, .012], [290 + k * 60, .5, .02]], 20 + k, [1.2, .6, .005]);
   S.sfiato = modi(.28, [[96, 1, .03], [71, .8, .05]], 30, [3.5, .5, .035]);
+  S.getto = norma(ciclico(somma([filtra(w, 'b', 240, .4), 1], [filtra(w2, 'b', 1100, .35), .55], [filtra(w, 'l', 90), .9]), m), .9);
+  S.trovato = modi(2.6, [[73.4, 1, .9], [110, .8, .8], [146.8, .7, .7], [220, .35, .5], [293.7, .22, .4], [440, .10, .3]], 31, [1.4, .12, .10]);
   return S;
 }
 
 /** Se il browser non dà l'audio si gioca lo stesso, in silenzio. */
-export const MUTO = { c: { suspend: async () => {}, resume: async () => {} }, carica() {}, attiva() {}, volume() {}, aggiorna(dt, v) { for (const o of v.ruote) o.colpo = 0; } };
+export const MUTO = { c: { suspend: async () => {}, resume: async () => {} }, carica() {}, mezzo() {}, uno() {}, attiva() {}, volume() {}, aggiorna(dt, v) { for (const o of v.ruote) o.colpo = 0; } };
 
 export class Suono {
   constructor(vol) { const A = window.AudioContext || window.webkitAudioContext; this.c = new A({ latencyHint: 'interactive' }); this.pronto = false; const c = this.c; this.master = c.createGain(); this.master.gain.value = 0; this.vol = vol; const k = c.createDynamicsCompressor(); k.threshold.value = -15; k.ratio.value = 4; k.attack.value = .004; k.release.value = .18; this.master.connect(k).connect(c.destination); this.fuori = c.createBiquadFilter(); this.fuori.type = 'lowpass'; this.fuori.frequency.value = 9000; this.fuori.connect(this.master); }
-  carica(S) {
-    const c = this.c; this.b = {}; for (const k in S) { const b = c.createBuffer(1, S[k].length, FS); b.copyToChannel(S[k], 0); this.b[k] = b; }
-    const t0 = c.currentTime + .05, loop = (n, d = this.fuori, vel = 1, da = Math.random() * .3) => { const s = c.createBufferSource(); s.buffer = this.b[n]; s.loop = true; s.playbackRate.value = vel; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(d); s.start(t0, da); return { s, g: g.gain, r: s.playbackRate }; };
+  buffer(a) { const b = this.c.createBuffer(1, a.length, FS); b.copyToChannel(a, 0); return b; }
+  anello(b, d, vel, t0, da) { const c = this.c, s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = vel; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(d); s.start(t0, da); return { s, g: g.gain, r: s.playbackRate }; }
+  carica(S) { // suoni comuni a tutti i mezzi
+    this.b = {}; for (const k in S) this.b[k] = this.buffer(S[k]); const t0 = this.c.currentTime + .05;
+    this.L = {}; for (const n of ['asfalto', 'terra', 'sabbia', 'roccia', 'stridio', 'scivola', 'vento', 'brezza', 'striscia', 'getto']) this.L[n] = this.anello(this.b[n], this.fuori, 1, t0, Math.random() * .3); this.tA = 0; this.st = 0; this.voci = {};
+  }
+  /** Cambia motore: S sono i 12 campioni di voceDi(id). */
+  mezzo(id, S) {
+    if (!this.L) return; const c = this.c, V = this.V = VOCI[id] || {}, R = this.R = V.regimi || REGIMI, B = this.voci[id] || (this.voci[id] = Object.fromEntries(Object.entries(S).map(([k, a]) => [k, this.buffer(a)])));
+    if (this.mot) { const m = this.mot, G = this.G, F = this.F; m.gain.setTargetAtTime(0, c.currentTime, .06); setTimeout(() => { for (const g of G) for (const x of g) x.s.stop(); if (F) for (const o of F.o) o.stop(); m.disconnect(); }, 500); }
     // I campioni del motore partono insieme e girano sempre in fase, scoppio su scoppio: se no, sfumando, a bassi giri si cancellano fra loro.
     // vel[i] * giri = velocità di lettura; il rapporto toglie l'arrotondamento della lunghezza, che li farebbe sfasare in qualche minuto.
-    this.vel = REGIMI.map((R, i) => { const L = this.b['gas' + i].length, ciclo = 120 / R * FS; return L / (Math.round(L / ciclo) * ciclo) / R; });
-    this.mot = c.createGain(); this.mot.gain.value = .95; this.mot.connect(this.fuori); this.G = REGIMI.map((_, i) => ['gas', 'ril'].map(n => loop(n + i, this.mot, 900 * this.vel[i], 0))); this.L = {}; for (const n of ['asfalto', 'terra', 'sabbia', 'roccia', 'stridio', 'scivola', 'vento', 'brezza', 'striscia']) this.L[n] = loop(n); this.gr = 900; this.ca = 0; this.pronto = true; this.tA = 0; this.st = 0;
+    this.vel = R.map((r, i) => { const L = B['gas' + i].length, ciclo = 120 / r * FS; return L / (Math.round(L / ciclo) * ciclo) / r; }); const g0 = this.gr = R[0] * 1.15, t0 = c.currentTime + .05;
+    this.mot = c.createGain(); this.mot.gain.value = .95 * (V.forte || 1); this.mot.connect(this.fuori); this.G = R.map((_, i) => ['gas', 'ril'].map(n => this.anello(B[n + i], this.mot, g0 * this.vel[i], t0, 0))); this.ca = 0; this.pronto = true; this.F = null; this.gira = 0;
+    if (V.fischio) { const g = c.createGain(); g.gain.value = 0; g.connect(this.mot); const o = [1, 1.503].map((k, i) => { const x = c.createOscillator(); x.type = i ? 'sine' : 'triangle'; x.frequency.value = V.fischio.da * k; x.connect(g); x.start(); return x; }); this.F = { o, g: g.gain }; }
   }
   attiva() { if (this.c.state !== 'running') this.c.resume().catch(() => {}); }
   volume(v) { this.vol = v; }
   uno(n, vol, rate = 1, pan = 0) { if (!this.pronto || vol < .01 || this.c.state !== 'running') return; const c = this.c, s = c.createBufferSource(); s.buffer = this.b[n]; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = Math.min(1.4, vol); let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = lim(pan, -1, 1); o = o.connect(p); } o.connect(this.fuori); s.start(); }
   aggiorna(dt, v, urti, dentro, muto) {
     if (!this.pronto) return; const t = this.c.currentTime, set = (p, x, k = .035) => p.setTargetAtTime(x, t, k); set(this.master.gain, muto ? 0 : this.vol, .08); set(this.fuori.frequency, dentro ? 2400 : 11000, .1);
-    this.gr += (v.giri - this.gr) * Math.min(1, dt * 22); this.ca += (lim(v.gasEff * 1.15, 0, 1) - this.ca) * Math.min(1, dt * 12); const g = lim(this.gr, 500, 6200), R = REGIMI; let i = 0; while (i < R.length - 2 && g > R[i + 1]) i++; const x = lim(Math.log(g / R[i]) / Math.log(R[i + 1] / R[i]), 0, 1), forte = .50 + .42 * lim((g - 700) / 4500, 0, 1);
+    const R = this.R, F = this.V.fischio; this.gr += (v.giri - this.gr) * Math.min(1, dt * 22); this.ca += (lim(v.gasEff * 1.15, 0, 1) - this.ca) * Math.min(1, dt * 12); const g = lim(this.gr, R[0] * .64, R[5] * 1.17); let i = 0; while (i < R.length - 2 && g > R[i + 1]) i++; const x = lim(Math.log(g / R[i]) / Math.log(R[i + 1] / R[i]), 0, 1), forte = .50 + .42 * lim((g - R[0]) / (R[5] - R[0]), 0, 1);
     this.G.forEach((G, k) => { const a = k === i ? Math.cos(x * 1.5708) : k === i + 1 ? Math.sin(x * 1.5708) : 0; set(G[0].g, a * Math.sqrt(this.ca) * forte); set(G[1].g, a * Math.sqrt(1 - this.ca * .92) * forte * .8); set(G[0].r, g * this.vel[k], .02); set(G[1].r, g * this.vel[k], .02); });
-    const S = [0, 0, 0, 0]; let te = 0, str = 0, sci = 0, am = 0; for (const o of v.ruote) { if (o.aTerra) { te++; for (let k = 0; k < 4; k++) S[k] += o.sup[k] / 4; const s = lim((o.slip - .92) * .85, 0, 1) * lim(o.vScorr / 4, 0, 1) * lim(o.carico / 4500, 0, 1.4), d = o.sup[0] + o.sup[3] * .45; str += s * d; sci += lim(o.vScorr / 9, 0, 1) * (1 - d); } if (o.colpo > am) am = o.colpo; o.colpo = 0; }
+    // compressore: segue i giri; turbo: segue il gas in ritardo; turbina: segue la spinta
+    if (F) { const giri = lim(this.gr / R[5], 0, 1.1), sp = v.spinta || 0, b = F.tipo === 'compressore' ? giri : F.tipo === 'turbo' ? giri * (.25 + .75 * this.ca) : .18 * giri + .82 * sp; this.gira += (b - this.gira) * Math.min(1, dt * (F.tipo === 'compressore' ? 14 : 1.8)); const f = F.da + (F.a - F.da) * this.gira; this.F.o.forEach((o, k) => set(o.frequency, f * [1, 1.503][k], .03)); set(this.F.g, F.v * this.gira * (F.tipo === 'compressore' ? .35 + .65 * this.ca : 1), .05); }
+    { const sp = v.spinta || 0; set(this.L.getto.g, sp * .75, .06); set(this.L.getto.r, .7 + sp * .5, .1); }
+    const S = [0, 0, 0, 0], nr = v.ruote.length || 4; let te = 0, str = 0, sci = 0, am = 0; for (const o of v.ruote) { if (o.aTerra) { te++; for (let k = 0; k < 4; k++) S[k] += o.sup[k] / nr; const sl = o.sup[4]; S[0] += sl * .5 / nr; S[1] += sl * .45 / nr; const s = lim((o.slip - .92) * .85, 0, 1) * lim(o.vScorr / 4, 0, 1) * lim(o.carico / (v.Fz0 * 1.08), 0, 1.4), d = o.sup[0] + o.sup[3] * .45; str += s * d * 4 / nr; sci += lim(o.vScorr / 9, 0, 1) * (1 - d) * 4 / nr; } if (o.colpo > am) am = o.colpo; o.colpo = 0; }
     const k = v.kmh, vv = lim(k / 95, 0, 1), L = this.L; ['asfalto', 'terra', 'sabbia', 'roccia'].forEach((n, j) => { set(L[n].g, S[j] * Math.pow(vv, .8) * [.40, .50, .46, .55][j], .06); set(L[n].r, .62 + .55 * lim(k / 130, 0, 1.3), .08); });
     set(L.stridio.g, lim(str * .42, 0, .55), .045); set(L.stridio.r, .86 + .22 * lim(str, 0, 1.2) + .08 * lim(k / 120, 0, 1), .08); set(L.scivola.g, lim(sci * .34, 0, .6), .05); set(L.scivola.r, .8 + .4 * lim(sci / 3, 0, 1), .08); set(L.vento.g, Math.pow(k / 170, 1.8) * .55 * (dentro ? 1.3 : 1), .1); set(L.vento.r, .7 + k / 260, .1); set(L.brezza.g, .055 * (1 + .5 * Math.sin(t * .31) * Math.sin(t * .13)), .4);
     this.tA -= dt; if (am > .22 && this.tA <= 0) { this.uno('ammo', lim(am * .38, .05, .9), .85 + Math.random() * .3); if (am > .9 && Math.random() < .5) this.uno('cigolio', lim(am * .10, 0, .25), .8 + Math.random() * .5); this.tA = .085; }

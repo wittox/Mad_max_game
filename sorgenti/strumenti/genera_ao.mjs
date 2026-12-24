@@ -1,9 +1,20 @@
-// Ombre di contatto (AO) dell'auto, calcolate una volta e salvate in dati/ao.bin
-import * as T from 'three'; import { MeshBVH } from 'three-mesh-bvh'; import { writeFileSync } from 'fs';
-import { creaAuto, creaRuota } from '../src/modello_auto.js'; import { caso } from '../src/rumore.js';
-const g = creaAuto(), n = g.p.length / 3, r = caso(5), P = [...g.p], I = [...g.i];
-for (const [z, w, x] of [[1.42, 0, .775], [1.42, 0, -.775], [-1.42, 1, .785], [-1.42, 1, -.785]]) { const q = creaRuota(!!w), b = P.length / 3; for (let i = 0; i < q.p.length; i += 3) P.push(q.p[i] * Math.sign(x) + x, q.p[i + 1] + .345, q.p[i + 2] + z); for (const k of q.i) I.push(k + b); }
-{ const b = P.length / 3; P.push(-6, 0, -6, -6, 0, 6, 6, 0, 6, 6, 0, -6); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
-const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); geo.setIndex(I); const bvh = new MeshBVH(geo), ray = new T.Ray(), out = new Uint8Array(n), K = 96, N = new T.Vector3(), D = new T.Vector3();
-for (let i = 0; i < n; i++) { N.set(g.n[i * 3], g.n[i * 3 + 1], g.n[i * 3 + 2]).normalize(); let s = 0; for (let k = 0; k < K; k++) { const a = 6.28318 * r(), z = 2 * r() - 1, q = Math.sqrt(1 - z * z); D.set(q * Math.cos(a), q * Math.sin(a), z).add(N).normalize(); ray.origin.set(g.p[i * 3], g.p[i * 3 + 1], g.p[i * 3 + 2]).addScaledVector(N, .006); ray.direction.copy(D); const h = bvh.raycastFirst(ray, T.DoubleSide, 0, 2.2); s += h ? Math.min(1, h.distance / 2.2) * .75 : 1; } out[i] = 255 * s / K; }
-writeFileSync(new URL('../dati/ao.bin', import.meta.url), out); console.log('AO', n, 'vertici, media', (out.reduce((a, b) => a + b) / n / 255).toFixed(2));
+// Calcola le ombre di contatto e le salva in dati/ao_<nome>.bin: node strumenti/genera_ao.mjs [nome ...]   (due processi alla volta)
+// Nomi: gli id dei mezzi, gli id dei luoghi, ogg_<nome> per gli oggetti. Senza nomi li rifà tutti.
+// Va rifatto ogni volta che cambia la forma di qualcosa (il gioco avvisa se non combaciano). Poi riscrive src/dati.js.
+import { readdirSync, writeFileSync, existsSync } from 'fs'; import { spawn } from 'child_process'; import { fileURLToPath } from 'url'; import { calcolaAO } from './ao.mjs';
+import { MEZZI } from '../src/mezzi/tutti.js'; import { LUOGHI, OGGETTI } from '../src/luoghi/tutti.js';
+const dati = new URL('../dati/', import.meta.url), cosa = { ...Object.fromEntries(MEZZI.map(m => [m.id, [m, 96, 2.2]])), ...Object.fromEntries(Object.values(LUOGHI).map(l => [l.id, [l, 64, 4.5]])), ...Object.fromEntries(Object.entries(OGGETTI).map(([k, o]) => ['ogg_' + k, [o, 64, 3]])) }, arg = process.argv.slice(2);
+if (arg[0] === '--uno') { const [def, K, lontano] = cosa[arg[1]], t = performance.now(), o = calcolaAO(def, K, true, lontano); writeFileSync(new URL(`ao_${arg[1]}.bin`, dati), o); console.log('AO', arg[1], o.length, 'vertici, media', (o.reduce((a, b) => a + b, 0) / o.length / 255).toFixed(2), ((performance.now() - t) / 1000).toFixed(1) + ' s'); process.exit(0); }
+const nomi = arg.length ? arg : Object.keys(cosa); let ko = 0; for (const n of nomi) if (!cosa[n]) { console.log('KO non conosco', n); process.exit(1); }
+const uno = n => new Promise(r => spawn('node', [fileURLToPath(import.meta.url), '--uno', n], { stdio: 'inherit' }).on('close', c => { if (c) ko++; r(); })); await Promise.all([0, 1].map(async k => { for (let i = k; i < nomi.length; i += 2) await uno(nomi[i]); }));
+// src/dati.js: l'elenco dei file, così la pagina li contiene tutti
+const ci = (pre, est) => readdirSync(dati).filter(f => f.startsWith(pre) && f.endsWith(est)).map(f => f.slice(pre.length, -est.length)), ao = ci('ao_', '.bin').filter(n => cosa[n]), mini = ci('mini_', '.webp').filter(n => cosa[n]);
+writeFileSync(new URL('../src/dati.js', import.meta.url), `// Scritto da strumenti/genera_ao.mjs: ombre di contatto e ritratti già calcolati, dentro la pagina.
+${ao.map(n => `import a_${n} from '../dati/ao_${n}.bin';`).join('\n')}
+${mini.map(n => `import m_${n} from '../dati/mini_${n}.webp';`).join('\n')}
+const b = a => new Uint8Array(a);
+/** Ombre di contatto per nome: mezzi, luoghi, oggetti ('ogg_' + nome). */
+export const OMBRE = { ${ao.map(n => `${n}: b(a_${n})`).join(', ')} };
+/** Ritratti dei mezzi per il garage, con lo sfondo trasparente. */
+export const RITRATTI = { ${mini.map(n => `${n}: m_${n}`).join(', ')} };
+`); const manca = Object.keys(cosa).filter(n => !ao.includes(n)); if (manca.length) console.log('senza ombre di contatto:', manca.join(' ')); void existsSync; process.exit(ko ? 1 : 0);

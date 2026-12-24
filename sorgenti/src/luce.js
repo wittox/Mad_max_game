@@ -3,8 +3,8 @@ import * as T from 'three';
 import { SOLE } from './terreno.js';
 
 export const U = { // valori comuni agli shader
-  uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 511.5 }, uFoschia: { value: 0.00125 }, uTempo: { value: 0 }, uH: { value: null }, uInv: { value: new T.Vector2() },
-  uAutoPos: { value: new T.Vector3() }, uAutoX: { value: new T.Vector3(1, 0, 0) }, uAutoZ: { value: new T.Vector3(0, 0, 1) },
+  uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 1023.5 }, uZona: { value: null }, uFoschia: { value: 0.00092 }, uTempo: { value: 0 }, uH: { value: null }, uOmbreO: { value: null }, uOmbraDa: { value: 40 }, uInv: { value: new T.Vector2() },
+  uAutoPos: { value: new T.Vector3() }, uAutoX: { value: new T.Vector3(1, 0, 0) }, uAutoZ: { value: new T.Vector3(0, 0, 1) }, uAutoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo del giocatore: posto, assi, ingombro dell'ombra di contatto
 };
 
 export const ATMOSFERA = /* glsl */`
@@ -30,13 +30,13 @@ T.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vMondo;\n#endif';
 T.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vMondo = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
 T.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
  varying vec3 vMondo; ${ATMOSFERA}
- float ombraMondo() { vec2 p = (vMondo.xz + cameraPosition.xz + uMeta + .5) / 1024.; return any(greaterThan(abs(p - .5), vec2(.498))) ? 1. : texture(uDatiT, p).b; }
+ float ombraMondo() { vec2 p = (vMondo.xz + cameraPosition.xz + uMeta + .5) / (uMeta * 2. + 1.); return any(greaterThan(abs(p - .5), vec2(.499))) ? 1. : texture(uDatiT, p).b; }
 #endif`;
 T.ShaderChunk.fog_fragment = '';
 T.ShaderChunk.opaque_fragment += `
 #ifdef USE_FOG
 { float dd = length(vMondo), hh = max(cameraPosition.y + vMondo.y * .5, -4.);
-  float ff = 1. - exp(-dd * uFoschia * exp(-max(hh, 0.) * .012) - pow(dd * .00042, 2.));
+  float ff = 1. - exp(-dd * uFoschia * exp(-max(hh, 0.) * .012) - pow(dd * .00036, 2.));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, aria(vMondo), ff); }
 #endif
 `;

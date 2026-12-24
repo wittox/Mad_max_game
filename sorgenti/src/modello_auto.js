@@ -1,59 +1,6 @@
-// Modella la carrozzeria (inventata) vertice per vertice: niente file 3D esterni.
-// Ogni vertice porta: posizione, normale, colore, e "mat" = [ruvidità, metallo, ruggine, tipo].
+// Modella la carrozzeria di Ruggine (inventata) vertice per vertice: niente file 3D esterni.
 import { caso } from './rumore.js';
-export const TIPO = { VERNICE: 0, FERRO: 0.25, GOMMA: 0.5, FARO: 0.75, STOP: 1 };
-const lim = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = lim((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const V = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], x: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], n: a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
-function curvaPunti(t, x) { // interpolazione monotona dolce su tabella [[x,y],...] crescente
-  if (x <= t[0][0]) return t[0][1]; const n = t.length; if (x >= t[n - 1][0]) return t[n - 1][1];
-  let i = 1; while (x > t[i][0]) i++; const p0 = t[Math.max(0, i - 2)], a = t[i - 1], b = t[i], p3 = t[Math.min(n - 1, i + 1)], h = b[0] - a[0], u = (x - a[0]) / h;
-  const m0 = (b[1] - p0[1]) / (b[0] - p0[0] || 1) * h, m1 = (p3[1] - a[1]) / (p3[0] - a[0] || 1) * h, u2 = u * u, u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * a[1] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[1] + (u3 - u2) * m1;
-}
-
-export class Modello {
-  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; this.mx = 1; this.mat([.5, .5, .5], .5, 0, 0, 0); }
-  mat(col, ruv, met, rug, tipo) { this.col = col; this.mm = [ruv, met, rug, tipo]; return this; }
-  vert(p, n) { this.p.push(p[0] * this.mx, p[1], p[2]); this.n.push(n[0] * this.mx, n[1], n[2]); this.c.push(...this.col); this.m.push(...this.mm); return this.p.length / 3 - 1; }
-  tri(a, b, c) { if (this.mx > 0) this.i.push(a, b, c); else this.i.push(a, c, b); }
-  griglia(f, ni, nj, op = {}) { // superficie a griglia con normali morbide
-    const P = []; for (let i = 0; i <= ni; i++) { P.push([]); for (let j = 0; j <= nj; j++) P[i].push(f(i, j)); }
-    const s = op.gira ? -1 : 1, ch = op.chiusa, id = [];
-    for (let i = 0; i <= ni; i++) { id.push([]); for (let j = 0; j <= nj; j++) {
-      const a = ch ? P[(i - 1 + ni) % ni][j] : P[Math.max(0, i - 1)][j], b = ch ? P[(i + 1) % ni][j] : P[Math.min(ni, i + 1)][j];
-      let n = V.x(V.sub(b, a), V.sub(P[i][Math.min(nj, j + 1)], P[i][Math.max(0, j - 1)])); n = V.n(n); if (s < 0) n = n.map(x => -x);
-      if (op.normale) n = op.normale(P[i][j], n); id[i].push(this.vert(op.alza ? V.add(P[i][j], n, op.alza) : P[i][j], n)); } }
-    for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const a = id[i][j], b = id[i + 1][j], c = id[i + 1][j + 1], d = id[i][j + 1]; if (s > 0) { this.tri(a, b, c); this.tri(a, c, d); } else { this.tri(a, c, b); this.tri(a, d, c); } }
-  }
-  poli(q, n) { // se la normale è data, il verso dei triangoli la segue: altrimenti la faccia prende la luce dal lato sbagliato
-    const g = V.x(V.sub(q[1], q[0]), V.sub(q[2], q[0])); n = n || V.n(g); if (g[0] * n[0] + g[1] * n[1] + g[2] * n[2] < 0) q = [...q].reverse();
-    const v = q.map(p => this.vert(p, n)); for (let k = 2; k < v.length; k++) this.tri(v[0], v[k - 1], v[k]);
-  }
-  scatola(c, h, s = .012, rot) { // scatola con spigoli smussati; h = mezze misure; rot(p) opzionale
-    const R = rot || (p => p), T = p => V.add(R(p), c), N = n => R(n), S = [-1, 1];
-    for (let a = 0; a < 3; a++) for (const k of S) {
-      const b = (a + 1) % 3, d = (a + 2) % 3, q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const p = [0, 0, 0]; p[a] = k * h[a]; p[b] = u * (h[b] - s); p[d] = v * (h[d] - s); return p; }); const n = [0, 0, 0]; n[a] = k; if (k < 0) q.reverse(); this.poli(q.map(T), N(n));
-      for (const u of S) { // smusso verso l'asse b
-        const e = [0, 0, 0], q2 = []; for (const [x, v] of [[0, -1], [0, 1], [1, 1], [1, -1]]) { const p = [0, 0, 0]; p[a] = k * (x ? h[a] - s : h[a]); p[b] = u * (x ? h[b] : h[b] - s); p[d] = v * (h[d] - s); q2.push(p); }
-        e[a] = k * .707; e[b] = u * .707; if (k * u > 0) q2.reverse(); this.poli(q2.map(T), N(e));
-      }
-    }
-  }
-  tubo(pt, r, seg = 8, op = {}) {
-    const n = pt.length; let su = Math.abs(V.n(V.sub(pt[1], pt[0]))[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; const A = [];
-    for (let i = 0; i < n; i++) { const t = V.n(V.sub(pt[Math.min(n - 1, i + 1)], pt[Math.max(0, i - 1)])); const u = V.n(V.x(su, t)), v = V.x(t, u); su = v; const q = typeof r === 'function' ? r(i / (n - 1)) : r; A.push({ u, v, q, t }); }
-    const base = this.p.length / 3;
-    for (let i = 0; i < n; i++) for (let k = 0; k <= seg; k++) { const a = k / seg * 6.28318, c = Math.cos(a), s = Math.sin(a), { u, v, q } = A[i], d = [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s]; this.vert(V.add(pt[i], d, q), d); }
-    for (let i = 0; i < n - 1; i++) for (let k = 0; k < seg; k++) { const a = base + i * (seg + 1) + k, b = a + 1, c = a + seg + 1, d = c + 1; this.tri(a, b, c); this.tri(b, d, c); }
-    if (!op.aperto) for (const e of [0, n - 1]) { const nn = A[e].t.map(x => e ? x : -x), o = this.vert(pt[e], nn), r0 = []; for (let k = 0; k <= seg; k++) { const a = k / seg * 6.28318, c = Math.cos(a), s = Math.sin(a), { u, v, q } = A[e]; r0.push(this.vert(V.add(pt[e], [u[0] * c + v[0] * s, u[1] * c + v[1] * s, u[2] * c + v[2] * s], q), nn)); } for (let k = 0; k < seg; k++) e ? this.tri(o, r0[k], r0[k + 1]) : this.tri(o, r0[k + 1], r0[k]); }
-  }
-  tornio(prof, seg, c, asse) { // prof: [[raggio, quota],...] attorno a "asse" (versore) con centro c
-    const u = V.n(Math.abs(asse[1]) > .9 ? V.x(asse, [1, 0, 0]) : V.x([0, 1, 0], asse)), v = V.x(asse, u);
-    this.griglia((i, j) => { const a = i / seg * 6.28318, [r, h] = prof[j], q = [u[0] * Math.cos(a) + v[0] * Math.sin(a), u[1] * Math.cos(a) + v[1] * Math.sin(a), u[2] * Math.cos(a) + v[2] * Math.sin(a)]; return V.add(V.add(c, q, r), asse, h); }, seg, prof.length - 1, { chiusa: true });
-  }
-  bullone(p, n, r = .011) { n = V.n(n); this.tornio([[r * 1.45, 0], [r * 1.45, r * .25], [r, r * .3], [r * .92, r * .9], [r * .5, r * 1.1], [0.0002, r * 1.12]], 6, p, n); }
-  fine() { return { p: new Float32Array(this.p), n: new Float32Array(this.n), c: new Float32Array(this.c), m: new Float32Array(this.m), i: new Uint32Array(this.i) }; }
-}
+import { Modello, TIPO, V, lim, mix, sm, curvaPunti, morbida as T3 } from './attrezzi.js';
 
 // ------------------------------------------------------------------ forma della carrozzeria
 const ZA = 1.42, ZP = -1.42, RA = 0.415, YW = 0.345, MUSO = 2.36, CODA = -2.46;
@@ -160,7 +107,6 @@ export function creaAuto() {
   due(() => { ferro(.4); for (const z of [1.12, 2.12]) { M.tubo([[.60, yTop(z, .6), z], [.60, yTop(z, .6) + .022, z]], .012, 8); M.tubo([[.575, yTop(z, .6) + .018, z], [.625, yTop(z, .6) + .018, z]], .0035, 5); } });
 
   // paraurti in tubo saldato davanti, lama dietro
-  const T3 = (pt, n = 6) => { const o = []; for (let i = 0; i < pt.length - 1; i++) for (let k = 0; k < n; k++) { const g = j => pt[lim(j, 0, pt.length - 1)], t = k / n, [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)]; o.push([0, 1, 2].map(q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3))); } o.push(pt[pt.length - 1]); return o; };
   ferro(.62, [.16, .15, .145]);
   M.tubo(T3([[-.93, .49, 2.06], [-.86, .49, 2.38], [-.60, .49, 2.52], [0, .49, 2.55], [.60, .49, 2.52], [.86, .49, 2.38], [.93, .49, 2.06]]), .036, 10); M.tubo(T3([[-.66, .36, 2.36], [-.3, .355, 2.47], [.3, .355, 2.47], [.66, .36, 2.36]]), .028, 8);
   M.tubo(T3([[-.34, .37, 2.46], [-.34, .52, 2.55], [-.33, .80, 2.50], [-.26, .885, 2.46], [.26, .885, 2.46], [.33, .80, 2.50], [.34, .52, 2.55], [.34, .37, 2.46]]), .024, 8);

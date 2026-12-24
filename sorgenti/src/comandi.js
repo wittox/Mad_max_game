@@ -60,7 +60,7 @@ export class Comandi {
     addEventListener('pointerup', e => { const altre = giuDita.size > 1; giuDita.delete(e.pointerId); const b = altre && e.target.closest && e.target.closest('button,label,#avvio'), q = b && document.elementFromPoint(e.clientX, e.clientY); if (q && b.contains(q)) { b.click(); finto = performance.now(); } }, true);
     addEventListener('click', e => { if (e.isTrusted && performance.now() - finto < 500) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     // Ogni dito appoggiato viene seguito: se cade fuori dai comandi e poi ci scivola sopra, entra in gioco in quel momento.
-    const T = document.getElementById('tela'), giu = e => { if (e.target.closest && e.target.closest('button,#pannello,#avvio')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; if (!this.dita.size) this.misura = null; const [x, y] = sulPalco(e.clientX, e.clientY); window.focus(); e.preventDefault(); this.dita.set(e.pointerId, { c: this.prendi(x, y), x, y, d: 0 }); this.leggi(); };
+    const T = document.getElementById('tela'), giu = e => { if (e.target.closest && e.target.closest('button,#pannello,#garage,#avvio')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; if (!this.dita.size) this.misura = null; const [x, y] = sulPalco(e.clientX, e.clientY); window.focus(); e.preventDefault(); this.dita.set(e.pointerId, { c: this.prendi(x, y), x, y, d: 0 }); this.leggi(); };
     const muovi = e => { const d = this.dita.get(e.pointerId); if (!d) return; [d.x, d.y] = sulPalco(e.clientX, e.clientY); if (!d.c && !(d.c = this.prendi(d.x, d.y))) return; if (d.c !== 'sterzo') { const z = this.zone(), me = (z.freno.x1 + z.gas.x0) / 2; if (d.c === 'freno' && d.x > me + 16) d.c = 'gas'; else if (d.c === 'gas' && d.x < me - 16) d.c = 'freno'; } this.leggi(); };
     const su = e => { if (this.dita.delete(e.pointerId)) this.leggi(); };
     addEventListener('pointerdown', giu, { passive: false }); addEventListener('pointermove', muovi); addEventListener('pointerup', su); addEventListener('pointercancel', su);
@@ -68,10 +68,11 @@ export class Comandi {
     for (const n of ['contextmenu', 'gesturestart', 'selectstart', 'dblclick']) addEventListener(n, e => e.preventDefault()); for (const el of [T, document.getElementById('comandi')]) el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     // per posizione del tasto (code), così WASD va bene con qualsiasi tastiera; con le impostazioni aperte le frecce muovono i cursori
     const K = { ArrowLeft: 'sx', ArrowRight: 'dx', ArrowUp: 'su', ArrowDown: 'giu', KeyA: 'sx', KeyD: 'dx', KeyW: 'su', KeyS: 'giu' }, quale = e => K[e.code] || K[e.key];
-    addEventListener('keydown', e => { if (e.key === 'Escape' && !this.$('pannello').hidden) return this.$('chiudi').click(); const k = quale(e); if (!k || e.ctrlKey || e.altKey || e.metaKey || !this.$('pannello').hidden) return; this.tasti[k] = true; e.preventDefault(); });
+    addEventListener('keydown', e => { if (e.key === 'Escape') { for (const [p, b] of [['pannello', 'chiudi'], ['garage', 'esci']]) if (!this.$(p).hidden) return this.$(b).click(); } const k = quale(e); if (!k || e.ctrlKey || e.altKey || e.metaKey || !this.$('pannello').hidden || !this.$('garage').hidden) return; this.tasti[k] = true; e.preventDefault(); });
     addEventListener('keyup', e => { const k = quale(e); if (k) this.tasti[k] = false; if (e.key === 'Meta') this.tasti = {}; }); // su Mac, con Cmd premuto, gli altri keyup non arrivano
     addEventListener('resize', () => this.applica());
   }
+  lascia() { this.dita.clear(); this.tasti = {}; this.leggi(); } // si apre un pannello: via le dita dai comandi
   leggi() {
     const z = this.zone(); let s = 0, g = 0, f = 0, sx = false, dx = false; const P = (r, y) => lim(.12 + (r.y1 - 10 * this.dim - y) / ((r.y1 - r.y0) * .80) * .88, .12, 1);
     for (const d of this.dita.values()) if (d.c === 'sterzo') { const me = (z.sx.x1 + z.dx.x0) / 2; d.d = d.x < me - 5 ? -1 : d.x > me + 5 ? 1 : d.d || (d.x < me ? -1 : 1); if (d.d < 0) sx = true; else dx = true; } else if (d.c === 'gas') g = Math.max(g, P(z.gas, d.y)); else if (d.c === 'freno') f = Math.max(f, P(z.freno, d.y));
@@ -83,7 +84,7 @@ export class Comandi {
     const set = (e, v) => { if (e._v !== v) { e._v = v; e.style.setProperty('--p', v.toFixed(3)); } }; set(this.el.gas, this.gas); set(this.el.freno, this.freno); set(this.el.sx, o.sx || t.sx ? 1 : 0); set(this.el.dx, o.dx || t.dx ? 1 : 0);
   }
   pannello() {
-    const $ = this.$, i = this.imp, ap = () => { salvaImp(i); this.applica(); this.alCambio(i); }; $('ingranaggio').onclick = e => { if (e.detail) $('ingranaggio').blur(); $('pannello').hidden = !$('pannello').hidden; this.dita.clear(); this.tasti = {}; this.leggi(); this.alPannello && this.alPannello(!$('pannello').hidden); }; $('chiudi').onclick = $('ingranaggio').onclick;
+    const $ = this.$, i = this.imp, ap = () => { salvaImp(i); this.applica(); this.alCambio(i); }; $('ingranaggio').onclick = e => { if (e.detail) $('ingranaggio').blur(); $('pannello').hidden = !$('pannello').hidden; this.lascia(); this.alPannello && this.alPannello(!$('pannello').hidden); }; $('chiudi').onclick = $('ingranaggio').onclick;
     for (const b of document.querySelectorAll('[data-q]')) { const f = () => document.querySelectorAll('[data-q]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.q === i.qualita)); b.onclick = () => { i.qualita = +b.dataset.q; f(); ap(); }; f(); }
     // spostando i cursori dei comandi il pannello diventa trasparente, per vedere i pedali che cambiano
     for (const k of ['dim', 'lato', 'alto', 'opac', 'volume']) { const e = $('i_' + k); e.value = i[k]; const vedo = k !== 'volume'; e.oninput = () => { i[k] = +e.value; ap(); if (vedo) { $('pannello').classList.add('vetro'); clearTimeout(this.tVetro); this.tVetro = setTimeout(() => $('pannello').classList.remove('vetro'), 900); } }; }

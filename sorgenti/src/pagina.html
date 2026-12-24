@@ -34,6 +34,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1a110b;color:var(--ch
 #vel{font-size:min(46px,calc(var(--A,100vh)*.135));font-weight:600;line-height:.9;letter-spacing:-.01em}#cruscotto small{display:block;font-size:13px;opacity:.75;margin-top:3px}
 #avvio{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#1a110b;transition:opacity .6s,background 1s;z-index:5;cursor:pointer}
 #avvio.pronto{background:linear-gradient(rgba(20,11,6,.30),rgba(20,11,6,.62))}#avvio.via{opacity:0;pointer-events:none}
+#titolo{position:fixed;left:0;right:0;top:calc(var(--su) + var(--A,100vh)*.17);text-align:center;pointer-events:none;opacity:0;text-shadow:0 2px 18px rgba(0,0,0,.75)}#titolo b{display:block;font-size:clamp(44px,calc(var(--A,100vh)*.17),120px);font-weight:700;letter-spacing:-.02em;line-height:.9;color:#f0cf9f}#titolo small{display:block;margin-top:8px;font-size:21px}
 h1{margin:0;font-size:clamp(54px,calc(var(--A,100vh)*.17),132px);font-weight:700;letter-spacing:-.02em;line-height:.9;color:#e7c79a;text-shadow:0 2px 22px rgba(0,0,0,.5)}
 #carico{width:min(calc(var(--L,100vw)*.46),260px);height:3px;margin-top:22px;background:rgba(234,217,184,.18)}#barra{height:100%;background:var(--ruggine);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s}
 #tocca{display:none;margin-top:18px;font-size:22px;text-align:center}#tocca small{display:block;margin-top:6px;font-size:16px;opacity:.75}.nota{font-size:15px;opacity:.75;line-height:1.5}.pronto #tocca{display:block}.pronto #carico{display:none}
@@ -42,6 +43,14 @@ h1{margin:0;font-size:clamp(54px,calc(var(--A,100vh)*.17),132px);font-weight:700
 #pannello input[type=range]{flex:1;min-width:0;max-width:170px;height:30px;accent-color:var(--ruggine);touch-action:none}#pannello input[type=checkbox]{width:24px;height:24px;accent-color:var(--ruggine)}
 .seg{display:flex;border-radius:9px;overflow:hidden;background:rgba(234,217,184,.10)}.seg button,#azzera,#intero,#chiudi{font:inherit;color:inherit;background:none;border:0;padding:8px 13px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ruggine);color:#fff}
 #azzera,#intero,#chiudi{background:rgba(234,217,184,.12);border-radius:9px;margin-top:8px}#pannello .r.largo{flex-wrap:wrap;gap:0 10px}#chiudi{background:var(--ruggine);color:#fff}
+#garage{position:fixed;z-index:4;inset:0;display:flex;gap:16px;padding:calc(12px + var(--su)) calc(14px + var(--dx)) calc(12px + var(--giu)) calc(14px + var(--sx));background:rgba(20,12,8,.93);font-size:17px}#garage[hidden]{display:none}
+#garage figure{flex:none;margin:auto 0;width:min(calc(var(--A,100vh) - 24px - var(--su) - var(--giu)),calc(var(--L,100vw)*.40),560px)}#mappa{display:block;width:100%;aspect-ratio:1;border-radius:12px}
+#garage section{flex:1;min-width:0;display:flex;flex-direction:column}#garage header{flex:none;display:flex;align-items:center;gap:12px;min-height:44px;padding-bottom:8px}#garage header b{font-size:28px;font-weight:700;color:#e7c79a}#conto{opacity:.75}#esci{margin-left:auto;font:inherit;color:#fff;background:var(--ruggine);border:0;border-radius:9px;padding:9px 16px;cursor:pointer}
+#mezzi{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(136px,calc((100% - 30px)/4))),1fr));gap:10px;align-content:start}
+#mezzi button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;font:inherit;color:inherit;text-align:left;padding:4px 10px 9px;border:2px solid transparent;border-radius:12px;background:rgba(234,217,184,.09);cursor:pointer;min-width:0}#mezzi img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain}#mezzi b{display:block;font-size:20px;line-height:1.1}#mezzi small{display:block;font-size:14px;line-height:1.25;opacity:.75;min-height:1.25em}
+#mezzi button[aria-pressed=true]{border-color:var(--ruggine);background:rgba(196,98,45,.22)}#mezzi .ignoto{cursor:default}#mezzi .ignoto img{filter:brightness(0);opacity:.55}
+/* sul telefono: quattro per riga, così si vedono tutti senza scorrere */
+.basso #mezzi{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(98px,calc((100% - 24px)/4))),1fr));gap:8px}.basso #mezzi button{padding:3px 8px 7px}.basso #mezzi b{font-size:15.5px;letter-spacing:-.01em}.basso #mezzi small{font-size:13px;line-height:1.2}
 button:focus-visible,input:focus-visible{outline:2px solid var(--chiaro);outline-offset:2px}
 #errore{position:fixed;inset:auto 0 0;padding:16px 20px;background:#7c2616;z-index:9;font-size:18px;user-select:text;-webkit-user-select:text}#errore[hidden]{display:none}
 .girato #pannello input[type=range]{transform:rotate(0deg)}/* senza, nella vista girata il cursore non segue il dito */
@@ -53,7 +62,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--chiaro);outline
 <canvas id="tela"></canvas><div id="velo"></div>
 <div id="cruscotto"><div id="vel">0</div><small>km/h</small></div>
 <div id="comandi"><div class="k" id="sx"><canvas></canvas></div><div class="k" id="dx"><canvas></canvas></div><div class="k" id="freno"><canvas></canvas></div><div class="k" id="gas"><canvas></canvas></div></div>
-<div id="alto"><button id="occhio" aria-label="Cambia visuale"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="ingranaggio" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+<div id="titolo"><b></b><small></small></div>
+<div id="alto"><button id="officina" aria-label="Garage e mappa"><svg viewBox="0 0 24 24"><path d="M3 20V9.5L12 4l9 5.5V20"/><path d="M7 20v-7h10v7M7 16.5h10"/></svg></button><button id="occhio" aria-label="Cambia visuale"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="ingranaggio" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
 <div id="pannello" hidden>
 <div class="r"><span>Qualità</span><span class="seg"><button data-q="0">Bassa</button><button data-q="1">Media</button><button data-q="2">Alta</button></span></div>
 <label class="r"><span>Volume</span><input type="range" id="i_volume" min="0" max="1" step=".05"></label>
@@ -67,9 +77,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--chiaro);outline
 <div class="largo nota" id="fluido" hidden></div>
 <div class="r largo"><button id="azzera">Comandi come prima</button><button id="intero" hidden>Schermo intero</button><button id="chiudi">Chiudi</button></div>
 </div>
+<div id="garage" hidden><figure><canvas id="mappa" width="768" height="768"></canvas></figure><section><header><b>Garage</b><span id="conto"></span><button id="esci">Chiudi</button></header><div id="mezzi"></div></section></div>
 <div id="avvio"><h1>Ruggine</h1><div id="carico"><div id="barra"></div></div><div id="tocca">Tocca per partire</div></div>
 <div id="errore" hidden></div>
 </div>
+<script type="text/plain" id="operaio">/*__OPERAIO__*/</script>
 <script>/*__GIOCO__*/</script>
 </body>
 </html>

@@ -1,0 +1,32 @@
+// Il garage: quali mezzi sono stati trovati, quale si guida, dove cercare gli altri, e la mappa.
+import { MEZZI, DOVE, SCHEDA } from './mezzi/tutti.js';
+const CHIAVE = 'ruggine.garage', $ = id => document.getElementById(id);
+
+export class Garage {
+  constructor() { // dalla memoria si prende solo ciò che ha senso
+    let s; try { s = JSON.parse(localStorage.getItem(CHIAVE)); } catch { /* memoria non disponibile */ }
+    const noti = new Set(MEZZI.map(m => m.id)), primo = MEZZI[0].id; this.trovati = new Set([primo, ...(s && Array.isArray(s.trovati) ? s.trovati.filter(i => noti.has(i)) : [])]); this.ora = s && this.trovati.has(s.ora) ? s.ora : primo;
+  }
+  salva() { try { localStorage.setItem(CHIAVE, JSON.stringify({ trovati: [...this.trovati], ora: this.ora })); } catch { /* memoria non disponibile */ } }
+  usa(id) { this.trovati.add(id); this.ora = id; this.salva(); this.carte(); }
+  get conto() { return `${this.trovati.size} di ${MEZZI.length}`; }
+  /** immagini: una per mezzo; terreno: per la mappa; alScegli(id): toccato un mezzo trovato; alPannello(aperto) */
+  pannello({ immagini, terreno, alScegli, alPannello }) {
+    this.t = terreno; this.alPannello = alPannello; const L = $('mezzi'); this.el = {};
+    for (const m of MEZZI) {
+      const b = document.createElement('button'), i = new Image(), n = document.createElement('b'), s = document.createElement('small'); if (immagini[m.id]) i.src = immagini[m.id]; i.alt = ''; i.draggable = false; b.append(i, n, s); L.append(b); this.el[m.id] = { b, n, s };
+      b.onclick = () => { if (!this.trovati.has(m.id)) return; this.chiudi(); if (m.id !== this.ora) alScegli(m.id); };
+    }
+    this.carte(); const f = document.createElement('canvas'), N = this.N = Math.round(Math.sqrt(terreno.d.mappa.length / 4)); f.width = f.height = N; f.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(terreno.d.mappa), N, N), 0, 0); this.fondo = f;
+    $('officina').onclick = e => { if (e.detail) $('officina').blur(); if ($('garage').hidden) this.apri(); else this.chiudi(); }; $('esci').onclick = () => this.chiudi();
+  }
+  carte() { if (!this.el) return; for (const m of MEZZI) { const { b, n, s } = this.el[m.id], t = this.trovati.has(m.id); b.classList.toggle('ignoto', !t); b.setAttribute('aria-pressed', m.id === this.ora); b.setAttribute('aria-disabled', !t); n.textContent = t ? m.nome : '?'; s.textContent = t ? SCHEDA[m.id] || '' : DOVE[m.id] || ''; } $('conto').textContent = this.conto; }
+  apri() { if (!$('pannello').hidden) $('chiudi').click(); $('garage').hidden = false; this.alPannello(true); this.mappa(); }
+  chiudi() { if ($('garage').hidden) return; $('garage').hidden = true; this.alPannello(false); }
+  /** dove(): [x, z, direzione] di chi guida */
+  mappa() {
+    const cv = $('mappa'), S = cv.width, c = cv.getContext('2d'), M = this.t.meta, pt = (x, z) => [(M - x) / (2 * M) * S, (M - z) / (2 * M) * S]; c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(this.fondo, 0, 0, S, S);
+    for (const p of this.t.posti) { if (!this.trovati.has(p.mezzo)) continue; const [a, b] = pt(p.x, p.z); c.beginPath(); c.arc(a, b, S * .013, 0, 7); c.fillStyle = '#c4622d'; c.fill(); c.lineWidth = S * .005; c.strokeStyle = '#ffeccb'; c.stroke(); }
+    const [x, z, r] = this.dove(), [a, b] = pt(x, z), g = S * .030; c.translate(a, b); c.rotate(-r); c.beginPath(); c.moveTo(0, -g); c.lineTo(g * .68, g * .75); c.lineTo(0, g * .36); c.lineTo(-g * .68, g * .75); c.closePath(); c.lineJoin = 'round'; c.lineWidth = S * .010; c.strokeStyle = '#1a110b'; c.stroke(); c.fillStyle = '#fff3d6'; c.fill();
+  }
+}
