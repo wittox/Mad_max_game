@@ -9,7 +9,8 @@ export function materialePilota(tex) {
   const m = vesti(new T.MeshStandardMaterial({ roughness: 1, metalness: 1, side: T.DoubleSide }), sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aCol; attribute vec4 aMat; attribute float aAo; varying vec3 vC, vNL; varying highp vec3 vL; varying highp vec4 vM; varying float vAo;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aCol; vL = position; vNL = normal; vM = aMat; vAo = aAo;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aCol; vL = position; vNL = normal; vM = aMat; vAo = mix(aAo, max(aAo, .45), uSeduto);'); // le ombre di contatto sono calcolate in piedi: da seduto le pieghe si aprono
+      
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vC, vNL; varying highp vec3 vL; varying highp vec4 vM; varying float vAo; uniform sampler2D uLam; uniform float uPolvere; float rRuv, rMet, rPelo; highp float alt;
       float cala(float a, float b, float x) { return 1. - smoothstep(a, b, x); } float caso1(highp float n) { return fract(sin(n * 12.9898) * 4375.85); }`)

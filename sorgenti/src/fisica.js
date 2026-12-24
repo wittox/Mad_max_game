@@ -1,23 +1,24 @@
 // Collega il motore fisico Jolt al terreno e all'auto.
-export const LIV = { TERRENO: 0, ROCCIA: 1, OGGETTO: 2, AUTO: 3, PALO: 4, PERSONA: 5, OCCHIO: 6 }; // PERSONA: chi cammina tocca tutto; OCCHIO: la telecamera di chi cammina, che non bada ai pali. PALO: cose sottili, le ruote non ci salgono e la telecamera non se ne accorge
+export const LIV = { TERRENO: 0, ROCCIA: 1, OGGETTO: 2, AUTO: 3, PALO: 4, PERSONA: 5, OCCHIO: 6, INGOMBRO: 7 }; // INGOMBRO: ruote dei mezzi fermi, che ferma solo chi cammina e la sua telecamera. PERSONA: chi cammina tocca tutto; OCCHIO: la telecamera di chi cammina, che non bada ai pali. PALO: cose sottili, le ruote non ci salgono e la telecamera non se ne accorge
 
 export async function creaFisica(carica, terreno) {
   const J = await carica();
   const st = new J.JoltSettings();
   st.mMaxWorkerThreads = 0; st.mMaxBodies = 4096; st.mMaxBodyPairs = 4096; st.mMaxContactConstraints = 2048;
-  const pf = new J.ObjectLayerPairFilterTable(7);
+  const pf = new J.ObjectLayerPairFilterTable(8);
   pf.EnableCollision(LIV.TERRENO, LIV.OGGETTO); pf.EnableCollision(LIV.TERRENO, LIV.AUTO);
   pf.EnableCollision(LIV.ROCCIA, LIV.OGGETTO); pf.EnableCollision(LIV.ROCCIA, LIV.AUTO);
   pf.EnableCollision(LIV.PALO, LIV.OGGETTO); pf.EnableCollision(LIV.PALO, LIV.AUTO);
   pf.EnableCollision(LIV.OGGETTO, LIV.OGGETTO); pf.EnableCollision(LIV.OGGETTO, LIV.AUTO); pf.EnableCollision(LIV.AUTO, LIV.AUTO);
   for (const l of [LIV.TERRENO, LIV.ROCCIA, LIV.OGGETTO, LIV.AUTO, LIV.PALO]) pf.EnableCollision(l, LIV.PERSONA);
   for (const l of [LIV.TERRENO, LIV.ROCCIA, LIV.AUTO]) pf.EnableCollision(l, LIV.OCCHIO);
+  for (const l of [LIV.PERSONA, LIV.OCCHIO]) pf.EnableCollision(LIV.INGOMBRO, l);
   const bpS = new J.BroadPhaseLayer(0), bpM = new J.BroadPhaseLayer(1);
-  const bpi = new J.BroadPhaseLayerInterfaceTable(7, 2);
+  const bpi = new J.BroadPhaseLayerInterfaceTable(8, 2);
   bpi.MapObjectToBroadPhaseLayer(0, bpS); bpi.MapObjectToBroadPhaseLayer(1, bpS);
-  bpi.MapObjectToBroadPhaseLayer(4, bpS); bpi.MapObjectToBroadPhaseLayer(2, bpM); bpi.MapObjectToBroadPhaseLayer(3, bpM); bpi.MapObjectToBroadPhaseLayer(5, bpM); bpi.MapObjectToBroadPhaseLayer(6, bpM);
+  bpi.MapObjectToBroadPhaseLayer(4, bpS); bpi.MapObjectToBroadPhaseLayer(2, bpM); bpi.MapObjectToBroadPhaseLayer(3, bpM); bpi.MapObjectToBroadPhaseLayer(5, bpM); bpi.MapObjectToBroadPhaseLayer(6, bpM); bpi.MapObjectToBroadPhaseLayer(7, bpS);
   st.mObjectLayerPairFilter = pf; st.mBroadPhaseLayerInterface = bpi;
-  st.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bpi, 2, pf, 7);
+  st.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bpi, 2, pf, 8);
   const jolt = new J.JoltInterface(st);
   return new Mondo(J, jolt, terreno);
 }
@@ -81,6 +82,8 @@ class Mondo {
     const r = comp.Create(); if (r.HasError()) throw new Error(r.GetError().c_str());
     this.rocce++; return this.corpo(r.Get(), x, y, z, q, J.EMotionType_Static, liv, b => { b.mFriction = attrito; b.mUserData = 1; }); // 1: cosa costruita, sotto i piedi suona di lamiera
   }
+  /** Sposta un corpo fisso (le ruote di un mezzo lasciato lì, se si assesta sulle molle o si raddrizza) */
+  sposta(b, p, q) { const J = this.J, a = this._sp || (this._sp = new J.RVec3(0, 0, 0)), r = this._sr || (this._sr = new J.Quat(0, 0, 0, 1)); a.Set(p[0], p[1], p[2]); r.Set(q[0], q[1], q[2], q[3]); this.bi.SetPositionAndRotation(b.GetID(), a, r, J.EActivation_DontActivate); }
   togli(b) { const id = b.GetID(); this.bi.RemoveBody(id); this.bi.DestroyBody(id); }
   creaBidone(x, y, z, raggio, alto, massa) {
     const J = this.J, s = new J.CylinderShapeSettings(alto / 2, raggio, 0.02).Create().Get();

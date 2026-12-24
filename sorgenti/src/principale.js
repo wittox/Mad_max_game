@@ -2,7 +2,7 @@ import * as T from 'three';
 import initJolt from 'jolt-physics/wasm-compat';
 import { PASSO } from './parametri.js';
 import { Terreno, SOLE } from './terreno.js';
-import { creaFisica } from './fisica.js';
+import { creaFisica, LIV } from './fisica.js';
 import { Veicolo } from './veicolo.js';
 import { U, creaCielo } from './luce.js';
 import { SuoloGrafica, Arredo } from './suolo_grafica.js';
@@ -11,7 +11,7 @@ import { Posti, stampaOmbre } from './posti.js';
 import { Effetti } from './effetti.js';
 import { Telecamera } from './telecamera.js';
 import { Comandi, leggiImp } from './comandi.js';
-import { Piedi } from './piedi.js';
+import { Piedi, ruoteSolide } from './piedi.js';
 import { PilotaGrafica, postoDi } from './pilota_grafica.js';
 import { MATERIALI } from './pilota/materiali.js';
 import { palco, misuraPalco } from './palco.js';
@@ -75,7 +75,7 @@ async function avvia() {
   let suono = MUTO; try { suono = new Suono(imp.volume); } catch (e) { console.warn('senza audio:', e); } suono.carica(await pS); segna('suoni', 1);
 
   // chi guida, quando scende
-  const piedi = new Piedi(fisica), vesti = (id, G) => new PilotaGrafica(G, tex, scena, OMBRE['pil_' + id] || null, undefined, MATERIALI[id]); let pil = vesti(garage.pilota, await pPil), aPiedi = false, esce = false, vicino = null, PA, PB;
+  const piedi = new Piedi(fisica), vesti = (id, G) => new PilotaGrafica(G, tex, scena, OMBRE['pil_' + id] || null, undefined, MATERIALI[id]); let pil = vesti(garage.pilota, await pPil), aPiedi = false, esce = false, vicino = null, PA, PB, gomme = null; const viaGomme = () => { if (gomme) fisica.togli(gomme.b); gomme = null; }; // gomme: le ruote del mezzo lasciato lì, solide per chi cammina
 
   // il mezzo che si guida
   let def, auto, ag, A, B; const foto = () => ({ pos: [...auto.pos], quat: [...auto.quat], lung: auto.ruote.map(o => o.lung), angoli: auto.ruote.map(o => o.angolo), sterzi: auto.ruote.map(o => o.sterzo), sterzo: auto.sterzoReale });
@@ -83,6 +83,7 @@ async function avvia() {
   // al volante: gli occhi del pilota stanno dove li mette la visuale interna del mezzo, le mani sul suo volante
   let posto; const siedi = () => { const q = postoDi(def); posto = q.S; ag.g.add(pil.g); pil.g.position.set(...q.r); pil.g.rotation.y = 0; pil.m.castShadow = false; pil.seduto.value = 1; pil.svela.value = 1; pil.m.material.colorWrite = pil.m.material.depthWrite = true; pil.mosse.azzera && pil.mosse.azzera(); };
   const monta = (d, x, z, rotta, pronto) => { // pronto: il modello già costruito, se era parcheggiato
+    esce = false; viaGomme();
     if (auto) { scena.add(pil.g); auto.elimina(); ag.elimina(); } def = d; auto = new Veicolo(fisica, d.P, x, z, rotta); auto.aiuto = imp.aiuto; ag = pronto || new MezzoGrafica(d, tex, OMBRE[d.id] || null, scena); ag.g.visible = true;
     for (let i = 0; i < 90; i++) { auto.passo(PASSO, { sterzo: 0, gas: 0, freno: 1 }); fisica.avanza(PASSO); auto.marcia = 1; auto.tRetro = 0; } auto.leggi(); A = B = foto(); // si assesta sulle molle
     siedi(); tel.mezzo(d); eff.mezzo(d); voce(d.id); if (aPiedi) inAuto();
@@ -109,14 +110,17 @@ async function avvia() {
 
   // cambio di mezzo: si scurisce, si sale, si schiarisce. t: secondi, fai: cosa succede al buio
   const GIU = .28, SU = .6; let sfuma = null; const buio = fai => { if (!sfuma || sfuma.fatto) sfuma = { t: 0, fai }; else { const prima = sfuma.fai; sfuma.fai = () => { prima(); fai(); }; } }, scritta = (grande, piccola, ms = 3600) => { const e = $('titolo'); e.children[0].textContent = grande; e.children[1].textContent = piccola || ''; e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none', offset: .10 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }); };
-  let fermi = 0; const trova = p => { p.preso = true; scelta++; esce = false; buio(() => { const g = posti.prendi(p); garage.usa(p.mezzo); monta(p.def, p.x, p.z, p.rot, g); scritta(p.def.nome, garage.trovati.size === MEZZI.length ? 'Li hai trovati tutti' : `Trovati ${garage.conto}`); suono.uno('trovato', .8); tel.presenta(8); fermi = 2.4; if (imp.vibra && navigator.vibrate) try { navigator.vibrate([40, 60, 90]); } catch { /* non permesso */ } }); };
+  let fermi = 0; const trova = p => { p.preso = true; posti.sgombera(p); scelta++; esce = false; buio(() => { const g = posti.prendi(p); garage.usa(p.mezzo); monta(p.def, p.x, p.z, p.rot, g); scritta(p.def.nome, garage.trovati.size === MEZZI.length ? 'Li hai trovati tutti' : `Trovati ${garage.conto}`); suono.uno('trovato', .8); tel.presenta(8); fermi = 2.4; if (imp.vibra && navigator.vibrate) try { navigator.vibrate([40, 60, 90]); } catch { /* non permesso */ } }); };
   // si aspetta con il garage aperto, e conta solo l'ultima scelta: chiudendo il garage, o trovando un mezzo, si annulla
-  let scelta = 0; const scegli = async id => { const n = ++scelta, d = mezzo(id); if (id === def.id) return; voceDi(id).catch(() => {}); try { if (!d._g) d._g = await sq.fai('mezzo', id); } catch (e) { console.warn(e); } if (n !== scelta) return; garage.chiudi(); buio(() => { garage.usa(id); riparti(d, ...dove()); scritta(d.nome, '', 1900); tel.presenta(4.5); }); };
+  const lontano = () => aPiedi && Math.hypot(piedi.pos[0] - auto.pos[0], piedi.pos[2] - auto.pos[2]) > 18; // a piedi, il proprio mezzo si può chiamare come gli altri
+  let scelta = 0; const scegli = async id => { const n = ++scelta, d = mezzo(id); if (id === def.id && !lontano()) return; voceDi(id).catch(() => {}); try { if (!d._g) d._g = await sq.fai('mezzo', id); } catch (e) { console.warn(e); } if (n !== scelta) return; garage.chiudi(); buio(() => {
+      // se è quello trovato a piedi e lasciato lì vicino si sale proprio su quello; altrimenti la copia lontana sparisce
+      const [x, z, r] = dove(), p = posti.lista.find(p => p.mezzo === id && p.libero), qui = p && p.graf && Math.hypot(p.x - x, p.z - z) < 60; garage.usa(id); if (qui) monta(d, p.x, p.z, p.rot, posti.prendi(p)); else { if (p) posti.togli(p); riparti(d, x, z, r); } scritta(d.nome, '', 1900); tel.presenta(4.5); }); };
   // ---- a piedi: si scende accanto alla portiera, si cammina, si risale sul proprio mezzo o su uno appena trovato
   const fotoP = () => ({ p: [...piedi.pos], r: piedi.rotta }), NIENTE = { sterzo: 0, gas: 0, freno: 0 };
-  const inAuto = () => { aPiedi = esce = false; vicino = null; siedi(); U.uUomo.value.set(0, -9999, 0); auto.spento = false; suono.motore(true); cmd.modo(false); document.body.classList.remove('piedi', 'vicino'); tel.lib = tel.libO = 1; ombre(); };
+  const inAuto = () => { aPiedi = esce = false; vicino = null; viaGomme(); siedi(); U.uUomo.value.set(0, -9999, 0); auto.spento = false; suono.motore(true); cmd.modo(false); document.body.classList.remove('piedi', 'vicino'); tel.lib = tel.libO = 1; ombre(); };
   const scendi = () => {
-    esce = false; const q = piedi.scendi(def.P, def.vista, auto.pos, auto.R), l = (q.x - auto.pos[0]) * auto.R[0] + (q.z - auto.pos[2]) * auto.R[2] > 0 ? 1 : -1; aPiedi = true; auto.spento = true; suono.motore(false); suono.uno('portiera', .6); PA = PB = fotoP(); scena.add(pil.g); pil.m.castShadow = true; pil.seduto.value = 0; pil.testa(true); pil.mosse.azzera && pil.mosse.azzera();
+    esce = false; viaGomme(); gomme = { b: fisica.creaFisso(ruoteSolide(def.P), ...auto.pos, auto.quat, .6, LIV.INGOMBRO), p: [...auto.pos], q: [...auto.quat] }; const q = piedi.scendi(def.P, def.vista, auto.pos, auto.R), l = (q.x - auto.pos[0]) * auto.R[0] + (q.z - auto.pos[2]) * auto.R[2] > 0 ? 1 : -1; aPiedi = true; auto.spento = true; suono.motore(false); suono.uno('portiera', .6); PA = PB = fotoP(); scena.add(pil.g); pil.m.castShadow = true; pil.seduto.value = 0; pil.testa(true); pil.mosse.azzera && pil.mosse.azzera();
     tel.smetti(); tel.passa(.9); tel.inPiedi(q.r - l * .75); cmd.modo(true); document.body.classList.add('piedi'); ombre(); // la visuale parte rivolta verso il mezzo: è la cosa più bella da guardare
     if (!garage.sceso) { garage.sceso = true; garage.salva(); scritta('A piedi', DITO ? 'Leva a sinistra per camminare, dito a destra per guardare' : 'WASD per camminare, Maiusc corre, Spazio salta, E risale', 5200); }
   };
@@ -124,17 +128,17 @@ async function avvia() {
   /** Il bottone Scendi / Sali, o il tasto E. In corsa prima si frena, poi si scende */
   const azione = () => { if (pausa || menu || sfuma) return; if (aPiedi) { if (vicino) sali(vicino); } else esce = !esce; };
   const accanto = () => { // il mezzo su cui si può salire da qui
-    if (piedi.distanza(def.P, auto.pos, auto.R) < 1.5) return { a: auto }; for (const p of posti.lista) if (p.libero && p.graf) { const c = Math.cos(p.rot), s = Math.sin(p.rot); if (piedi.distanza(p.def.P, [p.x, p.graf.g.position.y, p.z], [c, 0, -s, 0, 1, 0, s, 0, c]) < 1.5) return { p }; } return null; };
+    if (piedi.distanza(def.P, auto.pos, auto.R) < 2) return { a: auto }; for (const p of posti.lista) if (p.libero && p.graf) { const c = Math.cos(p.rot), s = Math.sin(p.rot); if (piedi.distanza(p.def.P, [p.x, p.graf.g.position.y, p.z], [c, 0, -s, 0, 1, 0, s, 0, c]) < 2) return { p }; } return null; };
   const scopri = p => { p.libero = true; garage.trovati.add(p.mezzo); garage.arriva = null; scelta++; garage.salva(); garage.carte(); scritta(p.def.nome, garage.trovati.size === MEZZI.length ? 'Li hai trovati tutti' : `Trovati ${garage.conto}`); suono.uno('trovato', .8); if (imp.vibra && navigator.vibrate) try { navigator.vibrate([40, 60, 90]); } catch { /* non permesso */ } };
   cmd.alAzione = azione; $('scendi').onclick = e => { if (e.detail) $('scendi').blur(); azione(); }; $('sali').onclick = e => { if (e.detail) $('sali').blur(); azione(); };
-  const dove = () => aPiedi ? [piedi.pos[0], piedi.pos[2], piedi.rotta] : [auto.pos[0], auto.pos[2], Math.atan2(auto.R[6], auto.R[8])]; garage.dove = dove; const cambiaPilota = async id => { try { const G = await sq.fai('pilota', id); if (garage.pilota !== id) return; const v = pil, dove = v.g.parent; pil = vesti(id, G); pil.mosse = v.mosse; pil.g.position.copy(v.g.position); pil.g.quaternion.copy(v.g.quaternion); dove.add(pil.g); pil.m.castShadow = aPiedi; pil.seduto.value = aPiedi ? 0 : 1; v.elimina(); } catch (e) { console.warn('pilota:', e); } };
+  const dove = () => aPiedi ? [piedi.pos[0], piedi.pos[2], piedi.rotta] : [auto.pos[0], auto.pos[2], Math.atan2(auto.R[6], auto.R[8])]; garage.dove = dove; garage.lontano = lontano; garage.auto = () => aPiedi ? [auto.pos[0], auto.pos[2]] : null; const cambiaPilota = async id => { try { const G = await sq.fai('pilota', id); if (garage.pilota !== id) return; const v = pil, dove = v.g.parent; pil = vesti(id, G); pil.mosse = v.mosse; pil.g.position.copy(v.g.position); pil.g.quaternion.copy(v.g.quaternion); dove.add(pil.g); pil.m.castShadow = aPiedi; pil.seduto.value = aPiedi ? 0 : 1; v.elimina(); } catch (e) { console.warn('pilota:', e); } };
   garage.pannello({ immagini: RITRATTI, volti: VOLTI, alPilota: cambiaPilota, terreno, alScegli: scegli, alPannello: a => { menu = a; cmd.lascia(); if (!a) { scelta++; schermo(); } } });
 
   // stato precedente/attuale per disegnare tra un passo di fisica e l'altro
   const qa = new T.Quaternion(), qb = new T.Quaternion(), L = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t); const misto = t => { qa.set(...A.quat); qb.set(...B.quat); qa.slerp(qb, t); return { pos: L(A.pos, B.pos, t), quat: qa.toArray(), lung: L(A.lung, B.lung, t), angoli: L(A.angoli, B.angoli, t), sterzi: L(A.sterzi, B.sterzi, t), sterzo: A.sterzo + (B.sterzo - A.sterzo) * t }; };
   let botta = 0, tVib = 0; const vibra = (ms, t) => { if (imp.vibra && navigator.vibrate && t > tVib) { try { navigator.vibrate(ms); } catch { /* non permesso */ } tVib = t + ms + 70; } };
   const passo = () => {
-    const n = auto.nRiprese; auto.passo(PASSO, aPiedi ? NIENTE : fermi > 0 || esce ? ferma() : cmd); if (aPiedi) { PA = PB; piedi.passo(PASSO, cmd.cammina, tel.pi.v); PB = fotoP(); if (piedi.botta) botta = piedi.botta; } fisica.avanza(PASSO); A = B; auto.leggi(); B = foto(); if (auto.nRiprese === n) return;
+    const n = auto.nRiprese; auto.passo(PASSO, aPiedi ? NIENTE : fermi > 0 || esce ? ferma() : cmd); if (aPiedi) { PA = PB; piedi.passo(PASSO, cmd.cammina, tel.pi.v); PB = fotoP(); if (piedi.botta) botta = piedi.botta; if (gomme && Math.max(...auto.pos.map((x, i) => Math.abs(x - gomme.p[i])), ...auto.quat.map((x, i) => Math.abs(x - gomme.q[i]))) > .02) { gomme.p = [...auto.pos]; gomme.q = [...auto.quat]; fisica.sposta(gomme.b, gomme.p, gomme.q); } } fisica.avanza(PASSO); A = B; auto.leggi(); B = foto(); if (auto.nRiprese === n) return;
     A = B; if (aPiedi) return; tel.subito(); if (!sfuma || sfuma.fatto) sfuma = { t: GIU, fatto: true }; // rimessa in strada: stacco netto con una breve dissolvenza
   };
 
@@ -154,18 +158,19 @@ async function avvia() {
     // sui telefoni a 120 Hz si disegna un quadro sì e uno no: 60 bastano, e la batteria ringrazia. Con un pannello aperto non si muove niente: ne bastano dieci
     if (ora - prima < (menu && !sfuma && !ridisegna ? 90 : DITO ? 10 : 0)) return; ridisegna = false; const vero = Math.min(.25, (ora - prima) / 1000 || .016); prima = ora; let dt = Math.min(vero, .066); tick++; if (menu) dt = 0;
     if (tick > 20 && !menu && !window.__fermaScala && sc.passo(vero * 1000)) ridim(); // prima del disegno: cambiare misura cancella la tela
-    if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; quieto = cmd.gas || cmd.freno || cmd.sterzo || cmd.tiene || auto.kmh > 3 ? 0 : quieto + 1; if (quieto < 120) sveglia(); else if (veglia && veglia.release) veglia.release().catch(() => {}); } }
+    if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; quieto = cmd.gas || cmd.freno || cmd.sterzo || cmd.tiene || auto.kmh > 3 || (aPiedi && (cmd.cammina.x || cmd.cammina.y || cmd.cammina.salta)) ? 0 : quieto + 1; if (quieto < 120) sveglia(); else if (veglia && veglia.release) veglia.release().catch(() => {}); } }
     if (sfuma) { sfuma.t += Math.min(vero, .05); if (sfuma.t >= GIU && !sfuma.fatto) { sfuma.fatto = true; sfuma.fai(); acc = 0; } const o = sfuma.t < GIU ? sfuma.t / GIU : 1 - (sfuma.t - GIU) / SU; $('velo').style.opacity = Math.max(0, o); if (o <= 0) sfuma = null; }
     fisica.urti.length = 0; let ruv = 0;
     if (dt) { cmd.aggiorna(dt); acc += dt; let n = 0; while (acc >= PASSO && n < 10) { if (pausa) { cmd.gas = cmd.sterzo = 0; cmd.freno = 0; } passo(); acc -= PASSO; n++; for (const o of auto.ruote) if (o.aTerra) ruv = Math.max(ruv, Math.abs(o.velCompr)); } if (n === 10) acc = 0; }
     const st = misto(Math.min(1, acc / PASSO)); if (dt) ag.aggiorna(st, dt, auto);
     let col = 0; for (const u of fisica.urti) col = Math.max(col, u.vn * .13); let picco = 0, bloc = false; for (const o of auto.ruote) { picco = Math.max(picco, o.colpo); if (o.bloccata) bloc = true; }
     if (!dt) { /* pannello aperto: niente vibrazione */ } else if (col > .16) vibra(Math.min(90, 20 + col * 70), ora); else if (picco > .55) vibra(Math.min(34, 8 + picco * 12), ora); else if (bloc) vibra(14, ora);
-    if (dt) { const o = cmd.sguardo(); if (o.x || o.y || o.z !== 1) { if (aPiedi) tel.guardaPiedi(o.x, o.y, o.z); else tel.guarda(o.x, o.y, o.z); guardato = true; } tel.tieni(cmd.tiene); if (esce && Math.abs(auto.velocita) < 1.3 && !sfuma) scendi(); if (cmd.tiene !== tiene) document.body.classList.toggle('gira', tiene = cmd.tiene); if (fermi > 0) fermi -= dt; else if (cmd.gas > .05 || cmd.freno > .05 || cmd.sterzo) tel.smetti(); }
+    if (dt) { const o = cmd.sguardo(); if (o.x || o.y || o.z !== 1) { if (aPiedi) tel.guardaPiedi(o.x, o.y, o.z); else tel.guarda(o.x, o.y, o.z); guardato = true; } tel.tieni(cmd.tiene); if (aPiedi && cmd.tiene) tel.pi.t = 0; if (esce && Math.hypot(...auto.vel) < 1.5 && !sfuma) scendi(); if (cmd.tiene !== tiene) document.body.classList.toggle('gira', tiene = cmd.tiene); if (fermi > 0) fermi -= dt; else if (cmd.gas > .05 || cmd.freno > .05 || cmd.sterzo) tel.smetti(); }
     if (dt && aPiedi) cammina(dt, Math.min(1, acc / PASSO));
     else if (dt) { posto.dt = dt; if (posto.volante) posto.volante.giro = st.sterzo * 5.2; const c = tel.dentro ? 0 : Math.max(-.5, Math.min(.5, st.sterzo * 1.1)); posto.testa[0] += (c - posto.testa[0]) * Math.min(1, dt * 4); pil.testa(!tel.dentro); pil.muovi(posto); }
-    if (dt) { if (!aPiedi) tel.aggiorna(dt, ag.g, auto, Math.min(1, col + Math.max(0, ruv - .35) * .24 * Math.min(1, auto.kmh / 40))); suono.aggiorna(dt, auto, fisica.urti, tel.dentro, pausa); eff.aggiorna(dt, auto, cam, fisica.urti); U.uTempo.value += dt; } else { FERMA.giri = auto.P.motore.minimo; suono.aggiorna(vero, FERMA, [], tel.dentro, pausa); } // con un pannello aperto resta solo il motore al minimo
+    if (dt) { if (!aPiedi) tel.aggiorna(dt, ag.g, auto, Math.min(1, col + Math.max(0, ruv - .35) * .24 * Math.min(1, auto.kmh / 40))); suono.aggiorna(dt, auto, fisica.urti, tel.dentro && !aPiedi, pausa); eff.aggiorna(dt, auto, cam, fisica.urti); U.uTempo.value += dt; } else { FERMA.giri = auto.P.motore.minimo; suono.aggiorna(vero, FERMA, [], tel.dentro && !aPiedi, pausa); } // con un pannello aperto resta solo il motore al minimo
     // la finestra delle ombre segue l'auto a scatti di un punto esatto della mappa d'ombra: così i bordi non tremano
+    sole.shadow.radius = tel.dentro && !aPiedi ? .7 : 2; // in cabina quasi tutto è in penombra: con i bordi morbidi si vedrebbe un retino di puntini
     const a = area, d = cam.getWorldDirection(lente), punto = 2 * a / Q.ombra, m = sole.target.position, qui = aPiedi ? pil.g.position : ag.g.position; m.set(qui.x + d.x * a * .55, qui.y, qui.z + d.z * a * .55);
     for (const v of [ox, oy]) { const u = m.dot(v); m.addScaledVector(v, Math.round(u / punto) * punto - u); } sole.position.copy(m).addScaledVector(sD, 130);
     const [qx, qz] = dove(), p = posti.aggiorna(dt, qx, qz, cam, Q.arr, tick); if (p && !p.preso && !pausa && !sfuma) { if (!aPiedi) trova(p); else if (p.graf) scopri(p); }
@@ -176,9 +181,10 @@ async function avvia() {
   if (!DITO) $('sali').lastElementChild.textContent = 'Sali (E)';
   if (!matchMedia('(pointer: coarse)').matches) $('tocca').innerHTML = 'Premi un tasto per partire<small>Si guida con le frecce della tastiera</small>';
   $('avvio').classList.add('pronto'); const parti = () => { if (!pausa) return; pausa = false; suono.attiva(); $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 700); document.body.classList.add('gioca'); schermo(); if (garage.trovati.size === 1 && MEZZI.length > 1) setTimeout(() => { if (garage.trovati.size === 1) scritta('Segui il fumo rosso', `Ci sono ${MEZZI.length - 1} mezzi da trovare`, 5200); }, 900);
-    setTimeout(() => { if (guardato || garage.visto || menu) return; garage.visto = true; garage.salva(); scritta('Guardati intorno', DITO ? 'Trascina il dito dove non ci sono comandi' : 'Trascina con il mouse', 5200); }, garage.trovati.size === 1 ? 9000 : 1500); };
+    setTimeout(() => { if (guardato || garage.visto || menu || aPiedi) return; garage.visto = true; garage.salva(); scritta('Guardati intorno', DITO ? 'Trascina il dito dove non ci sono comandi' : 'Trascina con il mouse', 5200); }, garage.trovati.size === 1 ? 9000 : 1500);
+    const dillo = () => { if (garage.sceso || aPiedi) return; if (menu || $('titolo').getAnimations().length) return void setTimeout(dillo, 2500); scritta('Puoi scendere', DITO ? 'Tocca l\'omino in alto' : 'Premi E', 5200); }; setTimeout(dillo, garage.visto ? 6000 : 19000); };
   $('avvio').addEventListener('click', parti); addEventListener('keydown', parti, { once: true }); for (const n of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(n, () => { if (!pausa) suono.attiva(); }); // iOS riaccende l'audio solo quando il dito si alza
-  const ricorda = () => { if (!pausa) garage.segna(auto.buoni[auto.buoni.length - 1] || dove(), tel.mostra > 0 ? tel.eraDentro : tel.dentro); }; addEventListener('pagehide', ricorda); // la prossima volta si riparte da qui
+  const ricorda = () => { if (!pausa) garage.segna(auto.buoni[auto.buoni.length - 1] || [auto.pos[0], auto.pos[2], Math.atan2(auto.R[6], auto.R[8])], tel.mostra > 0 ? tel.eraDentro : tel.dentro); }; addEventListener('pagehide', ricorda); // la prossima volta si riparte da qui
   document.addEventListener('visibilitychange', () => { if (document.hidden) { ricorda(); suono.c.suspend().catch(() => {}); } else if (!pausa) { suono.attiva(); rientro = true; } });
   window.__gioco = { get aPiedi() { return aPiedi; }, get vicino() { return vicino; }, piedi, get pil() { return pil; }, azione, get auto() { return auto; }, get ag() { return ag; }, get def() { return def; }, fisica, terreno, cam, tel, ren, cmd, eff, scena, suono, posti, garage, scegli, monta: (id, x, z, r) => monta(mezzo(id), x, z, r), stato: () => ({ mezzo: def.id, kmh: auto.kmh, pos: [...auto.pos], giri: auto.giri, marcia: auto.marcia, gas: cmd.gas, freno: cmd.freno, sterzo: cmd.sterzo, ms: sc.media, scala: sc.scala, tri: ren.info.render.triangles, draw: ren.info.render.calls, part: eff.p.vivi.length }) };
 }

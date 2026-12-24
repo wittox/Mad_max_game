@@ -1,10 +1,14 @@
 // Chi cammina: una capsula che si muove nel mondo fisico (il personaggio virtuale di Jolt). Sale i gradini, scivola lungo i muri, sta in piedi sulle pendenze.
 import { LIV, specchia } from './fisica.js';
+import { assiDi } from './parametri.js';
 const lim = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, avvolgi = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const PIEDI = { alto: 1.78, raggio: .28, cammina: 1.7, corre: 5.3, scatta: 6.3, salto: 1.0, pesa: 16, pendenza: 50, gradino: .42 }; // metri, m/s, gravità (più forte del vero: i salti non sembrano sulla luna), gradi
 
 /** Mezze misure (larghezza, lunghezza) e altezza di un mezzo, dai suoi blocchi solidi */
-export function ingombro(P) { if (P._ing) return P._ing; const q = (P.gusci || [[[.93, .3, 2.36], [.93, 1.3, -2.42]]]).flat(); return P._ing = { x: Math.max(...q.map(p => Math.abs(p[0]))), z0: Math.min(...q.map(p => p[2])), z1: Math.max(...q.map(p => p[2])), y: Math.max(...q.map(p => p[1])) }; }
+export function ingombro(P) { if (P._ing) return P._ing; const q = (P.gusci || [[[.93, .3, 2.36], [.93, 1.3, -2.42]]]).flat(); return P._ing = { x: Math.max(...q.map(p => Math.abs(p[0])), ...assiDi(P).map(a => a.x + a.largo)), z0: Math.min(...q.map(p => p[2])), z1: Math.max(...q.map(p => p[2])), y: Math.max(...q.map(p => p[1])) }; }
+
+/** Le ruote come blocchi solidi: gli urti dell'auto non le contano, ma chi cammina non ci deve passare attraverso */
+export function ruoteSolide(P) { return assiDi(P).flatMap(a => [1, -1].map(s => { const o = []; for (let k = 0; k < 8; k++) { const q = (k + .5) / 8 * 6.28318; for (const l of [-1, 1]) o.push([s * a.x + l * a.largo, a.r * (1 + Math.cos(q)), a.z + a.r * Math.sin(q)]); } return o; })); }
 
 export class Piedi {
   constructor(mondo) {
@@ -13,7 +17,7 @@ export class Piedi {
     this._p = new J.RVec3(0, 0, 0); this._v = new J.Vec3(0, 0, 0); this._g = new J.Vec3(0, -PIEDI.pesa, 0); this.c = new J.CharacterVirtual(s, this._p, new J.Quat(0, 0, 0, 1), mondo.sis);
     this.u = new J.ExtendedUpdateSettings(); this.u.mWalkStairsStepUp = new J.Vec3(0, PIEDI.gradino, 0); this._giu = new J.Vec3(0, -.45, 0); this._zero = new J.Vec3(0, 0, 0); this.bf = new J.BodyFilter(); this.sf = new J.ShapeFilter(); this.sup = [0, 1, 0, 0, 0]; this.pos = [0, 0, 0]; this.vel = [0, 0, 0]; this.azzera();
   }
-  azzera() { this.vy = 0; this.vx = 0; this.vz = 0; this.rotta = 0; this.giro = 0; this.aTerra = true; this.tAria = 0; this.tSalto = 9; this.botta = 0; this.dy = 0; this.sulTerreno = true; this.lamiera = false; this.buono = null; this.tBuono = 0; this.tFermo = 0; this.qui = [0, 0]; this.saltato = false; }
+  azzera() { this.vy = 0; this.vx = 0; this.vz = 0; this.rotta = 0; this.giro = 0; this.aTerra = true; this.tAria = 0; this.tSalto = 9; this.botta = 0; this.dy = 0; this.sulTerreno = true; this.lamiera = false; this.buono = null; this.tBuono = 0; this.tFermo = 0; this.qui = [0, 0]; this.saltato = false; this.prossimo = null; }
   metti(x, y, z, rotta) { this.azzera(); this._p.Set(x, y, z); this.c.SetPosition(this._p); this._v.Set(0, 0, 0); this.c.SetLinearVelocity(this._v); this.rotta = rotta; this.contatti(); this.leggi(); this.buono = [x, y, z]; this.qui = [x, z]; }
   contatti() { const m = this.m, J = this.J; this.c.RefreshContacts(m._bpT, m._olT, this.bf, this.sf, m.jolt.GetTempAllocator()); void J; }
   /** Quanto è incastrato in qualcosa, in metri (0 = libero) */

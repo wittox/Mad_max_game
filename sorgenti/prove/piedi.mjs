@@ -1,6 +1,6 @@
 // Camminare: velocità, salto, pendenze, gradini; scendere da ogni mezzo in tanti posti e risalirci; arrivare a piedi a ogni mezzo da trovare; e un giocatore a caso.
-// node prove/piedi.mjs [base] [scendere] [luoghi] [caso]
-import { mondo, crea, va, initJolt, PASSO } from './mondo.mjs'; import { creaFisica, pianoDiProva } from '../src/fisica.js'; import { Piedi, PIEDI, ingombro } from '../src/piedi.js'; import { MEZZI } from '../src/mezzi/tutti.js'; import { caso } from '../src/rumore.js';
+// node prove/piedi.mjs [base] [scendere] [ruote] [pendii] [luoghi] [caso]
+import { mondo, crea, va, initJolt, PASSO } from './mondo.mjs'; import { creaFisica, pianoDiProva } from '../src/fisica.js'; import { Piedi, PIEDI, ingombro, ruoteSolide } from '../src/piedi.js'; import { LIV, specchia } from '../src/fisica.js'; import { assiDi } from '../src/parametri.js'; import { MEZZI } from '../src/mezzi/tutti.js'; import { caso } from '../src/rumore.js';
 const solo = process.argv.slice(2), fa = k => !solo.length || solo.includes(k), f = (x, n = 1) => x.toFixed(n); let ko = 0; const ok = (n, v, s = '') => { if (!v) ko++; console.log(v ? 'ok ' : 'KO ', n, s); }, N = { x: 0, y: 0 };
 const fai = (p, m, s, com, vista = 0, fino) => { for (let i = 0; i < s / PASSO; i++) { p.passo(PASSO, typeof com === 'function' ? com(i * PASSO) : com, vista); if (m) m.avanza(PASSO); if (fino && fino()) return i * PASSO; } return s; };
 
@@ -13,6 +13,13 @@ if (fa('base')) {
   const J = m.J, cassa = (x, y, z, a, b, c, q = [0, 0, 0, 1]) => m.corpo(new J.BoxShape(new J.Vec3(a, b, c), .02), x, y, z, q, J.EMotionType_Static, 1); for (const [g, si] of [[25, true], [40, true], [62, false]]) { const a = g / 57.3; const w = cassa(40 + g * 10, 0, 6 + Math.cos(a) * 8, 3, .2, 8, [-Math.sin(a / 2), 0, 0, Math.cos(a / 2)]); p.metti(40 + g * 10, .02, -2, 0); fai(p, m, 5, { x: 0, y: 1 }); ok(`pendenza di ${g} gradi: ${si ? 'la sale' : 'non la sale'}`, si ? p.pos[1] > 2 : p.pos[1] < 1.6, `arriva a ${f(p.pos[1])} m`); void w; }
   cassa(-40, .17, 4, 3, .17, 1); cassa(-40, .34, 6, 3, .34, 1); p.metti(-40, .02, 0, 0); fai(p, m, 2.6, { x: 0, y: .8 }, 0, () => p.pos[2] > 6); ok('sale i gradini', p.pos[1] > .5, f(p.pos[1], 2)); cassa(-60, 1, 4, 3, 1, .3); p.metti(-60, .02, 0, 0); fai(p, m, 3, { x: 0, y: 1 }); ok('un muro lo ferma', p.pos[2] < 3.6 && p.pos[1] < .1, f(p.pos[2], 2)); fai(p, m, 1.5, { x: .7, y: .7 }); ok('e ci scivola lungo', p.pos[0] < -61.5, f(p.pos[0] + 60));
 }
+
+if (fa('ruote')) for (const d of MEZZI) { // accanto a un mezzo parcheggiato: le ruote si toccano, non si attraversano
+  const m = await creaFisica(initJolt, pianoDiProva(1)), p = new Piedi(m), q = [0, 0, 0, [0, 0, 0, 1]]; if (d.P.gusci) m.creaFisso(d.P.gusci.map(specchia), ...q); m.creaFisso(ruoteSolide(d.P), ...q, .6, LIV.INGOMBRO); let peggio = 9; for (const a of assiDi(d.P)) for (const s of [1, -1]) for (const dz of [-.5, 0, .5]) { p.metti(s * (a.x + a.largo + 2.2), .02, a.z + dz * a.r, 0); fai(p, null, 2.2, { x: 0, y: 1 }, s > 0 ? -Math.PI / 2 : Math.PI / 2); peggio = Math.min(peggio, Math.abs(p.pos[0]) - (a.x + a.largo)); } ok(`le ruote di ${d.id} sono solide`, peggio > .1, `ci si ferma a ${f(peggio, 2)} m dalla gomma`); }
+
+if (fa('pendii')) { // lasciato su un pendio, anche ripido e fuori strada, il mezzo non se ne va da solo
+  const { t, m } = await mondo(), r = caso(31), P = []; for (let g = 0; g < 60000 && P.length < 14; g++) { const x = (r() - .5) * 1900, z = (r() - .5) * 1900, n = t.normale(x, z)[1], n2 = Math.min(t.normale(x + 3, z)[1], t.normale(x - 3, z)[1], t.normale(x, z + 3)[1], t.normale(x, z - 3)[1]); if (n < .966 && n > .88 && n2 > .86) P.push([x, z]); }
+  for (const d of MEZZI) { const a = crea(m, d.id, 0, 0, 0); let peggio = 0, dove = ''; for (const [x, z] of P) for (const giu of [1, 0]) { const n = t.normale(x, z), v = Math.atan2(n[0], n[2]) + (giu ? 0 : 1.3); a.reset(x, z, v); a.spento = false; for (let i = 0; i < 70; i++) va(m, a, { sterzo: 0, gas: 0, freno: 1 }); a.marcia = 1; a.spento = true; a.leggi(); const p0 = [...a.pos]; for (let i = 0; i < 9 / PASSO; i++) va(m, a, { sterzo: 0, gas: 0, freno: 0 }); a.leggi(); const D = Math.hypot(a.pos[0] - p0[0], a.pos[2] - p0[2]); if (D > peggio) { peggio = D; dove = `${x | 0},${z | 0}`; } } a.elimina(); ok(`${d.id} lasciato in pendenza resta lì`, peggio < 3, `${P.length * 2} pendii da 15 a 28 gradi, si sposta al massimo di ${f(peggio)} m (${dove})`); } }
 
 if (fa('scendere') || fa('luoghi') || fa('caso')) {
   const { t, m, posti } = await mondo(), p = new Piedi(m), r = caso(77);

@@ -2,10 +2,11 @@
 // Distanze e altezze arrivano dal mezzo (def.vista).
 import * as T from 'three';
 import { rum } from './rumore.js';
+import { ingombro } from './piedi.js';
 const L = (x, m) => Math.max(-m, Math.min(m, x)), lim = (x, a, b) => Math.max(a, Math.min(b, x)), avvolgi = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class Telecamera {
   constructor(cam, t, fisica) { this.c = cam; this.t = t; this.fis = fisica; this.dentro = false; this.rotta = null; this.p = new T.Vector3(); this.scossa = 0; this.fov = 58; this.tm = 0; this.guar = new T.Vector3(); this.dist = 6.2; this.lib = 1; this.te = new T.Vector3(); this.va = [0, 0, 0]; this.q = new T.Quaternion(); this.e = new T.Euler(); this.g = { a: 0, b: 0, z: 1, w: 0, t: 9, giu: false, corre: 0, va: 0, vb: 0, pa: 0, pb: 0 }; this.posa = new T.Vector3(); this.libO = 1; this.mostra = 0; this.mezzo({}); }
-  mezzo(def) { this.s = { dist: 5.7, alt: 2.02, mira: 1.02, dentro: [.37, 1.125, -.33], inc: .075, ...def.vista }; this.dist = this.s.dist; this.va = [0, 0, 0]; this.te.set(0, 0, 0); this.subito(); }
+  mezzo(def) { this.s = { dist: 5.7, alt: 2.02, mira: 1.02, dentro: [.37, 1.125, -.33], inc: .075, ...def.vista }; this.dist = this.s.dist; this.ing = def.P ? ingombro(def.P) : { x: .95, z0: -2.45, z1: 2.4, y: 1.35 }; this.va = [0, 0, 0]; this.te.set(0, 0, 0); this.subito(); }
 
   // ---- lo sguardo: a = giro attorno al mezzo, b = su e giù, z = vicino e lontano, w = quanto conta rispetto alla visuale normale
   /** Il dito si è mosso di dx, dy (in altezze di schermo); zoom: di quanto si sono allargate due dita */
@@ -49,15 +50,17 @@ export class Telecamera {
       this.lib += (lib - this.lib) * (1 - Math.exp(-dt * (lib < this.lib ? 14 : 3))); const D = this.dist * this.lib;
       const x = P.x - s * D, z = P.z - o * D; let y = P.y + V.alt - Math.min(1, k / 160) * .35 * gr; if (this.y === undefined) this.y = y; this.y += (y - this.y) * (1 - Math.exp(-dt * 9)); let min = -1e9; for (const f of [1, .75, .5]) min = Math.max(min, this.t.altezza(P.x - s * D * f, P.z - o * D * f) + .75); if (this.y < min) this.y += (min - this.y) * Math.min(1, dt * 14 + .1);
       const px = this.posa.set(x, Math.max(this.y, this.t.altezza(x, z) + .4), z); this.guar.set(P.x + s * 3.2 * gr, P.y + V.mira + (P.y + V.alt - this.y) * -.12, P.z + o * 3.2 * gr);
-      if (G.w > 0) this.attorno(dt, P, px);
+      if (G.w > 0) this.attorno(dt, P, px, R);
       c.position.set(px.x + n1 * o * 2 * gr, px.y + n2 * 2 * gr, px.z - n1 * s * 2 * gr); c.up.set(0, 1, 0); c.lookAt(this.guar); c.rotateZ(n1 * .5);
       const f = 56 + Math.min(1, k / 170) ** 1.2 * 20; this.fov += (f - this.fov) * Math.min(1, dt * 2.5);
     }
     this.sfuma(dt); if (Math.abs(c.fov - this.fov) > .01 || this._n !== c.near) { c.fov = this.fov; this._n = c.near; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   }
   /** Sposta la telecamera (px) e il punto guardato attorno al mezzo; non passa attraverso terreno, massi e costruzioni */
-  attorno(dt, P, px) {
-    const G = this.g, V = this.s, e0 = Math.atan2(V.alt - V.mira, V.dist), e = lim(e0 + G.b, -.16, 1.36), a = this.rotta + G.a, yc = P.y + V.mira * .92, D0 = V.dist * .88 * G.z, ce = Math.cos(e), ux = -Math.sin(a) * ce, uy = Math.sin(e), uz = -Math.cos(a) * ce;
+  attorno(dt, P, px, R) {
+    const G = this.g, V = this.s, e0 = Math.atan2(V.alt - V.mira, V.dist), e = lim(e0 + G.b, -.16, 1.36), a = this.rotta + G.a, yc = P.y + V.mira * .92, ce = Math.cos(e), ux = -Math.sin(a) * ce, uy = Math.sin(e), uz = -Math.cos(a) * ce;
+    // mai dentro il mezzo: da vicino ci si ferma a poco più di mezzo metro dalla sua sagoma, da qualunque parte si guardi
+    const I = this.ing, k = q => ux * R[q] + uy * R[q + 1] + uz * R[q + 2], lx = Math.abs(k(0)), ly = k(3), lz = k(6), esce = Math.min(I.x / Math.max(lx, .001), ly > .001 ? Math.max(.1, I.y - V.mira * .92) / ly : 1e3, (lz > 0 ? I.z1 : -I.z0) / Math.max(Math.abs(lz), .001)), D0 = Math.max(V.dist * .88 * G.z, esce + .62 * Math.max(1, V.dist / 9));
     let lib = 1; for (let f = .35; f <= 1.001; f += .13) { const D = D0 * f; if (this.t.altezza(P.x + ux * D, P.z + uz * D) > yc + uy * D - .28) { lib = Math.max(.42, f - .13); break; } }
     if (this.fis) { const D = D0 * 1.06, f = this.fis.raggio(P.x, yc + .3, P.z, ux * D, uy * D, uz * D); if (f >= 0) lib = Math.min(lib, Math.max(.36, f * 1.06 - .07)); }
     this.libO += (lib - this.libO) * (1 - Math.exp(-dt * (lib < this.libO ? 16 : 3))); const D = D0 * this.libO, w = G.w, x = P.x + ux * D, z = P.z + uz * D, y = Math.max(yc + uy * D, this.t.altezza(x, z) + .32), gx = this.guar;
@@ -83,5 +86,5 @@ export class Telecamera {
   /** Da qui in poi la telecamera scivola dalla posizione di adesso a quella nuova */
   passa(s = .75) { this.da = { p: this.c.position.clone(), q: this.c.quaternion.clone(), f: this.c.fov, t: 0, s }; }
   sfuma(dt) { const d = this.da; if (!d) return; d.t += dt; const u = Math.min(1, d.t / d.s), k = u * u * (3 - 2 * u); this.c.position.lerpVectors(d.p, this.posa.copy(this.c.position), k); this.c.quaternion.slerpQuaternions(d.q, this.q.copy(this.c.quaternion), k); if (u >= 1) this.da = null; }
-  subito() { this.da = null; this.rotta = null; this.y = undefined; this.lib = this.libO = 1; const g = this.g; g.a = g.b = g.w = g.va = g.vb = 0; g.z = 1; g.t = 9; g.torna = false; this.mostra = 0; }
+  subito() { if (this.mostra > 0 && this.eraDentro) this.dentro = true; this.da = null; this.rotta = null; this.y = undefined; this.lib = this.libO = 1; const g = this.g; g.a = g.b = g.w = g.va = g.vb = 0; g.z = 1; g.t = 9; g.torna = false; this.mostra = 0; }
 }

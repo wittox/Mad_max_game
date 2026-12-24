@@ -100,7 +100,7 @@ export class Suono {
     if (V.fischio) { const g = c.createGain(); g.gain.value = 0; g.connect(this.mot); const o = [1, 1.503].map((k, i) => { const x = c.createOscillator(); x.type = i ? 'sine' : 'triangle'; x.frequency.value = V.fischio.da * k; x.connect(g); x.start(); return x; }); this.F = { o, g: g.gain }; }
   }
   /** Motore acceso o spento (quando si scende) */
-  motore(si) { this.spento = !si; if (this.mot) this.mot.gain.setTargetAtTime(si ? .95 * (this.V.forte || 1) : 0, this.c.currentTime + (si ? .18 : 0), si ? .10 : .28); }
+  motore(si) { this.spento = !si; if (this.mot) this.mot.gain.cancelScheduledValues(this.c.currentTime); if (this.mot) this.mot.gain.setTargetAtTime(si ? .95 * (this.V.forte || 1) : 0, this.c.currentTime + (si ? .18 : 0), si ? .10 : .28); }
   /** Un passo: s superficie sotto il piede, forza 0..1, lamiera: si cammina su qualcosa di costruito */
   passo(s, forza, lamiera) { const t = lamiera ? 3 : s[2] > .5 ? 2 : s[1] + s[4] > .5 ? 1 : 0; this.uno('passo' + t + (Math.random() * 4 | 0), (.16 + .5 * forza) * [.8, 1, .8, .8][t], .9 + Math.random() * .2, (Math.random() - .5) * .15); if (forza > .4 && Math.random() < .5) this.uno('fruscio', .10 * forza, .8 + Math.random() * .5); }
   attiva() { if (this.c.state !== 'running') this.c.resume().catch(() => {}); }

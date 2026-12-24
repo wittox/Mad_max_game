@@ -107,7 +107,7 @@ export class Veicolo {
     if (this.marcia < 0) { const g = gas, f = freno; gas = f * 0.8; freno = vAv > 0.15 ? Math.max(g, f) : g; }
     this.gas = gas; this.freno = freno;
     // senza pedali, quasi ferma: si ferma del tutto e resta lì, anche in salita
-    const libero = gas < 0.02 && freno < 0.02, fermo = libero && vAss < 1.5, quasi = libero && vAss < 4.5;
+    const libero = gas < 0.02 && freno < 0.02, fermo = libero && (vAss < 1.5 || this.spento), quasi = libero && vAss < 4.5;
 
     // --- contatto delle ruote -------------------------------------------------------------
     let muMedia = 0, picMedia = 0, aTerra = 0;
@@ -296,6 +296,8 @@ export class Veicolo {
     if (P.razzo) { const g = this.marcia > 0 && !this.burnout ? lim((gas - P.razzo.da) / (1 - P.razzo.da), 0, 1) : 0; this.spinta += lim(g - this.spinta, -dt / P.razzo.spegne, dt / P.razzo.accende); const F = this.spinta * P.razzo.forza; if (F > 1) { this._f.Set(R[6] * F, R[7] * F, R[8] * F); this.corpo.AddForce(this._f); } }
     if (P.aereo.schiaccia) { const F = -P.aereo.schiaccia * vAv * vAv; this._f.Set(R[3] * F, R[4] * F, R[5] * F); this.corpo.AddForce(this._f); }
 
+    if (this.spento && aTerra > 1) { const k = vAss < 2.5 && aTerra > 2 ? 0 : Math.exp(-dt * 4); this._f.Set(vel[0] * k, vel[1] * k, vel[2] * k); this.corpo.SetLinearVelocity(this._f); if (!k) this.corpo.SetAngularVelocity(this._f); } // lasciato lì: marcia inserita e sasso sotto la ruota, non scappa nemmeno sui pendii
+    if (this.spento) return; // e resta com'è, anche rovesciato: ci pensa chi ci risale
     // ribaltata da troppo tempo: si rimette in piedi da sola (nessun tasto in più)
     this.tRovescia = R[4] < 0.35 && vAss < 2.5 ? this.tRovescia + dt : 0;
     if (this.tRovescia > 2.2) {

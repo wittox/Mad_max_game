@@ -3,6 +3,7 @@ import * as T from 'three';
 import { U, ATMOSFERA } from './luce.js';
 import { SOLE } from './terreno.js';
 import { LIV, specchia } from './fisica.js';
+import { ruoteSolide } from './piedi.js';
 import { materialeLamiera, geo, creaFiamme, MezzoGrafica } from './mezzo_grafica.js';
 import { LUOGHI, OGGETTI } from './luoghi/tutti.js';
 import { mezzo } from './mezzi/tutti.js';
@@ -86,19 +87,21 @@ export class Posti {
   ombraDi(nome, f) { const a = this.ao[nome]; if (a && a.length !== f.p.length / 3) { console.warn('ombre di contatto da rifare:', nome); return null; } return a || null; }
   /** Il mezzo parcheggiato si costruisce quando ci si avvicina: i conti li fa la squadra, qui resta solo il montaggio. */
   async parcheggia(p) {
-    p.inCorso = true; if (this.prepara) this.prepara(p.mezzo); try { if (!p.def._g) p.def._g = await this.sq.fai('mezzo', p.def.id); if (this.trovati.has(p.mezzo)) return; const m = p.graf = new MezzoGrafica(p.def, this.tex, this.ao[p.def.id] || null, this.scena); m.g.position.set(p.x, this.t.altezza(p.x, p.z), p.z); m.g.rotation.y = p.rot; m.matC.u.uPolvere.value = .62; m.matR.u.uPolvere.value = .75; m.matC.u.uFari.value = 0; if (this.fis && p.def.P.gusci) { const s = Math.sin(p.rot / 2), k = Math.cos(p.rot / 2); p.corpo = this.fis.creaFisso(p.def.P.gusci.map(specchia), m.g.position.x, m.g.position.y, m.g.position.z, [0, s, 0, k]); } /* chi arriva a piedi non ci passa attraverso */ } catch (e) { console.warn('mezzo non costruito:', p.mezzo, e); p.guasto = true; }
+    p.inCorso = true; if (this.prepara) this.prepara(p.mezzo); try { if (!p.def._g) p.def._g = await this.sq.fai('mezzo', p.def.id); if (this.trovati.has(p.mezzo) && !p.libero) return; const m = p.graf = new MezzoGrafica(p.def, this.tex, this.ao[p.def.id] || null, this.scena); m.g.position.set(p.x, this.t.altezza(p.x, p.z), p.z); m.g.rotation.y = p.rot; m.matC.u.uPolvere.value = .62; m.matR.u.uPolvere.value = .75; m.matC.u.uFari.value = 0; if (this.fis && p.def.P.gusci) { const s = Math.sin(p.rot / 2), k = Math.cos(p.rot / 2); const q = [m.g.position.x, m.g.position.y, m.g.position.z, [0, s, 0, k]]; p.corpo = this.fis.creaFisso(p.def.P.gusci.map(specchia), ...q); p.gomme = this.fis.creaFisso(ruoteSolide(p.def.P), ...q, .6, LIV.INGOMBRO); } /* chi arriva a piedi non ci passa attraverso */ } catch (e) { console.warn('mezzo non costruito:', p.mezzo, e); p.guasto = true; }
   }
   /** Ombra scura sotto la pancia del mezzo parcheggiato più vicino: senza, in ombra sembra appeso in aria */
   poggia(x, z) { let m = 1e9, q = null; for (const p of this.lista) if (p.graf) { const d = Math.hypot(p.x - x, p.z - z); if (d < m) { m = d; q = p; } } if (q === this.appoggiato) return; this.appoggiato = q; if (!q) { U.uFermoPos.value.set(0, -9999, 0); return; } const c = Math.cos(q.rot), s = Math.sin(q.rot), o = q.def.ombra || [.62, 2]; U.uFermoPos.value.copy(q.graf.g.position); U.uFermoX.value.set(c, 0, -s); U.uFermoZ.value.set(s, 0, c); U.uFermoM.value.set(o[0], o[1], o[2] ?? .62, o[3] ?? .82); }
   /** Qualcuno ci sale: il modello passa a chi guida, il blocco solido sparisce */
   prendi(p) { const g = p.graf; p.graf = null; p.libero = false; this.sgombera(p); return g; }
-  sgombera(p) { if (p.corpo) { this.fis.togli(p.corpo); p.corpo = null; } }
+  sgombera(p) { for (const k of ['corpo', 'gomme']) if (p[k]) { this.fis.togli(p[k]); p[k] = null; } }
+  /** Troppo lontano: si smonta per non tenere in memoria i pezzi, e si rimonta quando si torna */
+  riponi(p) { this.sgombera(p); p.graf.elimina(); p.graf = null; p.inCorso = false; }
   togli(p) { this.sgombera(p); p.libero = false; if (p.graf) { p.graf.elimina(); p.graf = null; } const k = this.lista.indexOf(p); if (this.fumi) this.fumi.userData.acc[k] = Math.min(this.fumi.userData.acc[k], .999); }
   /** -> il posto del mezzo appena raggiunto, oppure null */
   aggiorna(dt, x, z, cam, dett, tick) {
     let preso = null;
     this.lista.forEach((p, k) => {
-      const d = Math.hypot(p.x - x, p.z - z), t = this.trovati.has(p.mezzo); if (t) { const a = this.fumi.userData.acc; a[k] = Math.max(0, a[k] - dt * .25); if (p.graf) { if (!p.libero || d > 430) this.togli(p); else p.graf.g.visible = d < 235 * dett; } return; } // libero: trovato a piedi, resta lì finché non ci si sale
+      const d = Math.hypot(p.x - x, p.z - z), t = this.trovati.has(p.mezzo); if (t) { const a = this.fumi.userData.acc; a[k] = Math.max(0, a[k] - dt * .25); if (!p.libero) { if (p.graf) this.togli(p); return; } if (p.graf) { if (d > 480) this.riponi(p); else p.graf.g.visible = d < 235 * dett; } else if (d < 430 && !p.inCorso) this.parcheggia(p); return; } // libero: trovato a piedi, resta lì finché non ci si sale
       if (d < 430 && !p.inCorso && !p.guasto) this.parcheggia(p); if (p.graf) p.graf.g.visible = d < 235 * dett; if (d < p.raggioPresa) preso = p; // più lontano di così sarebbe un puntino
     });
     this.poggia(x, z);
