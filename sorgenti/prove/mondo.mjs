@@ -9,7 +9,7 @@ export async function mondo() {
   new Arredo(t, { col: { value: null }, nor: { value: null } }, tex, scena, m); const posti = new Posti({ terreno: t, scena, fisica: m, tex, squadra: null, G: LAVORI.luoghi(), ao: {}, trovati: new Set() }); m.sis.OptimizeBroadPhase();
   return { t, m, posti, J: m.J };
 }
-export const crea = (m, id, x, z, rot) => new Veicolo(m, mezzo(id).P, x, z, rot);
+export const crea = (m, id, x, z, rot, y) => new Veicolo(m, mezzo(id).P, x, z, rot, y);
 /** Dà al mezzo una velocità in avanti, con le ruote che già girano */
 export const lancia = (m, v, kmh) => { const k = kmh / 3.6; v.corpo.SetLinearVelocity(new m.J.Vec3(v.R[6] * k, v.R[7] * k, v.R[8] * k)); for (const o of v.ruote) o.omega = k / o.r; v.marcia = kmh > 75 ? 2 : 1; if (v.P.moto) v.giriRad = k / v.rm * v.P.cambio.rapporti[v.marcia - 1] * v.P.cambio.finale; }; // la moto ha un motore leggero: con i giri al minimo la ruota dietro si bloccherebbe
 export const va = (m, v, c) => { m.urti.length = 0; v.passo(PASSO, c); m.avanza(PASSO); };

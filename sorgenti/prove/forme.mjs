@@ -13,7 +13,7 @@ for (const d of MEZZI) {
   prova(d.id, d.corpo, 45000, 46); const R = d.ruote.map(f => f()), sei = assiDi(d.P).length > 2; ok(`${d.id}: ruote e vetri`, R.every(g => sano(g) && tri(g) <= (sei ? 5000 : 6300)) && (!d.vetri || sano(d.vetri())), R.map(tri).join(' + ')); luce(`${d.id}, ruote e vetri`, ...R, ...(d.mozzi || []).filter(Boolean).map(f => f()), ...(d.vetri ? [d.vetri()] : []));
   if (d.P.gusci) ok(`${d.id}: blocchi solidi`, d.P.gusci.length <= 8 && solidi(d.P.gusci), `${d.P.gusci.length}`);
 }
-for (const id in LUOGHI) { prova(id, LUOGHI[id].corpo, 34500, 46); ok(`${id}: blocchi solidi`, LUOGHI[id].gusci.length <= 60 && solidi(LUOGHI[id].gusci), `${LUOGHI[id].gusci.length}`); }
+for (const id in LUOGHI) { prova(id, LUOGHI[id].corpo, 34500, 46); ok(`${id}: blocchi solidi`, LUOGHI[id].gusci.length <= 60 && solidi(LUOGHI[id].gusci), `${LUOGHI[id].gusci.length}`); const S = LUOGHI[id].sponde; if (S) ok(`${id}: ringhiere solide`, S.length > 0 && S.length <= 80 && solidi(S), `${S.length}`); }
 for (const id in OGGETTI) { prova(id, OGGETTI[id].corpo, id === 'autobus' ? 5300 : id === 'cartellone' ? 3600 : 3100, id === 'cartellone' ? 6 : 4); ok(`${id}: blocchi solidi`, OGGETTI[id].gusci.length > 0 && OGGETTI[id].gusci.length <= 8 && solidi(OGGETTI[id].gusci), `${OGGETTI[id].gusci.length}`); }
 for (const id in CORPI) { const g = CORPI[id](); ok(`${id}: forma`, sano({ ...g, c: g.c || [], m: g.m || [] }) && tri(g) <= 15500, `${tri(g)} triangoli su 15500`); luce(id, g); }
 // le versioni leggere: indici buoni, sempre meno triangoli, ombra molto più leggera della forma intera

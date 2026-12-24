@@ -4,7 +4,7 @@ Gioco di guida 3D nel deserto, in un solo file HTML. Si apre nel browser, su tel
 
 **Si gioca qui: https://wittox.github.io/Mad_max_game/**
 
-Deserto aperto di 4 x 4 km: strada spezzata, dune, gola di roccia, montagna, cava, lago di sale. Una volta qui c'era il mare: sono rimaste le dune, il sale e una nave in secca. Niente più fabbriche, niente corrente: si vive con la tecnologia rimasta, quella che si ripara con un martello. Ogni mezzo è fatto con i pezzi di altre macchine e con le cose del posto in cui si trova: uno spazzaneve dove la neve non è mai caduta, un portavalori chiuso dalla porta di un caveau, un'utilitaria sui trampoli con una parabola di specchi, un buggy con un braccio da gru, un camion di miniera con la cabina di un autobus, un'auto da record fatta di fusoliera, la vecchia moto della pattuglia dell'autostrada. Si parte con la vecchia Ruggine; gli altri sei sono da trovare. **Dove c'è una colonna di fumo rosso c'è un mezzo da trovare**: ci si va vicino, in auto o a piedi, e da quel momento è tuo. Di fianco alle strade e sul lago di sale ci sono dodici rampe per saltare.
+Deserto aperto di 4 x 4 km: strada spezzata, dune, gola di roccia, montagna, cava, lago di sale. Una volta qui c'era il mare: sono rimaste le dune, il sale e una nave in secca. Niente più fabbriche, niente corrente: si vive con la tecnologia rimasta, quella che si ripara con un martello. Ogni mezzo è fatto con i pezzi di altre macchine e con le cose del posto in cui si trova: uno spazzaneve dove la neve non è mai caduta, un portavalori chiuso dalla porta di un caveau, un'utilitaria sui trampoli con una parabola di specchi, un buggy con un braccio da gru, un camion di miniera con la cabina di un autobus, un'auto da record fatta di fusoliera, la vecchia moto della pattuglia dell'autostrada. Si parte con la vecchia Ruggine; gli altri sette sono da trovare. **Dove c'è una colonna di fumo rosso c'è un mezzo da trovare**: ci si va vicino, in auto o a piedi, e da quel momento è tuo. Di fianco alle strade e sul lago di sale ci sono dodici rampe per saltare.
 
 All'avvio si sceglie:
 
@@ -41,7 +41,7 @@ C'è il giorno e c'è la notte: luna, stelle, fari veri e fuochi che illuminano 
 | Saltare | tasto con la freccia in su | Spazio |
 | Risalire | tasto Sali, vicino a un mezzo | E |
 
-In alto a destra: livelli (bandierina; su PC tasto L), garage (chi guida, mezzi trovati, indizi per gli altri e mappa; su PC tasto G), cambio visuale (tasto V, al volante anche C) e impostazioni (qualità, giorno o notte, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
+In alto a destra: livelli (bandierina; su PC tasto L; in un livello serve per uscire o ricominciare, anche con Esc), garage (chi guida, mezzi trovati, indizi per gli altri e mappa; su PC tasto G), cambio visuale (tasto V, al volante anche C) e impostazioni (qualità, giorno o notte, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
 
 - I mezzi trovati restano salvati nel browser, e riaprendo la pagina si riparte da dove si era.
 - Se il mezzo resta incastrato o si capovolge, dopo qualche secondo torna da solo in strada.
@@ -60,6 +60,7 @@ In alto a destra: livelli (bandierina; su PC tasto L), garage (chi guida, mezzi 
 | Camminata: velocità, salto, pendenze | `src/piedi.js` |
 | Un posto dove si trova un mezzo | `src/luoghi/<nome>.js`, spiegato in `src/luoghi/LEGGIMI.md` |
 | Terreno, strade, dove stanno i posti | `src/terreno.js` |
+| Un livello: mezzo, partenza, che cosa fare, tempi | `src/livelli/elenco.js` (le regole in `motore.js`); `node prove/umano.mjs` dice se una persona ci riesce |
 
 ```
 cd sorgenti

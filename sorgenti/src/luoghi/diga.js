@@ -10,6 +10,7 @@ import { caso, rum } from '../rumore.js';
 import { foglio, trave, putrella, asta, fune, pneumatico, sasso, ritaglio, scritta, traliccio, pietra, cumulo, cemento, blocco, tronco } from '../grandi.js';
 import { lampada, brace, letto, chiarore, drappo, ottone, bruciata } from './vetta.js';
 import { portiera } from '../recupero/carrozzeria.js';
+import { sponde } from './sponde.js';
 
 const TAU = 6.28318, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 const BETON = [.172, .146, .115], CALCE = [.35, .32, .262], MUFFA = [.034, .030, .026], TELA = [.215, .165, .105], ROSSO = [.145, .034, .022], VERDE = [.075, .105, .078], MATTONE = [.165, .078, .050], SMALTO = [.36, .345, .30], FOGLIA = [.085, .105, .036], TERRA = [.075, .045, .028];
@@ -155,14 +156,17 @@ function coda(M) {
 /** Rampe [x, y, z] in basso -> in alto, larghe SL; piani [x0, x1, z0, z1, y]. Da qui nascono sia i pezzi sia i blocchi solidi */
 const SL = 1.6, L1 = -23.4, L2 = -25.4, RAMPE = [[[22.1, 0, -4.8], [22.1, 6, -12.4]], [[24.8, 6, L1], [31.2, 11, L1]], [[31.2, 11, L2], [24.8, 16, L2]], [[24.8, 16, L1], [31.2, 21, L1]], [[31.2, 21, L2], [24.8, 26, L2]]];
 const PIANI = [[14.6, 23.2, -19.6, -12.4, 6], [21.4, 23.2, -22.4, -19.6, 6], [21.4, 24.8, -26.3, -22.4, 6], [31.2, 33.5, -26.3, -22.4, 11], [21.4, 24.8, -26.3, -22.4, 16], [31.2, 33.5, -26.3, -22.4, 21], [21.4, 24.8, -26.3, -22.4, 26], [21.5, 23.3, ZC(22.4) + 2.6, -26.3, 26]];
+const lati = ([a, b]) => { const u = V.n([b[0] - a[0], 0, b[2] - a[2]]), l = [-u[2], 0, u[0]]; return [-1, 1].map(s => [a, b].map(p => V.add(p, l, s * (SL / 2 + .05)))); };
+/** Ringhiere dei piani, aperte dove si passa: quota e punti [x, z] */
+const o = .07, RING = [[6, [21.2, -12.4 - o], [14.6 + o, -12.4 - o], [14.6 + o, -19.6 + o], [21.4 + o, -19.6 + o], [21.4 + o, -26.3 + o], [24.8 - o, -26.3 + o], [24.8 - o, L2 + 1.15]], [6, [23.2 - o, -12.4 - o], [23.2 - o, -22.4 - o], [24.8, -22.4 - o]], ...[11, 21].map(y => [y, [31.2, -22.4 - o], [33.5 - o, -22.4 - o], [33.5 - o, -26.3 + o], [31.2, -26.3 + o]]), [16, [24.8, -22.4 - o], [21.4 + o, -22.4 - o], [21.4 + o, -26.3 + o], [24.8, -26.3 + o]],
+  [26, [24.8, L2 + .85], [24.8, -22.4 - o], [21.4 + o, -22.4 - o], [21.4 + o, PIANI[7][2]]], [26, [24.8, -26.3 + o], [23.3 - o, -26.3 + o], [23.3 - o, PIANI[7][2]]]].map(([y, ...p]) => p.map(([x, z]) => [x, y, z]));
 function scala(M) {
   RAMPE.forEach(([a, b], q) => {
     const d = V.sub(b, a), u = V.n([d[0], 0, d[2]]), l = [-u[2], 0, u[0]], n = Math.round(d[1] / .31); ferro(M, 1.1, .6); for (let k = 0; k < n; k++) { const p = V.mix(a, b, (k + .5) / n); if (q === 3 && k === 5) continue; trave(M, V.add(p, l, -SL / 2), V.add(p, l, SL / 2), .28, .05, Y, false); } ferro(M, .85, .75); for (const s of [-1, 1]) { const o = V.add(a, l, s * (SL / 2 + .05)), e = V.add(b, l, s * (SL / 2 + .05)); trave(M, V.add(o, Y, -.10), V.add(e, Y, -.10), .08, .34); sabbiato(M, .8, .5); ringhiera(M, [o, e], { h: 1.05, r: .034 }); ferro(M, .85, .75); }
   });
   PIANI.forEach(([x0, x1, z0, z1, y], q) => { ferro(M, 1.05, .6); cassa(M, x0, x1, y - .06, y, z0, z1); ferro(M, .8, .75); for (const z of [z0 + .08, z1 - .08]) trave(M, [x0, y - .22, z], [x1, y - .22, z], .12, .30, Y, false); for (const x of [x0 + .08, x1 - .08]) trave(M, [x, y - .22, z0], [x, y - .22, z1], .12, .30, Y, false); if (q === 7) for (let k = 1; k < 4; k++) trave(M, [x0, y - .25, mix(z0, z1, k / 4)], [x1, y - .25, mix(z0, z1, k / 4)], .10, .12); });
   // ringhiere dei piani: aperte dove si passa
-  sabbiato(M, .8, .5); const R = (y, ...p) => ringhiera(M, p.map(([x, z]) => [x, y, z]), { r: .034 }), o = .07; R(6, [21.2, -12.4 - o], [14.6 + o, -12.4 - o], [14.6 + o, -19.6 + o], [21.4 + o, -19.6 + o], [21.4 + o, -26.3 + o], [24.8, -26.3 + o]); R(6, [23.2 - o, -12.4 - o], [23.2 - o, -22.4]);
-  for (const y of [11, 21]) R(y, [31.2, -22.4 - o], [33.5 - o, -22.4 - o], [33.5 - o, -26.3 + o], [31.2, -26.3 + o]); R(16, [24.8, -22.4 - o], [21.4 + o, -22.4 - o], [21.4 + o, -26.3 + o], [24.8, -26.3 + o]); R(26, [24.8, L2 + .85], [24.8, -22.4 - o], [21.4 + o, -22.4 - o], [21.4 + o, PIANI[7][2]]); R(26, [24.8, -26.3 + o], [23.3 - o, -26.3 + o], [23.3 - o, PIANI[7][2]]);
+  sabbiato(M, .8, .5); for (const p of RING) ringhiera(M, p, { r: .034 });
   // le gambe del castello con le croci, i plinti
   const G = [[21.35, 26], [24.85, 26], [31.15, 21], [33.55, 21]], zz = [-22.3, -26.4]; for (const [x, h] of G) for (const z of zz) { ferro(M, 1, .7); trave(M, [x, -1, z], [x, h + (x > 25 ? 1.05 : 0), z], .17, .17, X, false); beton(M, .9); cassa(M, x - .4, x + .4, -.6, .25, z - .4, z + .4, false); }
   ferro(M, .95, .7); for (let k = 0; k < 5; k++) { const y0 = k ? 1 + k * 5 : .3, y1 = 6 + k * 5; for (const z of zz) { if (k < 4) asta(M, k % 2 ? [31.1, y0, z] : [24.9, y0, z], k % 2 ? [24.9, y1, z] : [31.1, y1, z], .055, 4); if (k && k < 4) asta(M, [24.9, y1 - .3, z], [31.1, y1 - .3, z], .055, 4); } for (const [x, h] of [[21.35, 26], [33.55, 21]]) if (y1 <= h) { asta(M, [x, y0, zz[0]], [x, y1 - .3, zz[1]], .05, 4); if (k !== 2) asta(M, [x, y0, zz[1]], [x, y1 - .3, zz[0]], .05, 4); } }
@@ -315,6 +319,8 @@ export default {
   corpo() { const M = new Modello(); for (const z of Object.values(zone)) z(M); return M.fine(); },
   basso: [1.4, 0],
   gusci: solidi(),
+  // scala, piani, passerella e i due fianchi del posto di guardia
+  sponde: [...RAMPE.flatMap(lati), ...RING, ...GUA.map(x => [[x, 26, GP + .9], [x, 26, GP + 2.7]])].flatMap(p => sponde(p)),
   // bidoni del cancello e del coronamento, quello dentro la casa delle turbine, il braciere della vasca; la lampada del posto di guardia
   fuochi: [...[...FCAN, ...FCOR, [FTUR[0], .06, FTUR[2]], FVAS].map((p, k) => ({ p: V.add(p, Y, .84), r: .28, l: 1.4, notte: k < FCAN.length + FCOR.length })), { p: [GUA[0] + .9, 26 + 2.39, GP + 2.3], r: .06, l: .8, notte: true }], // di giorno ardono solo quelli della vasca e delle turbine
   segnale: V.add(FCOR[1], Y, 1.0),

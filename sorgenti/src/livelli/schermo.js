@@ -2,12 +2,12 @@
 // Solo pagina: il motore (motore.js) dice che cosa mostrare, qui non si sa niente di fisica né di grafica.
 import { display } from '../display.js';
 import { disegnaPiastra } from '../comandi.js';
+import { metri } from './motore.js';
+export { metri };
 const $ = id => document.getElementById(id), usa = (id, c = '') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true"><use href="#${id}"/></svg>`;
 const crea = (tag, classe, testo) => { const e = document.createElement(tag); if (classe) e.className = classe; if (testo != null) e.textContent = testo; return e; };
 /** Secondi -> 1:07,42 */
 export const orologio = t => { const c = Math.round(Math.max(0, t) * 100); return `${Math.floor(c / 6000)}:${String(Math.floor(c / 100) % 60).padStart(2, '0')},${String(c % 100).padStart(2, '0')}`; };
-/** Metri -> 45 m, 320 m, 1,2 km: da lontano bastano le decine */
-export const metri = d => d < 100 ? `${Math.round(d)} m` : d < 995 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
 /** Quali livelli sono aperti, se il motore non lo dice: i primi tre, e uno in più per ogni livello fatto */
 export const apertoBase = (l, i, salvati, livelli) => !!salvati[l.id] || i < 3 + livelli.filter(q => salvati[q.id] && salvati[q.id].dadi).length;
 const INVIO = new Set(['Enter', 'NumpadEnter', 'Space']), VERSO = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, WASD = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
@@ -47,8 +47,8 @@ export class Schermo {
     });
     const n = this.livelli.length, f = this.fatti; $('l_conto').textContent = `${f} di ${n}`; $('l_dadi').lastElementChild.textContent = `${dadi} / ${n * 3}`; $('l_dadi').setAttribute('aria-label', `${dadi} dadi su ${n * 3}`); if ($('s_fatti')) $('s_fatti').textContent = f ? `${f} di ${n} fatti` : `${n} prove da fare`;
   }
-  tocca(i) { const l = this.livelli[i], b = this.el[i].b; if (b.getAttribute('aria-disabled') === 'true') { this.dillo('Prima finiscine un altro'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } this.lista(false); this.chiama('alLivello', l.id); }
-  dillo(t) { const e = $('l_dico'); e.textContent = t; clearTimeout(this.tDico); this.tDico = setTimeout(() => { e.textContent = ''; }, 2600); }
+  tocca(i) { const l = this.livelli[i], b = this.el[i].b; if (b.getAttribute('aria-disabled') === 'true') { this.dillo('Prima finiscine un altro'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } this.dillo('Preparo il mezzo...', 20000); this.chiama('alLivello', l.id); } // la lista la chiude il motore, quando il mezzo è pronto: chiuderla subito fa rivedere il titolo, come se il tocco non avesse funzionato
+  dillo(t, ms = 2600) { const e = $('l_dico'); e.textContent = t; clearTimeout(this.tDico); this.tDico = setTimeout(() => { e.textContent = ''; }, ms); }
   lista(aperta) {
     if (aperta === this.inLista) return; const L = $('livelli'); L.hidden = !aperta; for (const n of ['alto', 'comandi']) $(n).inert = aperta; $('l_dico').textContent = ''; const av = this.titolo;
     if (aperta) { if (!$('pannello').hidden) $('chiudi').click(); this.lascia(false); this.togliEsito(); $('l_esci').textContent = av ? 'Indietro' : 'Esplora'; this.carte(this.salvati); let i = this.livelli.findIndex((l, i) => this.el[i].b.getAttribute('aria-disabled') !== 'true' && !(this.salvati[l.id] && this.salvati[l.id].dadi)); if (i < 0) i = 0; const b = this.el[i] && this.el[i].b; $('targhe').scrollTop = 0; if (b) { b.focus({ preventScroll: true }); const G = $('targhe'), giu = b.offsetTop - G.offsetTop + b.offsetHeight - G.clientHeight; if (giu > 0) G.scrollTop = giu + 8; } }
@@ -56,12 +56,12 @@ export class Schermo {
     if (!av) this.chiama('alPannello', aperta);
   }
   /** Chiusa a mano: dal titolo si torna al titolo, altrimenti si va a esplorare */
-  indietro() { const av = this.titolo; this.lista(false); if (!av) this.chiama('alEsplora'); }
+  indietro() { const av = this.titolo; this.lista(false); this.chiama(av ? 'alAnnulla' : 'alEsplora'); }
 
   // ---- durante il livello
   dentro(si) { if (this.v.dentro === si) return; this.v.dentro = si; document.body.classList.toggle('livello', si); const b = $('bandiera'), t = si ? 'Esci dal livello' : 'Livelli'; b.setAttribute('aria-label', t); b.title = t + ' (L)'; if (si) b.setAttribute('aria-expanded', false); else b.removeAttribute('aria-expanded'); }
-  inizio({ nome, cosa }) {
-    this.togliEsito(); this.lascia(false); this.dentro(true); $('titolo').getAnimations().forEach(a => a.cancel()); const e = $('annuncio'); e.children[0].textContent = nome; e.children[1].textContent = cosa || ''; e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity: 0, transform: 'scale(1.10)' }, { opacity: 1, transform: 'none', offset: .08 }, { opacity: 1, offset: .86 }, { opacity: 0 }], { duration: 4600, easing: 'ease-out' }); $('targhetta').classList.add('presenta'); clearTimeout(this.tPres); this.tPres = setTimeout(() => $('targhetta').classList.remove('presenta'), 4300);
+  inizio({ nome, cosa, comandi }) {
+    this.togliEsito(); this.lascia(false); this.dentro(true); $('titolo').getAnimations().forEach(a => a.cancel()); const e = $('annuncio'); e.children[0].textContent = nome; e.children[1].textContent = [cosa, comandi].filter(Boolean).join('\n'); e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity: 0, transform: 'scale(1.10)' }, { opacity: 1, transform: 'none', offset: .08 }, { opacity: 1, offset: .86 }, { opacity: 0 }], { duration: 4600, easing: 'ease-out' }); $('targhetta').classList.add('presenta'); clearTimeout(this.tPres); this.tPres = setTimeout(() => $('targhetta').classList.remove('presenta'), 4300);
   }
   /** 3, 2, 1 e poi 0 (o 'VIA') */
   conto(n) { const via = !Number(n), e = $('scatto'); this.dentro(true); e.textContent = via ? 'Via' : n; e.classList.toggle('verde', via); e.getAnimations().forEach(a => a.cancel()); e.animate(via ? [{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1.08)', offset: .45 }, { opacity: 0, transform: 'scale(1.5)' }] : [{ opacity: 0, transform: 'scale(1.7)' }, { opacity: 1, transform: 'none', offset: .16 }, { opacity: 1, offset: .74 }, { opacity: 0, transform: 'scale(.92)' }], { duration: via ? 800 : 980, easing: 'ease-out' }); }
@@ -86,13 +86,15 @@ export class Schermo {
   /** Chi cammina con il mouse lo ha legato alla visuale: per premere un bottone gli serve libero */
   libera() { if (document.pointerLockElement) document.exitPointerLock(); }
   /** La targhetta per uscire o ricominciare, sotto il bottone in alto */
-  lascia(su) { const e = $('lascia'); clearTimeout(this.tLascia); if (e.hidden === !su) return; e.hidden = !su; if (su) this.libera(); if (this.v.dentro) $('bandiera').setAttribute('aria-expanded', !!su); if (su) this.tLascia = setTimeout(() => this.lascia(false), 5000); }
+  lascia(su, tasti = false) { // tasti: aperta dalla tastiera, il fuoco va su Esci e finché resta lì non si chiude da sola
+    const e = $('lascia'); clearTimeout(this.tLascia); if (e.hidden === !su) return; e.hidden = !su; if (su) this.libera(); else if (e.contains(document.activeElement)) document.activeElement.blur(); if (this.v.dentro) $('bandiera').setAttribute('aria-expanded', !!su); if (!su) return; if (tasti) $('x_esci').focus({ preventScroll: true }); const via = () => { this.tLascia = setTimeout(() => e.contains(document.activeElement) ? via() : this.lascia(false), 5000); }; via();
+  }
   via() { this.azione(null); this.alTieni = null; this.lascia(false); this.togliEsito(); this.dentro(false); $('targhetta').hidden = true; for (const n of ['annuncio', 'scatto']) $(n).getAnimations().forEach(a => a.cancel()); const d = this.v.dentro; this.v = { dentro: d, azione: '' }; $('t_avviso').textContent = ''; $('t_avviso').classList.remove('su'); }
 
   // ---- com'è andata
-  esito({ riuscito, motivo, tempo, record, dadi = 0, prossimo }) {
+  esito({ riuscito, motivo, quanto, tempo, record, dadi = 0, prossimo }) {
     this.libera(); this.azione(null); this.lascia(false); this.dentro(true); $('targhetta').hidden = true; this.v.hud = false; for (const n of ['annuncio', 'scatto']) $(n).getAnimations().forEach(a => a.cancel()); const E = $('esito'), D = $('e_dadi'); E.classList.toggle('male', !riuscito);
-    $('e_titolo').textContent = riuscito ? 'Fatto' : motivo || 'Non ce l\'hai fatta'; $('e_motivo').textContent = riuscito && motivo ? motivo : ''; D.hidden = !riuscito; D.innerHTML = [0, 1, 2].map(i => `<span>${usa('vuoto')}${i < dadi ? usa('dado', 'su') : ''}</span>`).join(''); D.setAttribute('aria-label', `${dadi} ${dadi === 1 ? 'dado' : 'dadi'} su 3`); [...D.querySelectorAll('.su')].forEach((e, i) => { e.style.animationDelay = .35 + i * .5 + 's'; });
+    $('e_titolo').textContent = riuscito ? 'Fatto' : motivo || 'Non ce l\'hai fatta'; $('e_motivo').textContent = (riuscito ? motivo : quanto) || ''; D.hidden = !riuscito; D.innerHTML = [0, 1, 2].map(i => `<span>${usa('vuoto')}${i < dadi ? usa('dado', 'su') : ''}</span>`).join(''); D.setAttribute('aria-label', `${dadi} ${dadi === 1 ? 'dado' : 'dadi'} su 3`); [...D.querySelectorAll('.su')].forEach((e, i) => { e.style.animationDelay = .35 + i * .5 + 's'; });
     const c = riuscito && Number.isFinite(tempo); $('e_tempo').hidden = !c; if (c) { $('e_tempo').firstElementChild.textContent = orologio(tempo); $('e_record').hidden = !record; $('e_record').style.animationDelay = .5 + dadi * .5 + 's'; }
     $('e_avanti').hidden = !(riuscito && prossimo); $('e_rifai').textContent = riuscito ? 'Rifai' : 'Riprova'; $('e_rifai').classList.toggle('primo', !riuscito); $('e_menu').classList.toggle('primo', !!riuscito && !prossimo);
     this.daEsito = performance.now(); E.hidden = false; const p = E.querySelector('button.primo:not([hidden])'); if (p) p.focus({ preventScroll: true }); this.tDadi.forEach(clearTimeout); this.tDadi = riuscito ? Array.from({ length: dadi }, (_, i) => setTimeout(() => this.chiama('alDado', i + 1), 350 + i * 500 + 420)) : [];
@@ -101,9 +103,10 @@ export class Schermo {
 
   // ---- dita e tasti
   ascolta() {
-    const su = (id, f) => { const b = $(id); b.addEventListener('click', e => { e.stopPropagation(); if (e.detail) b.blur(); f(); }); }, A = $('avvio');
-    if (A) { su('s_esplora', () => this.chiama('alEsplora')); su('s_livelli', () => this.lista(true)); A.addEventListener('click', () => { if (A.classList.contains('pronto') && this.titolo) this.chiama('alEsplora'); }); }
-    su('l_esci', () => this.indietro()); su('bandiera', () => { if (this.v.dentro) { if ($('esito').hidden) this.lascia($('lascia').hidden); } else this.lista(true); }); su('x_esci', () => { this.lascia(false); this.chiama('alEsci') || this.chiama('alMenu'); }); su('x_rifai', () => { this.lascia(false); this.chiama('alRiprova'); });
+    const su = (id, f) => { const b = $(id); b.addEventListener('click', e => { e.stopPropagation(); if (e.detail) b.blur(); f(e); }); }, A = $('avvio');
+    if (A) { su('s_esplora', () => this.chiama('alEsplora')); su('s_livelli', () => this.lista(true)); A.addEventListener('click', () => { if (A.classList.contains('pronto') && this.titolo) this.chiama('alEsplora'); });
+      ['s_esplora', 's_livelli'].forEach((k, i, B) => $(k).addEventListener('focus', () => { if (this.dito) return; this.scelto = i; B.forEach((k, j) => $(k).classList.toggle('scelto', i === j)); })); } // il bordo chiaro segue anche il tasto Tab
+    su('l_esci', () => this.indietro()); su('bandiera', e => { if (this.v.dentro) { if ($('esito').hidden) this.lascia($('lascia').hidden, !e.detail); } else this.lista(true); }); su('x_esci', () => { this.lascia(false); this.chiama('alEsci') || this.chiama('alMenu'); }); su('x_rifai', () => { this.lascia(false); this.chiama('alRiprova'); });
     for (const [id, n] of [['e_avanti', 'alAvanti'], ['e_rifai', 'alRiprova'], ['e_menu', 'alMenu']]) su(id, () => { if (performance.now() - this.daEsito < MOLLA) return; this.togliEsito(); this.chiama(n); });
     { const b = $('azione'); b.addEventListener('pointerdown', e => { e.preventDefault(); this.tieni(true); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, () => this.tieni(false)); addEventListener('blur', () => this.tieni(false)); document.addEventListener('visibilitychange', () => document.hidden && this.tieni(false)); }
     const preso = e => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -111,9 +114,10 @@ export class Schermo {
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.key === 'Tab') return;
       if (this.inLista) { const v = VERSO[e.code] || WASD[e.code]; if (v) { this.sposta($('livelli'), v); return preso(e); } if (e.key === 'Escape' || e.code === 'KeyL') { this.indietro(); return preso(e); } if (!INVIO.has(e.code)) e.stopImmediatePropagation(); else if (e.repeat) preso(e); else e.stopImmediatePropagation(); return; }
-      if (this.titolo) { if (!$('avvio').classList.contains('pronto') || /^(Shift|Control|Alt|Meta|Escape|CapsLock|F\d+)/.test(e.key)) return; const v = VERSO[e.code]; if (v) { this.scegli(this.scelto + (v[0] || v[1])); return preso(e); } if (e.repeat) return; if (INVIO.has(e.code) && this.scelto) $('s_livelli').click(); else this.chiama('alEsplora'); return preso(e); }
+      if (this.titolo) { if (!$('avvio').classList.contains('pronto') || /^(Shift|Control|Alt|Meta|Escape|CapsLock|F\d+)/.test(e.key)) return; const v = VERSO[e.code]; if (v) { this.scegli(this.scelto + (v[0] || v[1])); return preso(e); } if (e.repeat) return; if (INVIO.has(e.code) && document.activeElement === $('s_livelli')) $('s_livelli').click(); else this.chiama('alEsplora'); return preso(e); }
       if (!$('esito').hidden) { const v = VERSO[e.code] || WASD[e.code]; if (v) { this.sposta($('esito'), v); return preso(e); } if (INVIO.has(e.code) && e.repeat) return preso(e); if (e.code === 'KeyR') { $('e_rifai').click(); return preso(e); } return; }
-      if (e.key === 'Escape' && !$('lascia').hidden) { this.lascia(false); return preso(e); }
+      if (e.key === 'Escape' && this.v.dentro && $('pannello').hidden) { this.lascia($('lascia').hidden, true); return preso(e); }
+      if (!$('lascia').hidden && !e.repeat && (VERSO[e.code] || WASD[e.code])) this.lascia(false); // si torna a guidare
       if (this.v.azione && (e.code === 'KeyF' || (e.code === 'KeyE' && !document.body.classList.contains('vicino')))) { if (!e.repeat) this.tieni(true); preso(e); }
     }, true);
     addEventListener('keyup', e => { if (e.code === 'KeyF' || e.code === 'KeyE') this.tieni(false); }, true);

@@ -10,6 +10,7 @@ import { Modello, TIPO, V, lim, mix, sm, morbida, ruota, versoY } from '../attre
 import { caso, rum } from '../rumore.js';
 import { foglio, grecata, trave, fune, pneumatico, bidone, scritta, corta, cumulo, cerchio, cemento, pietra, blocco, tronco } from '../grandi.js';
 import { segnale } from '../recupero/strada.js';
+import { sponde } from './sponde.js';
 import { TAU, lucido, ottone, brace, chiarore, letto, bruciata, lampada, segni, tacche, drappo, rotolo } from './vetta.js';
 
 const Y = [0, 1, 0], X = [1, 0, 0], Z = [0, 0, 1], G = Math.PI / 180;
@@ -64,7 +65,13 @@ const manometro = (M, p, n, r = .14, a = .6) => { n = V.n(n); const R = versoY(n
 /** Fusto da lontano: 7 lati, due nervature */
 const fusto = (M, x, y, z, seme, col) => { const r = caso(seme * 71 + 3), c = V.per(col, .7 + .5 * r()), g = r() * 6; vern(M, c, 1, .30 + .3 * r()); M.griglia((i, j) => { const a = i / 6 * TAU + g, [q, h] = [[.30, 0], [.31, .42], [.29, .87]][j], e = q * (1 - .12 * Math.max(0, rum(a + seme, h * 2))); return [x + Math.cos(a) * e, y + h, z + Math.sin(a) * e]; }, 6, 2, { chiusa: true, gira: true }); M.poli(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k / 6 * TAU + g) * .285, y + .845, z + Math.sin(k / 6 * TAU + g) * .285]), Y); };
 /** Chiazza d'olio bevuta dalla sabbia, con due schizzi attorno. La normale è coricata di proposito: rivolta in su rifletterebbe il cielo e l'olio diventerebbe azzurro */
-const OLIO = V.n([-.8, .28, -.55]), distesa = (M, L, y) => { const v = L.map(p => M.vert([p[0], y, p[2]], OLIO)); for (let k = 2; k < v.length; k++) M.tri(v[0], v[k], v[k - 1]); }, chiazza = (M, x, z, a, b, seme, fuoco) => { const N = p => fuoco ? V.n([p[0] - fuoco[0], .4 * V.l([p[0] - fuoco[0], 0, p[2] - fuoco[1]]) + .01, p[2] - fuoco[1]]) : OLIO, F = (x, z, a, b, n, g, y) => { const c = M.vert([x, y, z], N([x, 0, z])), v = Array.from({ length: n }, (_, i) => { const t = i / n * TAU, q = 1 + .5 * rum(Math.cos(t) * 1.3 + g * 3.1, Math.sin(t) * 1.3 + g) + .32 * rum(Math.cos(t) * 4 + g, Math.sin(t) * 4 + g * 2); const p = [x + Math.cos(t) * a * q, .014, z + Math.sin(t) * b * q]; return M.vert(p, N(p)); }); v.forEach((p, i) => M.tri(c, v[(i + 1) % n], p)); }; M.mat([0, 0, 0], 1, 0, 0, TIPO.OSSO); F(x, z, a * 1.1, b * 1.1, 14, seme, .038); for (const k of [1, 2]) { const t = seme * 2.3 + k * 2.6; F(x + Math.cos(t) * a * 1.55, z + Math.sin(t) * b * 1.55, .16 + a * .06, .14 + b * .07, 5, seme + k, .025); } };
+const OLIO = V.n([-.8, .28, -.55]), distesa = (M, L, y) => { const v = L.map(p => M.vert([p[0], y, p[2]], OLIO)); for (let k = 2; k < v.length; k++) M.tri(v[0], v[k], v[k - 1]); }, NERO = [.004, .003, .002], SUOLO = [.53, .19, .055]; // SUOLO è più rosso della terra: la polvere del materiale lo riporta al colore giusto
+/** Olio bevuto dalla terra: nero in mezzo (la normale storta non prende il sole), poi sfuma nel colore del suolo, così il bordo non si vede */
+const chiazza = (M, x, z, a, b, seme) => {
+  const n = 9, giro = (k, y, N) => Array.from({ length: n }, (_, i) => { const t = i / n * TAU, q = k * (1 + .5 * rum(Math.cos(t) * 1.3 + seme * 3.1, Math.sin(t) * 1.3 + seme) + .32 * rum(Math.cos(t) * 4 + seme, Math.sin(t) * 4 + seme * 2)); return M.vert([x + Math.cos(t) * a * q, y, z + Math.sin(t) * b * q], N); });
+  M.mat(NERO, .75, 0, 0, TIPO.OSSO); const c = M.vert([x, .030, z], OLIO), v = giro(.66, .026, OLIO); M.mat(SUOLO, 1, 0, 0, TIPO.OSSO); const o = giro(1.3, .012, Y);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; M.tri(c, v[j], v[i]); M.tri(v[i], v[j], o[j]); M.tri(v[i], o[j], o[i]); }
+};
 /** Scaletta a pioli con la gabbia: da y0 a y1, contro una parete che guarda verso n */
 const pioli = (M, p, n, y0, y1, gabbia = true) => { const u = V.x(Y, n), q = (s, y, d = 0) => V.add(V.add([p[0], y, p[2]], u, s), n, d); scuro(M, 1.3); for (const s of [-.24, .24]) asta(M, q(s, y0), q(s, y1 + .9), .032); for (let y = y0 + .3; y < y1; y += .72) asta(M, q(-.24, y), q(.24, y), .026, 3); if (gabbia) { const B = [[-.24, 0], [-.42, .35], [-.25, .72], [.25, .72], [.42, .35], [.24, 0]]; for (let y = y0 + 2.3; y <= y1 + .8; y += 1.9) M.tubo(B.map(([s, d]) => q(s, y, d)), .030, 3, { aperto: true }); for (const k of [1, 2, 3]) asta(M, q(B[k][0], y0 + 2.3, B[k][1]), q(B[k][0], y1 + .8, B[k][1]), .022, 3); } };
 /** Ballatoio ad arco attorno a una colonna: angoli in gradi */
@@ -295,8 +302,8 @@ const FT_TORRE = [[-12.1, 7.4, 47.1], [12.1, 7.1, 47.1]];
 
 // ------------------------------------------------------------------ per terra: olio, pozzetti, bidoni accesi, sabbia
 function terra(M) {
-  for (const [x, z, a, b] of [[13.4, -1.0, 2.6, 3.6], [8.2, -6.2, 1.5, 1.2], [-13.6, -3.4, 3.2, 3.6], [-10.2, -2.0, .9, 1.4], [-22.3, -4.4, 1.6, 3.6], [28.4, -8.6, 4.2, 5.0], [-15.8, -17.2, 3.8, 1.6], [-8, -27.4, 3.6, 2.2], [6.8, -21.6, 3.9, 1.9], [13, -45, 4.6, 4.0], [-2.6, 16.4, 1.1, .8], [2.2, 8.4, .8, 1.3], [18.8, 12.6, 1.6, 1.0], [-1.8, -9.6, 1.6, .9]]) chiazza(M, x, z, a, b, x * 1.3 + z, z === -21.6 ? [CL[0] - .7, CL[1] + 4] : null);
-  POZZETTI.forEach(([x, z], k) => { chiazza(M, x, z, 1.7, 1.6, k + 60, [x, z]); M.mat([.02, .016, .013], .95, 0, 0, TIPO.OSSO); M.poli([[-.6, -.6], [.6, -.6], [.6, .6], [-.6, .6]].map(([a, b]) => [x + a, .055, z + b]), Y); for (let q = 0; q < 6; q++) { brace(M, .35 + .5 * (q * 7 % 5) / 5); const a = q * 1.1, r = .3 + .1 * (q % 2); M.poli([[0, 0], [Math.cos(a) * r, Math.sin(a) * r], [Math.cos(a - .8) * r, Math.sin(a - .8) * r]].map(([u, v]) => [x + u, .062, z + v]), Y); } rugg(M); for (const s of [-1, 1]) { trave(M, [x - .72, .07, z + s * .66], [x + .72, .07, z + s * .66], .14, .12); trave(M, [x + s * .66, .07, z - .6], [x + s * .66, .07, z + .6], .14, .12); } for (const u of [-.4, -.2, .02, .24, .45]) trave(M, [x + u, .11, z - .62], [x + u + .04 * (u > .2), .11, z + .62], .06, .05); if (k !== 1) M.con([x + 1.35, .06, z + .5], ruota(.02, .6, .05), 1, () => { scuro(M, 1.3); M.tornio([[.62, 0], [.62, .07], [.0004, .08]], 10, [0, 0, 0], Y); }); });
+  for (const [x, z, a, b] of [[13.4, -1.0, 2.6, 3.6], [8.2, -6.2, 1.5, 1.2], [-13.6, -3.4, 3.2, 3.6], [-10.2, -2.0, .9, 1.4], [-22.3, -4.4, 1.6, 3.6], [28.4, -8.6, 4.2, 5.0], [-15.8, -17.2, 3.8, 1.6], [-8, -27.4, 3.6, 2.2], [6.8, -21.6, 3.9, 1.9], [13, -45, 4.6, 4.0], [18.8, 12.6, 1.6, 1.0], [-1.8, -9.6, 1.6, .9]]) chiazza(M, x, z, a, b, x * 1.3 + z);
+  POZZETTI.forEach(([x, z], k) => { chiazza(M, x, z, 1.7, 1.6, k + 60); M.mat([.02, .016, .013], .95, 0, 0, TIPO.OSSO); M.poli([[-.6, -.6], [.6, -.6], [.6, .6], [-.6, .6]].map(([a, b]) => [x + a, .055, z + b]), Y); for (let q = 0; q < 6; q++) { brace(M, .35 + .5 * (q * 7 % 5) / 5); const a = q * 1.1, r = .3 + .1 * (q % 2); M.poli([[0, 0], [Math.cos(a) * r, Math.sin(a) * r], [Math.cos(a - .8) * r, Math.sin(a - .8) * r]].map(([u, v]) => [x + u, .062, z + v]), Y); } rugg(M); for (const s of [-1, 1]) { trave(M, [x - .72, .07, z + s * .66], [x + .72, .07, z + s * .66], .14, .12); trave(M, [x + s * .66, .07, z - .6], [x + s * .66, .07, z + .6], .14, .12); } for (const u of [-.4, -.2, .02, .24, .45]) trave(M, [x + u, .11, z - .62], [x + u + .04 * (u > .2), .11, z + .62], .06, .05); if (k !== 1) M.con([x + 1.35, .06, z + .5], ruota(.02, .6, .05), 1, () => { scuro(M, 1.3); M.tornio([[.62, 0], [.62, .07], [.0004, .08]], 10, [0, 0, 0], Y); }); });
   BRACI.forEach(([x, z], k) => { rugg(M); bidone(M, [x, .44, z], Y, .33, .9, { aperto: true, seg: 7, ammacca: 1 }); for (let q = 0; q < 4; q++) { brace(M, .42); const a = q * 1.6 + k, n = [Math.cos(a), 0, Math.sin(a)], u = V.x(Y, n), p = V.add([x, .35 + .12 * (q % 2), z], n, .335); M.poli([[-.018, -.09], [.018, -.09], [.024, .08], [-.012, .09]].map(([i, j]) => V.add(V.add(p, u, i), Y, j)), n); } letto(M, [x, .74, z], .27, 3, k + 11); chiarore(M, [x, .95, z], 1.6, .4, true); });
   // il vento da ponente ha ammucchiato la sabbia dietro muri e serbatoi
   const ar = (c, R, a, b, s) => { for (let q = a; q < b - 1; q += 42) cumulo(M, pol(c, R - .3, q), pol(c, R - .3, q + 42), V.n(V.sub(pol(c, 1, q + 21), [c[0], 0, c[1]])), 1.0, 2.6, q + s, 4); }; ar(S1, R1, 140, 268, 1); ar(S3, R3, 130, 290, 2); cumulo(M, [-24.2, 0, 46.0], [-13, 0, 46.0], Z, .8, 2.2, 4, 9); cumulo(M, [23, 0, 46.3], [12.5, 0, 46.3], Z, .7, 1.9, 5, 8); cumulo(M, [-45.9, 0, 31.7], [-37, 0, 41.8], V.n([-.68, 0, .74]), 1.0, 2.6, 6, 8);
@@ -326,11 +333,18 @@ function solidi() {
   ];
 }
 const VA2 = 160;
+/** Le stesse ringhiere che si disegnano: scala a spirale, serbatoio 1, passerella con il pezzo mancante, posto di guardia, serbatoio 3, banchina con la scala, tetto dei container */
+const sulBordo = (a0, a1, n) => Array.from({ length: n + 1 }, (_, k) => pol(S1, R1 - .12, mix(a0, a1, k / n), H1)), suCont = (k, x) => { const [o, g] = CONT[k]; return V.add(ruota(0, g, 0)([x, 2.62, 1.05]), [o[0], 0, o[1]]); }, PA = -22.3, PB = TX - 1.6, [BX, BZ] = PG;
+const SPONDE = [
+  ...sponde(Array.from({ length: 9 }, (_, k) => { const a = mix(SA, SB, k / 8); return pol(S1, RS + SW, a, sale(a) + .1); }), { h: 1, giu: .3 }), ...sponde([pol(S1, RS + SW, SB, H1), pol(S1, RS + SW, SP, H1), pol(S1, R1 - .15, SP, H1)]), ...sponde(sulBordo(SP, 354, 19), { tagli: [9, .1, .9] }), ...sponde(sulBordo(7, 52, 3)),
+  ...sponde([[PA, H1, PZ + .68], [PB, H1, PZ + .68]], { tagli: [1, .60, .655] }), ...sponde([[PA, H1, PZ - .68], [PB, H1, PZ - .68]]), ...sponde([[TX - 1.6, H1, PZ - .8], [TX - 1.6, H1, PZ - 2.05], [TX + 1.6, H1, PZ - 2.05], [TX + 1.6, H1, PZ + 2.05], [TX - 1.6, H1, PZ + 2.05], [TX - 1.6, H1, PZ + .8]]), ...sponde([-10, 5, 22, 38].map(a => pol(S3, R3 - .1, a, H3))),
+  ...sponde([[BX - .45, PQ, BZ + 3], [BX - 1.1, PQ, BZ + 3], [BX - 1.1, PQ, BZ - 3], [BX + 1.1, PQ, BZ - 3]]), ...sponde([[BX + 1.1, PQ, BZ + 3], [BX + 1.1, PQ, BZ + 1.0]]), ...[-.57, .57].flatMap(s => sponde([[BX + .32 + s, 0, SCB[0]], [BX + .32 + s, PQ, SCB[1]]], { h: 1 })), ...sponde([suCont(0, 5.9), suCont(0, -6), suCont(1, 6), suCont(1, -6)], { tagli: [1, .45, .62] }),
+];
 export default {
   id: 'raffineria', raggio: 60,
   corpo() { const M = new Modello(); for (const z of Object.values(zone)) z(M); return M.fine(); },
   basso: [1.3, 0],
-  gusci: solidi(),
+  gusci: solidi(), sponde: SPONDE,
   // sempre accesi: la torcia, la bocca della caldaia, il gas che esce dai pozzetti. Solo di notte: torrette, bidoni, braciere sul serbatoio 1, lampade (serbatoio 2, posto di guardia, banchina, pesa)
   fuochi: [
     { p: [FT[0], 29.3, FT[1]], r: 1.6, l: 8 }, { p: [CL[0] - .72, 2.10, CL[1] + 4.25], r: .36, l: 1.0 }, ...POZZETTI.map(([x, z]) => ({ p: [x, .08, z], r: .30, l: 1.0 })),

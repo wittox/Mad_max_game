@@ -23,7 +23,7 @@ function curva(r, scivola) {
 
 /** Auto fisica: corpo Jolt + sospensioni a raggio, gomme e trasmissione scritte a mano. */
 export class Veicolo {
-  constructor(mondo, P, x, z, rotta) {
+  constructor(mondo, P, x, z, rotta, quota) {
     this.mondo = mondo; this.P = P; this.J = mondo.J;
     this.corpo = mondo.creaCassa(P);
     const J = this.J;
@@ -46,13 +46,16 @@ export class Veicolo {
     this.aiuto = true; this.tVolo = 0; this.nRiprese = 0;        // quante volte è stata rimessa in strada
     this.pos = [0, 0, 0]; this.R = new Float64Array(9); this.quat = [0, 0, 0, 1];
     this.vel = [0, 0, 0]; this.ang = [0, 0, 0];
-    this.reset(x, z, rotta);
+    this.reset(x, z, rotta, quota);
   }
 
-  reset(x, z, rotta) {
-    const y = this.mondo.altezza(x, z) + 0.12;
+  /** Il piano su cui sta, o tornerà a stare, questo mezzo: terreno o costruzione. Lo usano tutti: chi si rialza, chi viene ripreso, chi riparte */
+  piano(x, y, z, rotta) { return this.mondo.piano(x, y, z, rotta, this.interasse / 2, this.ruote[0].x); }
+
+  /** quota: più o meno a che altezza stava; senza, si parte dal terreno */
+  reset(x, z, rotta, quota) {
+    const { y: y0, n } = this.piano(x, quota ?? this.mondo.altezza(x, z), z, rotta), y = y0 + 0.12;
     const J = this.J, bi = this.mondo.bi;
-    const n = this.mondo.normale(x, z);
     // allinea al terreno: quaternione rotta * inclinazione
     const s = Math.sin(rotta / 2), c = Math.cos(rotta / 2);
     const ax = n[2], az = -n[0], w = 1 + n[1], l = Math.hypot(ax, w, az);
@@ -319,8 +322,8 @@ export class Veicolo {
     // ribaltata da troppo tempo: si rimette in piedi da sola (nessun tasto in più)
     this.tRovescia = R[4] < 0.35 && vAss < 2.5 ? this.tRovescia + dt : 0;
     if (this.tRovescia > 2.2) {
-      if (this.giaQui || mondo.normale(pos[0], pos[2])[1] < 0.8) return this.riprendi(); // qui ricadrebbe
-      const buoni = this.buoni; this.reset(pos[0], pos[2], Math.atan2(R[6], R[8])); this.giaQui = true; this.buoni = buoni;
+      const a = Math.atan2(R[6], R[8]); if (this.giaQui || this.piano(...pos, a).n[1] < 0.8) return this.riprendi(); // qui ricadrebbe
+      const buoni = this.buoni; this.reset(pos[0], pos[2], a, pos[1]); this.giaQui = true; this.buoni = buoni;
     }
     this.libera(dt, com, aTerra, vAv, vAss);
   }
@@ -375,9 +378,9 @@ export class Veicolo {
     this.giriRad += (this.P.motore.minimo / RPM - this.giriRad) * Math.min(1, dt * 3); for (const o of this.ruote) { o.aTerra = false; o.carico = o.slip = o.vScorr = o.slipLong = o.slipLat = o.velCompr = 0; o.bloccata = false; o.omega *= Math.exp(-dt * .8); o.angolo += o.omega * dt; o.lung += (o.asse.attacco - o.r + o.asse.giu - o.lung) * Math.min(1, dt * 8); o.sterzo = o.asse.sterza ? this.sterzoReale : 0; }
     const q = .5 * 1.15 * v * P.aereo.cxA; this._f.Set(-q * vel[0], -q * vel[1], -q * vel[2]); this.corpo.AddForce(this._f);
     if (this.caduta > W.giu && v < 2 || this.caduta > 3.4) {
-      const m = this.mondo, c = this.corpo.GetCenterOfMassPosition(), x = c.GetX(), z = c.GetZ(), n = m.normale(x, z), meta = m.t.meta || 1e9; if (this.giaQui || n[1] < .8 || Math.max(Math.abs(x), Math.abs(z)) > meta - 8) { this.riprendi(); return true; } this.giaQui = true;
-      const a = Math.hypot(R[6], R[8]) > .2 ? Math.atan2(R[6], R[8]) : Math.atan2(-R[3], -R[5]), s = Math.sin(a / 2), k = Math.cos(a / 2), l = Math.hypot(n[2], 1 + n[1], n[0]), tx = n[2] / l, tz = -n[0] / l, tw = (1 + n[1]) / l;
-      this.alza = { t: 0, p0: [...pos], q0: [...this.quat], p1: [x, m.altezza(x, z) + .03, z], q1: [tx * k - tz * s, tw * s, tz * k + tx * s, tw * k] };
+      const m = this.mondo, c = this.corpo.GetCenterOfMassPosition(), x = c.GetX(), z = c.GetZ(), a = Math.hypot(R[6], R[8]) > .2 ? Math.atan2(R[6], R[8]) : Math.atan2(-R[3], -R[5]), { y, n } = this.piano(x, pos[1], z, a), meta = m.t.meta || 1e9; if (this.giaQui || n[1] < .8 || Math.max(Math.abs(x), Math.abs(z)) > meta - 8) { this.riprendi(); return true; } this.giaQui = true;
+      const s = Math.sin(a / 2), k = Math.cos(a / 2), l = Math.hypot(n[2], 1 + n[1], n[0]), tx = n[2] / l, tz = -n[0] / l, tw = (1 + n[1]) / l;
+      this.alza = { t: 0, p0: [...pos], q0: [...this.quat], p1: [x, y + .03, z], q1: [tx * k - tz * s, tw * s, tz * k + tx * s, tw * k] };
     }
     return true;
   }
@@ -386,12 +389,12 @@ export class Veicolo {
   libera(dt, com, aTerra, vAv, vAss) {
     const { pos, R } = this, bordo = Math.max(Math.abs(pos[0]), Math.abs(pos[2])), meta = this.mondo.t.meta || 1e9;
     if (Math.hypot(pos[0] - this.ancora[0], pos[2] - this.ancora[1]) > 3) { this.ancora = [pos[0], pos[2]]; this.tSu = this.tGiu = this.tSospesa = 0; this.giaQui = false; }
-    else if (vAss < 1.5) { // si preme un pedale e non si va da nessuna parte
+    else if (vAss < 1.5) { // si preme un pedale e non si va da nessuna parte (rovesciato è un'altra cosa: si raddrizza dov'è, ci pensa tRovescia)
       const su = com.gas > 0.3 && com.freno <= 0.3, giu = com.freno > 0.3 && com.gas <= 0.3; if (su) this.tSu += dt; if (giu) this.tGiu += dt;
-      this.tSospesa = aTerra < 2 || ((su || giu) && this.motrici.every(([, s, d]) => !s.aTerra && !d.aTerra)) ? this.tSospesa + dt : 0;
+      this.tSospesa = R[4] < .35 ? 0 : aTerra < 2 || ((su || giu) && this.motrici.every(([, s, d]) => !s.aTerra && !d.aTerra)) ? this.tSospesa + dt : 0;
     }
     this.tBuono = aTerra === this.ruote.length && R[4] > 0.93 && vAv > 4 && bordo < meta - 25 ? this.tBuono + dt : 0;
-    if (this.tBuono > 0.7) { this.tBuono = 0; this.buoni.push([pos[0], pos[2], Math.atan2(R[6], R[8])]); if (this.buoni.length > 2) this.buoni.shift(); }
+    if (this.tBuono > 0.7) { this.tBuono = 0; this.buoni.push([pos[0], pos[2], Math.atan2(R[6], R[8]), pos[1]]); if (this.buoni.length > 2) this.buoni.shift(); }
     // ruote in aria: subito. Provati avanti e indietro: 6 secondi in tutto. Sempre dalla stessa parte: più tardi, magari sta solo spingendo un muro
     if (this.tSospesa > 2.3 || (Math.min(this.tSu, this.tGiu) > 1.5 && this.tSu + this.tGiu > 6) || Math.max(this.tSu, this.tGiu) > 12 || bordo > meta - 4) this.riprendi();
   }
@@ -399,7 +402,7 @@ export class Veicolo {
   /** All'ultimo punto buono; se da lì non è più ripartita, sul punto di strada più vicino. */
   riprendi() {
     let p = this.buoni[0]; const { pos } = this;
-    if (!p) { let m = 1e9; p = [pos[0], pos[2], Math.atan2(this.R[6], this.R[8])]; for (const q of this.mondo.t.punti || this.mondo.t.percorso || []) { const d = Math.hypot(q.x - pos[0], q.z - pos[2]); if (d < m) { m = d; p = [q.x, q.z, Math.atan2(q.tx, q.tz)]; } } }
+    if (!p) { let m = 1e9; p = [pos[0], pos[2], Math.atan2(this.R[6], this.R[8]), pos[1]]; for (const q of this.mondo.t.punti || this.mondo.t.percorso || []) { const d = Math.hypot(q.x - pos[0], q.z - pos[2]); if (d < m) { m = d; p = [q.x, q.z, Math.atan2(q.tx, q.tz)]; } } }
     this.nRiprese++; this.reset(...p);
   }
 

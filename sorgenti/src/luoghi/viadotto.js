@@ -6,6 +6,7 @@ import { caso, rum } from '../rumore.js';
 import { trave, putrella, asta, fune, bidone, pietra, pneumatico, ringhiera, ritaglio, scritta, disco, foglio, cumulo, cemento, legno, blocco, tronco, sposta } from '../grandi.js';
 import { lampione, segnale, bobina } from '../recupero/strada.js';
 import { fiancoBus, muso, coda, sedileDi, cofano } from '../recupero/carrozzeria.js';
+import { sponde } from './sponde.js';
 import { TAU, GRAFITE, TELA, acciaio, lucido, brace, chiarore, letto, bruciata, lampada, segni, tacche, rotolo, drappo } from './vetta.js';
 
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], CEM = [.262, .228, .188], SABBIA = [.40, .215, .098], LEGNO = [.17, .112, .072], ROSSO = [.185, .032, .020], GESSO = [.44, .41, .35], FERRI = [.155, .070, .038];
@@ -154,13 +155,14 @@ const portale = M => {
 
 // ------------------------------------------------------------------ scala: due rampe e un pianerottolo, tagliati da una scala antincendio. In cima il posto di chi conta i salti, con il cestello del fuoco
 const SC = { z0: -8.42, z1: -7.12, a: [-34.0, 0], b: [-28.0, 5.5], c: [-26.6, 5.5], d: [-20.6, 11.0], e: [-17.8, 11.0] }, FUOCO = [-18.35, 11.03, -7.62];
+const RING = [[[SC.d[0], 11, SC.z1], [SC.e[0], 11, SC.z1], [SC.e[0], 11, SC.z0]], [[SC.b[0], 5.5, SC.z1], [SC.c[0], 5.5, SC.z1]]];
 const scala = M => {
   const rampa = ([x0, y0], [x1, y1], seme) => { const n = Math.round((y1 - y0) / .25), r = caso(seme); M.vernice([.105, .082, .062], .62, .6); for (const z of [SC.z0 + .04, SC.z1 - .04]) trave(M, [x0 - .1, y0 - .14, z], [x1, y1 - .14, z], .07, .26); for (let k = 1; k < n; k++) { const t = k / n, x = mix(x0, x1, t), y = mix(y0, y1, t); if (k % 9 === 5) { legna(M, .9); trave(M, [x - .12, y - .02, SC.z0 + .02 + .05 * r()], [x - .12, y - .02, SC.z1 - .02], .30, .05, Y); } else { M.ferro(.6, [.15, .13, .11], .6); trave(M, [x - .12, y - .02, SC.z0 + .08], [x - .12, y - .02, SC.z1 - .08], .26, .035, Y); } } M.ferro(.55, [.14, .115, .095]); ringhiera(M, [[x0, y0 - .05, SC.z1 - .03], [x1, y1 - .05, SC.z1 - .03]], { r: .032, manca: (q, k) => k === (seme > 1 ? 2 : 9) }); };
   rampa(SC.a, SC.b, 1); rampa(SC.c, SC.d, 2); acciaio(M, .65);
   for (const [[x0, y], [x1]] of [[SC.b, SC.c], [SC.d, SC.e]]) { M.vernice([.105, .082, .062], .62, .6); for (const z of [SC.z0 + .05, SC.z1 - .05]) trave(M, [x0 - .05, y - .15, z], [x1 + .05, y - .15, z], .08, .20); const n = Math.round((x1 - x0) / .28); for (let k = 0; k < n; k++) { legna(M, .65 + .13 * (k * 5 % 4)); const x = mix(x0, x1, (k + .5) / n); trave(M, [x, y - .03, SC.z0 - (y > 9 ? .12 : 0)], [x, y - .03, SC.z1 + .05 * (k % 2)], (x1 - x0) / n - .02, .055, Y); } }
   M.vernice(GRAFITE, .6); for (const x of [SC.b[0] + .1, SC.c[0] - .1]) for (const z of [SC.z0 + .06, SC.z1 - .06]) trave(M, [x, -1.5, z], [x, 5.3, z], .13, .13, Z, false); for (const z of [SC.z0 + .06, SC.z1 - .06]) { asta(M, [SC.b[0] + .1, .3, z], [SC.c[0] - .1, 2.7, z], .04); asta(M, [SC.c[0] - .1, 2.7, z], [SC.b[0] + .1, 5.0, z], .04); }
   for (const x of [SC.d[0] + .3, SC.e[0] - .3]) { trave(M, [x, 10.75, SC.z1], [x, 9.35, -8.75], .10, .10); trave(M, [x, 10.72, SC.z1], [x, 10.72, -9.0], .12, .14); }
-  M.ferro(.55, [.14, .115, .095]); ringhiera(M, [[SC.d[0], 11, SC.z1], [SC.e[0], 11, SC.z1], [SC.e[0], 11, SC.z0]], { r: .034 }); ringhiera(M, [[SC.b[0], 5.5, SC.z1], [SC.c[0], 5.5, SC.z1]], { r: .034 });
+  M.ferro(.55, [.14, .115, .095]); for (const p of RING) ringhiera(M, p, { r: .034 });
   M.con([FUOCO[0], FUOCO[1], FUOCO[2]], null, 1, () => { M.ferro(.75, [.085, .065, .052], .7); M.tornio([[.12, .44], [.33, .50], [.42, .74], [.44, .92], [.40, .92], [.38, .80], [.0004, .80]], 10, [0, 0, 0], Y); for (let k = 0; k < 3; k++) { const a = k * 2.094 + .4; asta(M, [Math.cos(a) * .50, 0, Math.sin(a) * .50], [Math.cos(a) * .36, .72, Math.sin(a) * .36], .035, 4); } letto(M, [0, .82, 0], .37, 3, 4); legno(M, [.055, .040, .030]); for (let k = 0; k < 3; k++) { const a = k * 1.9 + .3; trave(M, [-Math.cos(a) * .25, .84, -Math.sin(a) * .25], [Math.cos(a) * .32, 1.10 + .08 * k, Math.sin(a) * .32], .08, .07); } chiarore(M, [0, 1.2, 0], 1.6, .55); }); bruciata(M, () => M.con([-19.35, 11.55, -7.02], ruota(-.06, 0, .05), 1, () => segnale(M, 'pericolo', .42, { det: .5, seme: 3, rug: .6 })), .4, .6, .2);
   // telo che fa ombra a chi conta
   M.ferro(.6, [.12, .10, .085]); for (const x of [-20.5, -19.3]) asta(M, [x, 10.9, -8.55], [x - .05, 13.4, -8.6], .045); teso(M, [-21.9, 13.0, -8.75], [-19.2, 13.4, -8.65], [-19.1, 12.9, -6.6], [-21.7, 12.6, -6.5], { cala: .22, seme: 6, n: 6, m: 4, col: [.20, .115, .070] }); asta(M, [-19.1, 12.95, -6.6], [-19.15, 11.0, SC.z1], .035, 4); asta(M, [-21.7, 12.65, -6.5], [-20.5, 11.0, SC.z1], .035, 4); asta(M, [-21.9, 13.0, -8.75], [-20.5, 11.9, -8.56], .03, 3);
@@ -257,6 +259,8 @@ export default {
   corpo() { const M = new Modello(); for (const z of Object.values(zone)) z(M); return M.fine(); },
   basso: [1.4, 0],
   gusci: solidi(),
+  // la scala di chi conta i salti: alla seconda rampa manca un pezzo di ringhiera, il terzo dei cinque
+  sponde: [...RING.flatMap(p => sponde(p)), ...[[SC.a, SC.b], [SC.c, SC.d]].flatMap((r, k) => sponde(r.map(([x, y]) => [x, y - .05, SC.z1 - .03]), k ? { tagli: [1, .4, .6] } : {}))],
   // i due bidoni del campo, le torce sull'orlo del salto, il cestello di chi conta, la lampada del banco
   fuochi: [...BIDONI.map(([x, z]) => ({ p: [x, .86, z], r: .28, l: 1.4, notte: true })), ...TORCE.map(([x, z]) => ({ p: [x + .03, prof(Math.abs(x)) + 1.72, z], r: .15, l: .9, notte: true })), { p: V.add(FUOCO, Y, .94), r: .33, l: 1.35 }, { p: V.add(ruota(0, BANCO.g, 0)([-.2, 2.06, .05]), BANCO.o), r: .06, l: .8, notte: true }],
   segnale: V.add(FUOCO, Y, 1.0),

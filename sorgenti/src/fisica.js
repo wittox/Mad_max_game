@@ -1,5 +1,5 @@
 // Collega il motore fisico Jolt al terreno e all'auto.
-export const LIV = { TERRENO: 0, ROCCIA: 1, OGGETTO: 2, AUTO: 3, PALO: 4, PERSONA: 5, OCCHIO: 6, INGOMBRO: 7 }; // INGOMBRO: ruote dei mezzi fermi, che ferma solo chi cammina e la sua telecamera. PERSONA: chi cammina tocca tutto; OCCHIO: la telecamera di chi cammina, che non bada ai pali. PALO: cose sottili, le ruote non ci salgono e la telecamera non se ne accorge
+export const LIV = { TERRENO: 0, ROCCIA: 1, OGGETTO: 2, AUTO: 3, PALO: 4, PERSONA: 5, OCCHIO: 6, INGOMBRO: 7 }; // INGOMBRO: ruote dei mezzi fermi, che ferma solo chi cammina e la sua telecamera. PERSONA: chi cammina tocca tutto; OCCHIO: la telecamera di chi cammina, che non bada ai pali. PALO: cose sottili (anche le ringhiere dei luoghi), le ruote non ci salgono e la telecamera non se ne accorge
 
 export async function creaFisica(carica, terreno) {
   const J = await carica();
@@ -126,6 +126,15 @@ class Mondo {
     this._o.Set(x, y, z); this._d.Set(dx, dy, dz); this._ray.mOrigin = this._o; this._ray.mDirection = this._d;
     this._rc.Reset(); this.q.CastRay(this._ray, this._rs, this._rc, this._bpf, this._olf, this._bf, this._sf);
     return this._rc.HadHit() ? this._rc.mHit.mFraction : -1;
+  }
+  /** Dove si posa un mezzo in (x, z) partendo dalla quota y: il terreno o la costruzione che ha sotto (impalcato, rampa, terrazza, tetto), mai quella che ha sopra la testa. Se y è dentro un blocco pieno se ne esce di sopra.
+   *  lungo e largo: mezze misure dell'appoggio, per la pendenza. -> { y, n, solido } */
+  piano(x, y, z, rotta = 0, lungo = 1, largo = .4) {
+    const da = Math.max(y, this.altezza(x, z)), S = Math.sin(rotta), C = Math.cos(rotta), sotto = (X, Z) => { const h = this.altezza(X, Z); for (const su of [1.2, 3, 6, 12]) { const f = this.raggio(X, da + su, Z, 0, -su - 30, 0); if (f < 0) break; if (f > 1e-4) { const q = da + su - (su + 30) * f; if (q > h + .05) return [q, true]; break; } } return [h, false]; };
+    const [c, solido] = sotto(x, z), P = [[S * lungo, C * lungo, lungo], [-S * lungo, -C * lungo, lungo], [C * largo, -S * largo, largo], [-C * largo, S * largo, largo]].map(([a, b, d]) => { const q = sotto(x + a, z + b); return [q[0] - c, Math.abs(q[0] - c) < d * .9 + .05, q[1]]; }); // oltre un gradino, un muro o il bordo non si guarda
+    if (!solido && !P.some(p => p[1] && p[2])) return { y: this.altezza(x, z), n: this.normale(x, z), solido };
+    const pende = (a, b, d) => a[1] && b[1] ? (a[0] - b[0]) / 2 / d : a[1] ? a[0] / d : b[1] ? -b[0] / d : 0, p = pende(P[0], P[1], lungo), l = pende(P[2], P[3], largo), n = [-p * S - l * C, 1, -p * C + l * S], k = Math.hypot(...n), alza = (a, b) => a[1] && b[1] ? (a[0] + b[0]) / 2 : 0;
+    return { y: c + Math.max(0, alza(P[0], P[1]), alza(P[2], P[3])), n: n.map(v => v / k), solido };
   }
   ascolta() {
     const J = this.J, l = new J.ContactListenerJS();

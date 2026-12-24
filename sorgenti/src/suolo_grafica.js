@@ -62,9 +62,9 @@ export class SuoloGrafica {
         for (int k = 0; k < 4; k++) { float b = max(0., hh[k] - top + .22); tot += b; al += C[k].rgb * b; det += M[k].xy * b * (k == 3 ? 1.5 : k == 0 ? 1.15 : 1.); if (k == 2) asf = b; }
         al /= tot; det /= tot; asf /= tot; al *= mix(zo.rgb * 2., vec3(1.), asf * .8);
         al *= .80 + mac * .42; al = mix(al, al * vec3(1.10, .97, .84), smoothstep(.45, .7, mac) * .6);
-        // piste sterrate: fondo battuto e chiaro, due solchi di ruote più impolverati, il mezzo più scuro, il ciglio smosso. Sulla sabbia i solchi sono più scuri
-        float pista = (1. - smoothstep(2.9, 5.2, dStr + (mac - .5) * 3.)) * (1. - asf) * (1. - w.w), so = (dStr - 1.05) / .46, solco = exp(-so * so) * (.74 + .5 * smoothstep(.35, .6, mac)), mezzo = 1. - smoothstep(.25, .75, dStr), ciglio = smoothstep(3.4, 4.6, dStr) * (1. - smoothstep(5., 6.8, dStr)) * (1. - asf);
-        vec3 terra = al * vec3(1.30, 1.27, 1.20) + .022; terra = mix(terra, al * vec3(1.78, 1.80, 1.76) + .062, clamp(solco, 0., 1.) * .85); terra *= 1. - mezzo * .20; vec3 rena = al * .93; rena *= 1. - .30 * clamp(solco, 0., 1.);
+        // piste sterrate: fondo battuto e chiaro, due solchi di ruote più impolverati, il mezzo più scuro, il ciglio smosso. Sulla sabbia i solchi sono più scuri; sulla roccia si vede la polvere portata dalle ruote
+        float pista = (1. - smoothstep(2.9, 5.2, dStr + (mac - .5) * 3.)) * (1. - asf) * (1. - .3 * w.w), so = (dStr - 1.05) / .46, solco = exp(-so * so) * (.74 + .5 * smoothstep(.35, .6, mac)), mezzo = 1. - smoothstep(.25, .75, dStr), ciglio = smoothstep(3.4, 4.6, dStr) * (1. - smoothstep(5., 6.8, dStr)) * (1. - asf);
+        vec3 terra = al * vec3(1.30, 1.27, 1.20) + .022; terra = mix(terra, al * vec3(1.78, 1.80, 1.76) + .062, clamp(solco, 0., 1.) * .85); terra *= 1. - mezzo * .20; terra = mix(terra, vec3(.46, .27, .16) * (.62 + .60 * clamp(solco, 0., 1.)) * (1. - mezzo * .20), w.w * .72); vec3 rena = al * .93; rena *= 1. - .30 * clamp(solco, 0., 1.);
         float ws = w.x / max(.001, w.x + w.y); al = mix(al, mix(terra, rena, ws), pista); al *= 1. - ciglio * .20 * (1. - ws * .6); det *= 1. - pista * (.35 + .4 * clamp(solco, 0., 1.));
         if (sale > .002) { // lago salato: crosta bianca a poligoni, con i bordi rialzati
           vec4 a1, a2; vec3 b1, b2; strato(4., p * .105, dx * .105, dy * .105, a1, b1); mat2 r = mat2(.80, .60, -.60, .80); strato(4., r * p * .031, r * dx * .031, r * dy * .031, a2, b2); float vic = 1. - smoothstep(14., 70., dist);
@@ -95,7 +95,7 @@ export class SuoloGrafica {
   griglia(q, pz, mat, l, scena) {
     const n = q + 3, P = new Float32Array(n * n * 3), I = []; // un giro in più: "gonna" che nasconde le fessure
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = Math.min(q, Math.max(0, i - 1)), b = Math.min(q, Math.max(0, j - 1)), g = i === 0 || j === 0 || i === n - 1 || j === n - 1; P.set([a * pz, g ? .6 + pz * this.t.passo * .7 : 0, b * pz], (j * n + i) * 3); }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; if ((i + j) & 1) I.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); else I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } // la diagonale dei quadretti cambia verso ogni volta: tutte uguali, su un crinale fanno i denti di una sega
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(P.length).fill(1), 3)); g.setIndex(I);
     const a = new T.InstancedBufferAttribute(new Float32Array(this.np * this.np * 3), 3); a.setUsage(T.DynamicDrawUsage); g.setAttribute('aPezzo', a); g.instanceCount = 0;
     const m = new T.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = 2; scena.add(m); return { g, a, n: 0 };

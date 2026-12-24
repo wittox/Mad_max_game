@@ -131,7 +131,7 @@ const def = {
     { t: 'coil', asse: 1, su: MOLLA, giu: [.145, .035, .165], r: .017, molla: .030, giri: 9, filo: .0052, col: [.060, .055, .049], colMolla: [.095, .034, .022] },
   ],
   basso: [.42, .20], ombra: [.10, .80, .30, .62],
-  vista: { dist: 3.7, alt: 1.62, mira: .98, dentro: [0, 1.66, -.16], inc: .28, siede: { moto: true, sella: [0, .86, -.24], manopole: [.39, 1.10, .36], pedane: [.24, .36, -.10], busto: .28 } },
+  vista: { dist: 3.9, alt: 1.62, mira: .68, dentro: [0, 1.66, -.16], inc: .28, siede: { moto: true, sella: [0, .86, -.24], manopole: [.39, 1.10, .36], pedane: [.24, .36, -.10], busto: .28 } },
   fiamme: BOCCHE.map((p, k) => ({ p, d: DC, r: .036, l: .50 - .08 * k, quando: 'cambio' })),
   fumo: BOCCHE.map(p => ({ p, col: [.05, .045, .04], quanto: .35 })),
   prove: { t100: [3.7, 4.7], vmax: [176, 194], frena: [42, 48], pendenza: 34, gradino: .2 },

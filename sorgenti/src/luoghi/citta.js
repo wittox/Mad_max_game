@@ -10,6 +10,7 @@ import { Modello, TIPO, V, mix, ruota } from '../attrezzi.js';
 import { caso, rum } from '../rumore.js';
 import { trave, asta, fune, ritaglio, scritta, pietra, ringhiera, tronco } from '../grandi.js';
 import { semaforo } from '../recupero/strada.js';
+import { sponde } from './sponde.js';
 import { letto, bruciata, segni, chiarore, lampada, fiammella } from './vetta.js';
 
 const TAU = 6.28318, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
@@ -145,6 +146,9 @@ const CAMP = { C: posa(13, -14.2, 0, .030, .070), s: 2.3, lar: 1.3, h: 15.5 }, S
 /** Scala: [da, a, quota di partenza, quota d'arrivo] a metà della larghezza */
 const mS = 2.3 + .65, RAMPE = [[[-4.8, mS], [2.3, mS], -.05, 5.0], [[mS, 2.3], [mS, -2.3], 5.0, 8.5], [[2.3, -mS], [-2.3, -mS], 8.5, 12.0], [[-mS, -2.3], [-mS, 2.3], 12.0, 15.5]];
 const PIANI = [[2.3, SC, 5.0, 2.3, SC], [2.3, SC, 8.5, -SC, -2.3], [-SC, -2.3, 12.0, -SC, -2.3], [-SC, 1.0, 15.5, 2.3, SC]];
+/** Ringhiere dei pianerottoli, e i corrimano delle rampe (solo dalla parte del vuoto) */
+const RING = [[[2.3, 5, SC - .04], [SC - .04, 5, SC - .04], [SC - .04, 5, 2.3]], [[SC - .04, 8.5, -2.3], [SC - .04, 8.5, -SC + .04], [2.3, 8.5, -SC + .04]], [[-2.3, 12, -SC + .04], [-SC + .04, 12, -SC + .04], [-SC + .04, 12, -2.3]], [[-SC + .04, 15.5, 2.3], [-SC + .04, 15.5, SC - .04], [.96, 15.5, SC - .04], [.96, 15.5, 2.4]]];
+const CORR = RAMPE.map(([a, b, ya, yb]) => { const x = a[1] === b[1]; return [[a, ya], [b, yb]].map(([p, y]) => [p[0] + (x ? 0 : Math.sign(p[0]) * .62), y, p[1] + (x ? Math.sign(p[1]) * .62 : 0)]); });
 function campanile(M) { dentro(M, CAMP.C, () => {
   const { s, h } = CAMP, r = caso(88), Q = [0, 1, 2, 3].map(q => faccia(q, s, s)); 
   Q.forEach((F, q) => { for (let j = 0; j < 6; j++) for (let c = 0; c < 2; c++) { const u = [c * s, (c + 1) * s], v = [mix(-1.5, h, j / 6), mix(-1.5, h, (j + 1) / 6)], P = [[u[0], v[0]], [u[1], v[0]], [u[1], v[1]], [u[0], v[1]]]; intonaco(M, PIETRA); quadro(M, P.map(p => F.at(...p)), F.N, P.map(([a, b]) => .82 + .34 * rum(a * .5 + q * 3, b * .33 + 2))); }
@@ -167,7 +171,7 @@ function campanile(M) { dentro(M, CAMP.C, () => {
     ferro(M, .95, .8); for (const k of [-1, 1]) trave(M, V.add(V.add(A, u, k * w), Y, -.14), V.add(V.add(B, u, k * w), Y, -.14), .07, .26, Y); for (let k = 0; k < n; k++) { ferro(M, .9 + .5 * r(), .7); const p = V.add(V.mix(A, B, (k + .75) / n), Y, -.04); quadro(M, [V.add(V.add(p, u, -w), d, -.15), V.add(V.add(p, u, w), d, -.15), V.add(V.add(p, u, w), d, .15), V.add(V.add(p, u, -w), d, .15)], Y); quadro(M, [V.add(V.add(p, u, -w), d, -.15), V.add(V.add(p, u, w), d, -.15), V.add(V.add(p, u, w), d, .15), V.add(V.add(p, u, -w), d, .15)].map(v => V.add(v, Y, -.05)), [0, -1, 0]); }
     ferro(M, 1.1); const o = V.per(u, fu * w), m = q ? 3 : 4; for (let k = 0; k <= m; k++) { const p = V.add(V.mix(A, B, k / m), o); asta(M, p, V.add(p, Y, 1.0), .035, 3); } for (const y of [1, .5]) asta(M, V.add(V.add(A, o), Y, y), V.add(V.add(B, o), Y, y), .035, 3); });
   PIANI.forEach(([x0, x1, y, z0, z1], q) => { ferro(M, 1.0, .75); trave(M, [x0, y - .05, (z0 + z1) / 2], [x1, y - .05, (z0 + z1) / 2], z1 - z0, .10); const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sx = q === 3 ? 0 : Math.sign(cx), sz = Math.sign(cz); ferro(M, .9); if (q < 3) trave(M, [sx * SC * .97, y - .1, sz * SC * .97], [sx * 2.2, y - 1.9, sz * 2.2], .10, .12); else for (const x of [-3.2, -1.2, .7]) trave(M, [x, y - .1, SC - .1], [Math.max(-2.2, x), y - 1.6, 2.25], .10, .12); });
-  const R = (...p) => { ferro(M, 1.1); ringhiera(M, p, { h: 1, r: .035 }); }; R([2.3, 5, SC - .04], [SC - .04, 5, SC - .04], [SC - .04, 5, 2.3]); R([SC - .04, 8.5, -2.3], [SC - .04, 8.5, -SC + .04], [2.3, 8.5, -SC + .04]); R([-2.3, 12, -SC + .04], [-SC + .04, 12, -SC + .04], [-SC + .04, 12, -2.3]); R([-SC + .04, 15.5, 2.3], [-SC + .04, 15.5, SC - .04], [.96, 15.5, SC - .04], [.96, 15.5, 2.4]);
+  for (const p of RING) { ferro(M, 1.1); ringhiera(M, p, { h: 1, r: .035 }); }
   braciere(M, [1.25, h, -1.2], 41); lampada(M, [-1.2, 6.9, 2.95], true, 1.2); ferro(M, 1); asta(M, [-1.2, 6.9, 2.3], [-1.2, 6.92, 3.0], .035, 4);
 }); }
 
@@ -270,5 +274,7 @@ export default {
     ...DUNE.map(solidoDuna), solidoBattuta(D1), solidoBattuta(D2), ...PONTI.map(([a, b, w]) => tavola(a, b, w, .24, .03)),
     scatola(-1.2, 1.2, 0, 2.2, -3.42, 3.42).map(p => V.add(BUS.R(p), BUS.o)), ...LAMP.map(([x, z, h, g]) => { const R = ruota(g * .5, 0, x > 0 ? g : -g), t = R([0, h, 0]); return tronco([x, -.6, z], [x + t[0], t[1], z + t[2]], .14, .14, 5); }), ...BID.map(([x, z]) => tronco([x, -.3, z], [x, .9, z], .36, .36, 6)),
   ],
+  // campanile, e le funi delle prime tre passerelle fra i tetti
+  sponde: [...[...RING, ...CORR].flatMap(p => sponde(p, { h: 1 })).map(g => solido(CAMP.C, g)), ...PONTI.slice(0, 3).flatMap(([a, b, w]) => { const u = V.n(V.x(Y, V.sub(b, a))); return [-1, 1].flatMap(s => sponde([a, b].map(p => V.add(p, u, s * w * .5)))); })],
   fuochi: FUOCHI.map(([p, r, l], k) => ({ p, r, l, notte: k > 0 && k < FUOCHI.length - 1 })), // di giorno ardono solo quello di chi fa da mangiare e quello del campanile
 };

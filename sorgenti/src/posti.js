@@ -73,7 +73,7 @@ export class Posti {
       if (f) {
         const o = geo(f, this.ombraDi(p.id, f)), n = f.p.length / 3, B = new Float32Array(n), b = p.buio; for (let i = 0; i < n; i++) { const [dx, dz] = giro(p.rot, f.p[i * 3], f.p[i * 3 + 2]), u = Math.max(0, Math.min(b.n - 1, Math.round((p.x + dx - b.x) / b.passo))), v = Math.max(0, Math.min(b.n - 1, Math.round((p.z + dz - b.z) / b.passo))); B[i] = b.A[v * b.n + u]; } o.setAttribute('aBuio', new T.BufferAttribute(B, 1));
         gr = new T.Group(); gr.position.set(p.x, p.y, p.z); gr.rotation.y = p.rot; const w = new T.Mesh(o, mL); w.castShadow = w.receiveShadow = true; ombraLeggera(w); gr.add(w); gr.updateMatrixWorld(true); porta(f.luci, gr.matrixWorld, false); arde(def, gr.matrixWorld); scena.add(gr); this.cose.push({ g: f, x: p.x, y: p.y, z: p.z, rot: p.rot });
-        if (fisica && def.gusci && def.gusci.length) { q.setFromAxisAngle(su, p.rot); fisica.creaFisso(def.gusci, p.x, p.y, p.z, [q.x, q.y, q.z, q.w]); }
+        if (fisica && def.gusci && def.gusci.length) { q.setFromAxisAngle(su, p.rot); fisica.creaFisso(def.gusci, p.x, p.y, p.z, [q.x, q.y, q.z, q.w]); if (def.sponde) fisica.creaFisso(def.sponde, p.x, p.y, p.z, [q.x, q.y, q.z, q.w], .3, LIV.PALO); } // le ringhiere: fermano chi cammina, non le ruote e non la telecamera
       }
       else { const g = new T.Mesh(new T.BoxGeometry(5, 14, 5), vesti(new T.MeshStandardMaterial({ color: 0x5a3a28, roughness: 1 }), null, 'segnaposto')); g.position.set(p.x + 12, p.y + 7, p.z); g.castShadow = true; scena.add(g); gr = g; } // segnaposto: solo finché il modello del posto non c'è
       this.luoghi.push({ g: gr, x: p.x, z: p.z, r: p.raggio, forma: f && gr.children[0].geometry });

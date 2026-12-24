@@ -12,6 +12,7 @@ import { caso, rum } from '../rumore.js';
 import { trave, asta, fune, pneumatico, ritaglio, scritta, traliccio, parete, cemento, tronco, disco, rullo } from '../grandi.js';
 import { DONATORI, relitto, numero } from '../recupero/carrozzeria.js';
 import { gancio } from '../recupero/strada.js';
+import { sponde } from './sponde.js';
 import { drappo, letto, lampada, catena, segni } from './vetta.js';
 
 const TAU = 6.28318, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], DENTRO = [0, 0, -1];
@@ -300,6 +301,8 @@ export default {
   corpo() { const M = new Modello(); for (const z of Object.values(zone)) z(M); for (let i = 0; i < M.m.length; i += 4) if (M.m[i + 3] < .1) M.m[i + 2] *= .74; return M.fine(); },
   basso: [1.2, 0],
   gusci: solidi(),
+  // il bordo sulla fossa (nastro o funi), la corda sul tetto dei mezzi autobus, i corrimano delle due scale. Dietro, dove arriva la scala, resta aperto
+  sponde: Object.entries(SOPRA).flatMap(([k, t]) => [...(t === 'bus' ? sponde([[-ML + .22, BU.y + BU.h, BU.z0 + .15], [ML - .22, BU.y + BU.h, BU.z0 + .15]], { h: .95 }) : sponde([[-GR.x, GR.y, .74], [GR.x, GR.y, .74]], { h: .95, giu: .2 })), ...(SCALE.includes(+k) ? [-.46, .46].flatMap(s => sponde([[SC.x0 + .3, 0, SC.z + s], [SC.x1, SC.y, SC.z + s]])) : [])].map(g => g.map(p => inSettore(+k, p)))),
   fuochi: [...BRACIERI.map(c => ({ p: FB(c), r: 1.25, l: 4.2 })), ...TORCE.map(c => ({ p: FT(c), r: .22, l: .95, notte: true })), ...BIDONI.map(([x, z]) => ({ p: [x, .86, z], r: .31, l: 1.4, notte: true })), { p: inSettore(13, V.add(CESTO, [0, .15, 0])), r: .70, l: 2.0 }, { p: inSettore(5, V.add(LUME, [0, -.05, 0])), r: .05, l: .22, notte: true }],
   segnale: inSettore(13, [0, 17.2, ALB[2]]),
 };
