@@ -18,33 +18,26 @@ export default {
     ...['pericolo', 'divieto', 'obbligo', 'precedenza'].map((t, k) => ['segnale ' + t, [-1.8 + k * 1.1, 1.75, 0], null, M => S.segnale(M, t, .42, { seme: k + 1, palo: 1.75 })]),
     ...['stop', 'curva', 'freccia', 'rombo'].map((t, k) => ['segnale ' + t, [2.7 + k * 1.2, 1.6, 0], null, M => S.segnale(M, t, k === 1 || k === 2 ? .55 : .42, { seme: k + 11, palo: 1.6 })]),
   ], { persone: [[-3, .2, .3]] }),
-  pagina2: pagina([ // pannelli luminosi, semafori, lampeggianti
-    ['pannelloFrecce', [-1.5, 1.35, 0], null, M => S.pannelloFrecce(M, { seme: 1 })],
-    ['pannelloMessaggi 3 x .9', [1.6, 1.45, -.2], null, M => S.pannelloMessaggi(M, 3, .9, { seme: 2 })],
+  pagina2: pagina([ // semafori e tromba
     ['semaforo', [-3.6, 1.5, 0], null, M => S.semaforo(M, { acceso: 0 })],
     ['semaforo 2', [-3.15, 1.5, 0], [0, .5, 0], M => S.semaforo(M, { acceso: 2, seme: 2, col: [.42, .26, .04] })],
-    ['semaforoCorsia', [3.6, 1.7, 0], null, M => S.semaforoCorsia(M, {})],
-    ['semaforoCorsia verde', [3.6, .9, 0], null, M => S.semaforoCorsia(M, { verde: true, seme: 2 })],
-    ['lampeggiante', [-1.5, .40, 1.2], null, M => S.lampeggiante(M, undefined, { seme: 1 })],
-    ['lampeggiante rotto', [-1.1, .40, 1.2], null, M => S.lampeggiante(M, [.05, .24, 1], { seme: 2, rotto: true })],
-    ['lampeggiante spento', [-1.9, .40, 1.2], null, M => S.lampeggiante(M, undefined, { seme: 3, acceso: false })],
-    ['barraLuci', [.6, .40, 1.2], null, M => S.barraLuci(M, 1.2, { seme: 1 })],
+    ['altoparlante', [-1.5, 1.0, .4], [0, .3, 0], M => S.altoparlante(M, {})], ['altoparlante det .5', [-.9, 1.0, .4], [0, -.4, 0], M => S.altoparlante(M, { det: .5, seme: 3 })],
   ], { persone: [[-2.75, -.6, 0]] }),
-  pagina3: pagina([ // coni, barriere, sbarre, lampione, autovelox
+  pagina3: pagina([ // coni, barriere, sbarre, lampione
     ['cono', [-3.2, 0, .8], null, M => S.cono(M, {})], ['cono storto', [-2.7, 0, 1.2], null, M => S.cono(M, { seme: 4, schiaccia: 1 })], ['cono in terra', [-2.1, .19, 1.4], [0, .4, 1.38], M => S.cono(M, { seme: 7, schiaccia: .2 })],
     ['bidoneCantiere', [-3.6, 0, 0], null, M => S.bidoneCantiere(M, {})], ['bidone con luce', [-2.8, 0, 0], null, M => S.bidoneCantiere(M, { seme: 3, ammacca: .9, luce: [1, .46, .05] })],
     ['newJersey 3', [-.2, 0, .8], [0, -1.25, 0], M => S.newJersey(M, 3, {})], ['newJersey strisce', [.6, 0, -.6], [0, -1.5708, 0], M => S.newJersey(M, 2.4, { seme: 2, strisce: true })],
     ['barrieraPlastica', [2.6, 0, .9], [0, -1.2, 0], M => S.barrieraPlastica(M, 1.2, {})], ['barrieraPlastica bianca', [3.7, 0, .5], [0, -1.2, 0], M => S.barrieraPlastica(M, 1.2, { seme: 2, col: [.55, .52, .45] })],
     ['segnalimite', [-1.6, 0, .1], null, M => S.segnalimite(M, {})], ['segnalimite storto', [1.95, 0, .3], null, M => S.segnalimite(M, { seme: 5, storto: .35 })],
     ['sbarra 3', [2.2, .9, -.5], [0, 1.45, 0], M => S.sbarra(M, 3, { led: [1, .04, .02] })], ['sbarra rotta', [2.4, 1.6, -1.2], [0, 1.6, 0], M => S.sbarra(M, 3, { seme: 2, penzola: .9 })],
-    ['lampione 7', [-4.6, 0, -1.5], [0, .5, 0], M => S.lampione(M, 7, { acceso: [1, .72, .38] })], ['telecameraStrada', [-.9, 0, -.6], [0, .15, 0], M => S.telecameraStrada(M, { occhio: [1, .04, .02] })],
+    ['lampione 7', [-4.6, 0, -1.5], [0, .5, 0], M => S.lampione(M, 7, { acceso: [1, .72, .38] })],
   ], { persone: [[-1.6, -1.2, 0]] }),
   pagina4: pagina([ // la lama spazzaneve, dritta e a cuneo
     ['lamaNeve 3 dritta', [-1.7, 0, 0], [0, .15, 0], M => S.lamaNeve(M, 3, {})],
     ['lamaNeve 3.2 a cuneo', [2.4, 0, -.2], [0, -.1, 0], M => S.lamaNeve(M, 3.2, { v: .35, seme: 4, strisce: 'gialle', luce: [1, .46, .05] })],
   ], { persone: [[.35, -.9, 0]], basso: [.95, .30] }), // la zona bassa di un mezzo vero: lì la ruggine aumenta
   pagina5: pagina([ // spargisale, e le versioni leggere
-    ['spargisale', [0, .35, 0], [0, 2.6, 0], M => S.spargisale(M, { luce: [1, .46, .05], led: [1, .46, .05] })],
+    ['spargisale', [0, .35, 0], [0, 2.6, 0], M => S.spargisale(M, { led: [1, .46, .05] })],
     ['spargisale det .5', [2.4, .35, 0], [0, .5, 0], M => S.spargisale(M, { seme: 2, det: .5 })],
     ['lamaNeve det .5', [-3, 0, 0], [0, 2.8, 0], M => S.lamaNeve(M, 3, { det: .5, seme: 3 })],
   ], { persone: [[1.2, -.9, 0]] }),

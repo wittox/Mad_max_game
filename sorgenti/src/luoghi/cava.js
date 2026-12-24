@@ -149,7 +149,7 @@ const cabina = scava(M => {
 });
 /** Chi fa la guardia sta nella cabina del manovratore: una lampada, la stufa con la canna che esce dal tetto, il fusto dell'acqua, un telo dove manca la porta */
 const vedetta = scava(M => {
-  const c = [-2.85, 9.24, 4.35]; M.con([c[0], c[1] + 2.12, c[2] + .30], null, 2.2, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [c[0], c[1] + 1.62, c[2] + .30], 1.9, .7);
+  const c = [-2.85, 9.24, 4.35]; M.con([c[0], c[1] + 2.12, c[2] + .30], null, 2.2, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [c[0], c[1] + 1.62, c[2] + .30], 1.9, .7, true);
   M.vernice([.060, .050, .045], .6, .6); M.tornio([[.12, 1.9], [.12, 3.65], [.09, 3.65], [.09, 3.5]], 8, [c[0] + .55, c[1], c[2] - .55], [0, 1, 0]); M.tornio([[.0004, 3.80], [.21, 3.82], [.0004, 3.98]], 8, [c[0] + .55, c[1], c[2] - .55], [0, 1, 0]); M.vernice([.055, .080, .085], .6, .6); fusto(M, [c[0] - .40, c[1] + 2.72, c[2] - .15], [0, 0, 1], .29, .45);
   drappo(M, [c[0] - .1, c[1] + 2.14, c[2] - 1.16], [1, 0, 0], [0, -1, 0], 1.55, 1.75, [.17, .135, .085], 3); M.stoffa([.17, .125, .075]); rotolo(M, [c[0] - 1.06, c[1] + 1.15, c[2] - .5], [1, 0, 0], .24, .05);
   // in sala macchine il quadro elettrico è un armadio come un altro: ci si appende il cavo
@@ -271,7 +271,7 @@ const controllo = inT(M => {
   M.vernice([.105, .090, .068], .45, .8); M.poli([[-TL + .05, y0 + .05, -TP + .06], [TL - .05, y0 + .05, -TP + .06], [TL - .05, y1 - .08, -TP + .06], [-TL + .05, y1 - .08, -TP + .06]], [0, 0, 1]); M.poli([[-TL, y1 - .08, -TP], [TL, y1 - .08, -TP], [TL, y1 - .08, TP], [-TL, y1 - .08, TP]], [0, -1, 0]); M.poli([[TL - .06, y0, TP], [TL - .06, y0, -TP], [TL - .06, y1, -TP], [TL - .06, y1, TP]], [-1, 0, 0]);
   M.mat([.30, .27, .21], .95, 0, 0, TIPO.GOMMA); const X = [1, 0, 0], Y = [0, 1, 0]; for (const g of [1, .66, .34]) segni(M, [-1.75, y0 + 1.65, -TP + .07], X, Y, Array.from({ length: 9 }, (_, i) => { const a = i / 8 * TAU, e = g * (1 + .16 * Math.sin(a * 2 + 1)); return [Math.cos(a) * e * .78, Math.sin(a) * e * .36]; }), .035); segni(M, [-1.75, y0 + 1.65, -TP + .07], X, Y, [[.1, -.05], [.5, -.30], [1.15, -.42]], .035); tacche(M, [.35, y0 + 2.0, -TP + .07], X, Y, 30, .17);
   legno(M, V.per(LEGNO, .9)); trave(M, [-2.4, y0 + .86, .62], [1.1, y0 + .86, .62], .72, .06); for (const x of [-2.1, .8]) trave(M, [x, y0, .62], [x, y0 + .84, .62], .50, .08, [0, 0, 1], false); M.mat([.24, .20, .135], .95, 0, 0, TIPO.GOMMA); M.poli([[-1.7, y0 + .895, .90], [-.5, y0 + .895, .84], [-.55, y0 + .895, .36], [-1.75, y0 + .895, .40]], [0, 1, 0]); M.stoffa([.10, .055, .030], .7); M.scatola([-.95, y0 + .52, -.15], [.26, .07, .25], .03); M.scatola([-.95, y0 + .90, -.42], [.26, .30, .06], .03); acciaio(M); asta(M, [-.95, y0, -.15], [-.95, y0 + .48, -.15], .06, 5);
-  M.con([-.55, y1 - .10, .55], null, 2.0, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [-.55, y0 + 1.95, .55], 1.6, .6); chiarore(M, [-.55, y0 + 1.5, TP + .5], 1.9, .22);
+  M.con([-.55, y1 - .10, .55], null, 2.0, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [-.55, y0 + 1.95, .55], 1.6, .6, true); chiarore(M, [-.55, y0 + 1.5, TP + .5], 1.9, .22, true);
   // ballatoio e scala dal lato opposto alla cava
   M.ferro(.6, [.22, .17, .13]); for (let k = 0; k < 4; k++) trave(M, [TL + .16 + k * .24, TQ - .02, -1.1], [TL + .16 + k * .24, TQ - .02, 1.1], .19, .05, [0, 1, 0], false); M.vernice(GIALLO, .45); ringhiera(M, [[TL + .10, TQ, 1.08], [TL + .95, TQ, 1.08], [TL + .95, TQ, -.30]]); ringhiera(M, [[TL + .95, TQ, -1.08], [TL + .10, TQ, -1.08]]); for (const z of [-.90, -.46]) trave(M, [TL + 1.05, -.2, z], [TL + 1.05, TQ + 1.05, z], .05, .07, [0, 0, 1], false); for (let k = 1; k < 13; k++) if (k !== 8) asta(M, [TL + 1.05, k * .33, -.90], [TL + 1.05, k * .33, -.46], .026, 3);
 });
@@ -283,7 +283,7 @@ const PX = -1.55, PZ = TP + 2.0, paranco = inT(M => {
   // tetto: la canna della stufa, il fusto dell'acqua coricato, due gomme e un telo che tengono fermo il tutto
   M.vernice([.060, .050, .045], .6, .6); M.tornio([[.13, -.1], [.13, 1.35], [.10, 1.35], [.10, 1.2]], 8, [2.2, y, -.55], [0, 1, 0]); M.tornio([[.0004, 1.50], [.22, 1.52], [.0004, 1.68]], 8, [2.2, y, -.55], [0, 1, 0]); M.vernice([.055, .080, .085], .6, .6); fusto(M, [.75, y + .33, -.50], [1, 0, 0], .30, .46); legno(M, V.per(LEGNO, .8)); for (const z of [-.80, -.20]) trave(M, [.25, y + .06, z], [1.25, y + .06, z], .12, .12); pneumatico(M, [.65, y + .12, .55], [0, 1, .03], .38, .12, { seg: 10 });
   // la lampada grande sotto la visiera: accesa vuol dire che c'è qualcuno
-  acciaio(M); asta(M, [2.45, TQ + 2.24, TP + .10], [2.45, TQ + 2.24, TP + 1.05], .04, 5); M.con([2.45, TQ + 2.22, TP + .98], null, 2.0, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [2.45, TQ + 1.78, TP + .98], 1.3, .6);
+  acciaio(M); asta(M, [2.45, TQ + 2.24, TP + .10], [2.45, TQ + 2.24, TP + 1.05], .04, 5); M.con([2.45, TQ + 2.22, TP + .98], null, 2.0, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [2.45, TQ + 1.78, TP + .98], 1.3, .6, true);
   // sotto, fra i pali: la legna per i bidoni e la stufa, un fusto
   const r = caso(63); for (let k = 0; k < 11; k++) { const f = k < 5 ? 0 : k < 9 ? 1 : 2, i = f === 0 ? k : f === 1 ? k - 4.5 : k - 8; legno(M, V.per(LEGNO, .55 + .6 * r())); trave(M, [-2.1 + i * .27, .11 + f * .20, -1.25 + .12 * r()], [-2.08 + i * .27, .12 + f * .20, -.10 + .35 * r()], .24, .19); }
 });
@@ -293,7 +293,7 @@ const CARR = [-6.7, 0, 28.2], SBARRA = [-6.0, 0, 33.4], BIDONI = [[-6.2, 9.4], [
 function bidoneAcceso(M, x, z, seme, y = 0) {
   M.ferro(.80, [.105, .072, .054], .7); fusto(M, [x, y + .44, z], [0, 1, 0], .30, .45, true); const r = caso(seme * 17 + 5);
   for (let k = 0; k < 7; k++) { const a = k * .8976 + seme, d = [Math.cos(a), 0, Math.sin(a)], u = [-d[2], 0, d[0]], c = V.add([x, y + .19 + (k % 2) * .24, z], d, .309); brace(M, .35 + .5 * r()); M.poli([V.add(c, u, -.045), V.add(c, u, .045), V.add(V.add(c, u, .035), [0, .085, 0]), V.add(V.add(c, u, -.04), [0, .075, 0])], d); }
-  letto(M, [x, y + .80, z], .275, 2, seme); legno(M, [.055, .040, .030]); for (const [a, b] of [[seme, .42], [seme + 2.3, .55]]) trave(M, [x - Math.cos(a) * .20, y + .78, z - Math.sin(a) * .20], [x + Math.cos(a) * .28, y + .82 + b, z + Math.sin(a) * .28], .09, .08); chiarore(M, [x, y + 1.15, z], 1.5, .55);
+  letto(M, [x, y + .80, z], .275, 2, seme); legno(M, [.055, .040, .030]); for (const [a, b] of [[seme, .42], [seme + 2.3, .55]]) trave(M, [x - Math.cos(a) * .20, y + .78, z - Math.sin(a) * .20], [x + Math.cos(a) * .28, y + .82 + b, z + Math.sin(a) * .28], .09, .08); chiarore(M, [x, y + 1.15, z], 1.5, .55, true);
 }
 const pista = M => {
   BIDONI.forEach(([x, z], k) => bidoneAcceso(M, x, z, k + 2));
@@ -303,7 +303,7 @@ const pista = M => {
   // sbarra dell'ingresso: un tubo con il contrappeso di una gomma piena di sassi, su finché chi è di guardia riconosce chi arriva. Accanto, una lampada al palo
   M.con(SBARRA, ruota(0, 3.05, 0), 1, () => { cemento(M, [.24, .215, .185]); M.scatola([.10, -.10, 0], [.62, .34, .40], .05); M.vernice(GRAFITE, .55); for (const z of [-.20, .20]) trave(M, [-.18, .15, z], [-.18, 1.35, z], .16, .07, [0, 0, 1]); acciaio(M, .3); M.tubo([[-.18, 1.18, -.30], [-.18, 1.18, .30]], .055, 7);
     const a = [-.18, 1.18, 0], d = V.n([.20, 1, .02]); for (let k = 0; k < 5; k++) { M.vernice(k % 2 ? BIANCO : ROSSO, .55, .6); M.tubo([V.add(a, d, k ? k * .95 - .35 : -.62), V.add(a, d, .60 + k * .95)], .085 - .006 * k, 7, { aperto: k < 4 }); } pneumatico(M, V.add(a, d, -.62), V.n([0, .03, 1]), .40, .14, { seg: 10 }); M.stoffa([.24, .035, .022]); drappo(M, V.add(a, d, 4.05), d, V.n([.55, -.83, .1]), .55, .80, [.24, .035, .022], 4);
-    M.vernice(GRAFITE, .55); M.tubo([[.52, 0, 0], [.52, 3.25, 0], [.44, 3.55, -.10], [.20, 3.66, -.32]], .065, 7); M.con([.20, 3.64, -.32], null, 1.9, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [.20, 3.20, -.32], 1.15, .6); });
+    M.vernice(GRAFITE, .55); M.tubo([[.52, 0, 0], [.52, 3.25, 0], [.44, 3.55, -.10], [.20, 3.66, -.32]], .065, 7); M.con([.20, 3.64, -.32], null, 1.9, () => lampada(M, [0, 0, 0], true, 0)); chiarore(M, [.20, 3.20, -.32], 1.15, .6, true); });
 };
 
 // ------------------------------------------------------------------ forgia: qui i denti rotti della scavatrice tornano affilati. Nel suo riferimento l'apertura guarda +Z, verso il camion
@@ -397,6 +397,6 @@ export default {
   basso: [1.4, 0],
   gusci: solidi(),
   // i bidoni della pista, quello sul carrellino, la forgia; poi le lampade: baracca (fuori e dentro), sbarra, cabina della scavatrice
-  fuochi: [...BIDONI.map(([x, z]) => ({ p: [x, .86, z], r: .24, l: 1.2 })), { p: V.add(ruota(0, .16, 0)([-.28, 1.44, .22]), CARR), r: .24, l: 1.2 }, { p: V.add(ruota(0, FOG, 0)([0, .98, -.86]), FO), r: .40, l: 1.8 }, { p: V.add(ruota(0, TG, 0)([2.45, TQ + 1.76, TP + .98]), TC), r: .06, l: .9 }, { p: V.add(ruota(0, TG, 0)([-.55, TQ + TH - .55, .55]), TC), r: .06, l: .8 }, { p: V.add(ruota(0, 3.05, 0)([.20, 3.20, -.32]), SBARRA), r: .06, l: .8 }, { p: V.add(ruota(0, SG, 0)([-2.85, 10.86, 4.65]), SC), r: .06, l: .9 }],
+  fuochi: [...BIDONI.map(([x, z]) => ({ p: [x, .86, z], r: .24, l: 1.2, notte: true })), { p: V.add(ruota(0, .16, 0)([-.28, 1.44, .22]), CARR), r: .24, l: 1.2, notte: true }, { p: V.add(ruota(0, FOG, 0)([0, .98, -.86]), FO), r: .40, l: 1.8 }, { p: V.add(ruota(0, TG, 0)([2.45, TQ + 1.76, TP + .98]), TC), r: .06, l: .9, notte: true }, { p: V.add(ruota(0, TG, 0)([-.55, TQ + TH - .55, .55]), TC), r: .06, l: .8, notte: true }, { p: V.add(ruota(0, 3.05, 0)([.20, 3.20, -.32]), SBARRA), r: .06, l: .8, notte: true }, { p: V.add(ruota(0, SG, 0)([-2.85, 10.86, 4.65]), SC), r: .06, l: .9, notte: true }],
   segnale: [-19.6, .9, -1.2],
 };

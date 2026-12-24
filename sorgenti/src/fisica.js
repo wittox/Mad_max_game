@@ -4,7 +4,7 @@ export const LIV = { TERRENO: 0, ROCCIA: 1, OGGETTO: 2, AUTO: 3, PALO: 4, PERSON
 export async function creaFisica(carica, terreno) {
   const J = await carica();
   const st = new J.JoltSettings();
-  st.mMaxWorkerThreads = 0; st.mMaxBodies = 4096; st.mMaxBodyPairs = 4096; st.mMaxContactConstraints = 2048;
+  st.mMaxWorkerThreads = 0; st.mMaxBodies = 5120; st.mMaxBodyPairs = 4096; st.mMaxContactConstraints = 2048;
   const pf = new J.ObjectLayerPairFilterTable(8);
   pf.EnableCollision(LIV.TERRENO, LIV.OGGETTO); pf.EnableCollision(LIV.TERRENO, LIV.AUTO);
   pf.EnableCollision(LIV.ROCCIA, LIV.OGGETTO); pf.EnableCollision(LIV.ROCCIA, LIV.AUTO);
@@ -97,8 +97,8 @@ class Mondo {
     const J = this.J, comp = new J.StaticCompoundShapeSettings(), z0 = new J.Vec3(0, 0, 0), id = new J.Quat(0, 0, 0, 1);
     const basso = [], alto = [];
     if (!P.gusci) for (const s of [-1, 1]) {
-      basso.push([s * 0.70, 0.27, 1.75], [s * 0.70, 0.27, -1.75], [s * 0.86, 0.42, 2.34], [s * 0.86, 0.48, -2.42], [s * 0.93, 0.62, 1.6], [s * 0.93, 0.62, -1.6],
-        [s * 0.84, 0.80, 2.36], [s * 0.84, 0.86, -2.42], [s * 0.86, 0.94, 0.8], [s * 0.86, 0.97, -1.7]);
+      basso.push([s * 0.70, 0.27, 1.75], [s * 0.70, 0.27, -1.75], [s * 0.86, 0.42, 2.50], [s * 0.86, 0.48, -2.56], [s * 0.93, 0.62, 1.6], [s * 0.93, 0.62, -1.6],
+        [s * 0.84, 0.80, 2.50], [s * 0.84, 0.86, -2.58], [s * 0.86, 0.94, 0.8], [s * 0.86, 0.97, -1.7]);
       alto.push([s * 0.80, 0.92, 0.75], [s * 0.80, 0.92, -1.75], [s * 0.60, 1.335, 0.02], [s * 0.60, 1.335, -0.75]);
     }
     // gusci: blocchi convessi che fanno da carrozzeria negli urti; ogni punto con x > 0 vale anche a destra

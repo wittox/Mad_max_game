@@ -7,8 +7,7 @@ import { ruotaMezzo } from '../pezzi.js';
 import { caso, rum } from '../rumore.js';
 import { putrella } from '../grandi.js';
 import { Maglia, portiera, vetroPortiera, specchio, parafango, faroDi, fanaleDi, sedileDi, sponda, toppaCarrozzeria, numero } from '../recupero/carrozzeria.js';
-import { guardrail, grata, cassettaSicurezza, telo, cinghia, radiatore } from '../recupero/strada.js';
-import { altoparlante } from '../recupero/elettronica.js';
+import { guardrail, grata, cassettaSicurezza, telo, cinghia, radiatore, altoparlante } from '../recupero/strada.js';
 import { tratti, rivetto, rivetti, rientra, lastra, dado, trave, catenella, cordone, colpo, barra, brucia, usura, portaTonda, PERNI, faroRicerca, GRAFITE, CINT, ZC, XC, cab, gronda, cintura, LA, YB, YS, YTT, XT, ZD, ZR, SM, sezione, ARCO, bordo, botta, ZA, ZP, RW, ZM, largC, cofY } from './_ariete_forma.js';
 
 // quasi un colore solo: grafite, acciaio sabbiato, ruggine scura. Il verde della ditta resta in basso sui fianchi e sulla sua portiera

@@ -17,8 +17,10 @@ const tubi = (M, pt, r, seg = 7, n = 3) => M.tubo(morbida(pt, n), r, seg), perno
 const asta = (M, a, b, r, seg = 6) => M.tubo([a, V.mix(a, b, .1), V.mix(a, b, .9), b], r, seg, { aperto: true });
 // il rosso resta vivo a chiazze; dove batte il sole è bruciato e quasi grigio. su: quanto (0..1)
 const sole = (p, c, su = .45) => { const v = sm(-.12, .40, rum(p[0] * 1.7 + p[2] * 1.3 + 4, p[1] * 2.1 + p[2] * .6)), k = lim(su * (1.15 - .75 * v), 0, 1); return V.per(V.mix(c, [.105, .088, .076], k), .78 + .34 * v); };
-// otto canne a ventaglio: dove nascono, quanto si aprono, quanto sono lunghe
-const SCAR = [.46, .65, .84, 1.03], VENT = [.040, .100, .165, .230], LUNGO = [2.44, 2.24, 2.0, 1.74], ZS = -.665, versoC = k => V.n([Math.sin(VENT[k]), Math.cos(VENT[k]), -.055]), canna = (k, h) => V.add([SCAR[k], 1.33, ZS], versoC(k), h);
+// scarichi spaiati. A sinistra cinque canne in fascio: salgono dritte fino sopra il cassone, poi il gomito e via all'indietro. [x, z, lunghezza dopo il gomito]
+const ZS = -.620, YG = 2.40, GOMITO = V.n([.055, 1, -.44]), CINQUE = [[.80, -.545, 1.42], [.96, -.545, 1.20], [1.12, -.545, .98], [.885, -.700, .84], [1.045, -.700, .62]], FASCIO = CINQUE.map(([x, z, l]) => ({ p: V.add([x, YG, z], GOMITO, l), d: GOMITO }));
+// a destra due corte e grosse, prese da due macchine diverse. [x, raggio, lunghezza, quanto pende in fuori]
+const DUE = [[.78, .098, 1.46, .02], [1.035, .078, .98, .10]].map(([x, r, l, f]) => { const d = V.n([-f, 1, -.05]), o = [-x, 1.35, ZS + .02]; return { o, r, l, d, p: V.add(o, d, l) }; });
 
 // ------------------------------------------------------------------ telaio, cambio, albero
 function telaio(M) {
@@ -178,21 +180,30 @@ function interni(M) {
   M.ferro(.3, [.2, .19, .18]); M.tubo([[-.02, 2.34, .50], [-.02, 2.18, .495]], .0025, 3, { aperto: true }); for (const [y, r] of [[2.275, .017], [2.248, .013]]) { ottone(M, .1); M.tornio([[.0003, -.007], [r, -.007], [r, .007], [.0003, .007]], 6, [-.02, y, .498], [0, 1, 0]); } lucido(M, .1); M.tornio([[.0003, -.026], [.020, -.026], [.020, .012], [.017, .015], [.020, .018], [.020, .026], [.0003, .026]], 9, [-.02, 2.162, .495], [0, 1, 0]);
 }
 
-// ------------------------------------------------------------------ otto scarichi a ventaglio: acciaio nudo, bruniti in alto, neri in cima
+// ------------------------------------------------------------------ scarichi: cinque canne piegate all'indietro da un lato, due grosse e corte dall'altro. Acciaio nudo, bruniti in alto, neri in cima
 function scarichi(M) {
-  ambo(M, () => {
-    vecchio(M, .65); M.tornio([[.0003, .33], [.075, .34], [.096, .38], [.096, 1.11], [.075, 1.15], [.0003, 1.16]], 12, [0, 1.27, ZS], [1, 0, 0]);
-    SCAR.forEach((x, k) => {
-      const L = LUNGO[k], n = 12, can = (P, giu) => M.griglia((i, j) => { const [q, y, g = 0] = P[j], t = i / n * 6.28318; return [Math.cos(t) * q, y + g * Math.sin(t), Math.sin(t) * q]; }, n, P.length - 1, { chiusa: true, gira: !giu });
-      M.con([x, 1.33, ZS], versoY(versoC(k)), 1, () => {
-        acciaio(M, .5); can([[.076, -.03], [.076, .03], [.058, .045]]); M.mat([.30, .285, .26], .27, .95, .12, TIPO.FERRO); can([[.056, .74], [.056, L - .62]]); M.mat([.17, .115, .070], .34, .9, .15, TIPO.FERRO); can([[.056, L - .62], [.057, L - .40]]); M.caldo([.080, .060, .052]); can([[.057, L - .40], [.057, L - .20]]); M.caldo([.022, .020, .018]); can([[.057, L - .20], [.059, L - .10], [.068, L, .070]]); can([[.050, L - .14], [.061, L, .070]], true);
-        // riparo forato: di qui passa chi sale in torretta
-        vecchio(M, .6); M.tornio([[.060, .20], [.079, .22], [.079, .74], [.060, .76]], n, [0, 0, 0], [0, 1, 0]); M.gomma(.010, 1); for (let q = 0; q < 4; q++) { const y = .30 + q * .115; M.poli([[.020, y], [-.020, y], [-.020, y + .07], [.020, y + .07]].map(([a, b]) => [a, b, -.0805]), [0, 0, -1]); }
-      });
-    });
-    // piatti saldati che tengono insieme le canne
-    vecchio(M, .55); for (const h of [.98, 1.52]) for (let k = 0; k < 3; k++) { const a = V.add(canna(k, h), [0, 0, -.060]), b = V.add(canna(k + 1, h * .97), [0, 0, -.060]); trave(M, a, b, .010, .038, [0, 1, 0]); dado(M, V.add(a, [0, 0, -.006]), [0, 0, -1], .014); }
+  const n = 11, can = (P, giu) => M.griglia((i, j) => { const [q, y, g = 0] = P[j], t = i / n * 6.28318; return [Math.cos(t) * q, y + g * Math.sin(t), Math.sin(t) * q]; }, n, P.length - 1, { chiusa: true, gira: !giu });
+  // riparo forato: di qui passa chi sale in torretta
+  const riparo = (r, a, b) => { vecchio(M, .6); M.tornio([[r + .003, a], [r + .022, a + .02], [r + .022, b - .02], [r + .003, b]], n, [0, 0, 0], [0, 1, 0]); M.gomma(.010, 1); for (let y = a + .10; y < b - .11; y += .115) M.poli([[.020, y], [-.020, y], [-.020, y + .07], [.020, y + .07]].map(([u, v]) => [u, v, -r - .0235]), [0, 0, -1]); };
+  const bruno = [.17, .115, .070], cima = (r, l) => { M.mat([.30, .285, .26], .27, .95, .12, TIPO.FERRO); can([[r, .0, .0], [r, l - .62]]); M.mat(bruno, .34, .9, .15, TIPO.FERRO); can([[r, l - .62], [r + .001, l - .40]]); M.caldo([.080, .060, .052]); can([[r + .001, l - .40], [r + .001, l - .20]]); M.caldo([.022, .020, .018]); can([[r + .001, l - .20], [r + .003, l - .10], [r * 1.19, l, r * 1.23]]); can([[r - .007, l - .14], [r * 1.07, l, r * 1.23]], true); };
+  // le due marmitte messe di traverso dietro la cabina
+  vecchio(M, .65); M.tornio([[.0003, .69], [.105, .70], [.132, .74], [.132, 1.17], [.105, 1.21], [.0003, 1.22]], 14, [0, 1.27, ZS], [1, 0, 0]); M.tornio([[.0003, .60], [.095, .61], [.120, .65], [.120, 1.11], [.095, 1.15], [.0003, 1.16]], 12, [0, 1.27, ZS], [-1, 0, 0]);
+  const r = .057, H = YG - 1.37, m = r * Math.tan(Math.acos(GOMITO[1]) / 2);
+  CINQUE.forEach(([x, z, l], k) => {
+    M.con([x, 1.37, z], versoY([0, 1, 0]), 1, () => { acciaio(M, .5); can([[r * 1.33, -.03], [r * 1.33, .03], [r + .001, .045]]); if (!k) riparo(r, .16, .80); M.mat([.30, .285, .26], .27, .95, .12, TIPO.FERRO); can([[r, k ? .03 : .78], [r, H, -m]]); });
+    M.con([x, YG, z], versoY(GOMITO), 1, () => { cima(r, l); });
+    // il gomito è tagliato a quartabuono e saldato: resta il cordone, brunito
+    M.mat([.13, .085, .055], .5, .85, .3, TIPO.FERRO); M.tornio([[r - .002, -.012], [r + .009, -.004], [r + .009, .005], [r - .002, .012]], 9, [x, YG, z], V.n(V.add(GOMITO, [0, 1, 0])));
   });
+  // piatti saldati che tengono insieme il fascio, e due zanche che lo legano alla testata
+  vecchio(M, .55); const q = (k, h) => { const [x, z] = CINQUE[k]; return h < 0 ? [x, YG + h, z] : V.add([x, YG, z], GOMITO, h); }, lega = (a, b, h, s) => { const u = V.add(q(a, h), [0, 0, s]), v = V.add(q(b, h), [0, 0, s]); trave(M, u, v, .010, .038, [0, 1, 0]); if (h > 0) for (const p of [u, v]) dado(M, V.add(p, [0, 0, -.006]), [0, 0, -1], .014); };
+  for (const h of [-.18, .42]) { lega(0, 1, h, -.062); lega(1, 2, h, -.062); lega(3, 4, h, -.062); } for (const x of [.965, 1.10]) trave(M, [x, YG - .18, -.60], [x, YG - .14, -.82], .036, .010, [0, 1, 0]);
+  // le due spaiate: una viene da una motrice, con il suo riparo; l'altra è un tubo da cantiere fasciato di tela bruciata
+  DUE.forEach(({ o, r, l, d }, k) => M.con(o, versoY(d), 1, () => {
+    acciaio(M, .5); can([[r * 1.25, -.05], [r * 1.25, .04], [r + .001, .055]]); if (k) { vecchio(M, .75); can([[r, .03], [r, .16]]); tela(M, .30); M.tornio([0, 1, 2, 3, 4].flatMap(i => [[r + .004, .15 + i * .062], [r + .013, .18 + i * .062]]).concat([[r + .002, .47]]), n, [0, 0, 0], [0, 1, 0]); M.mat(bruno, .5, .8, .5, TIPO.FERRO); can([[r, .44], [r, l - .28]]); M.caldo([.030, .026, .023]); can([[r, l - .28], [r + .002, l - .05], [r + .002, l]]); can([[r - .008, l - .16], [r + .002, l]], true); M.tornio([[r + .001, l - .05], [r + .012, l - .045], [r + .012, l - .005], [r + .001, l]], n, [0, 0, 0], [0, 1, 0]); }
+    else { riparo(r, .12, .74); cima(r, l); }
+  }));
+  vecchio(M, .55); for (const { o, d, r } of DUE) { const a = V.add(o, d, .84), b = [a[0], a[1] + .02, -.80]; trave(M, V.add(a, [0, 0, -r]), b, .045, .010, [0, 1, 0]); M.con(a, versoY(d), 1, () => M.tornio([[r + .001, -.022], [r + .010, -.022], [r + .010, .022], [r + .001, .022]], n, [0, 0, 0], [0, 1, 0])); }
 }
 
 // ------------------------------------------------------------------ fianchi: serbatoio, taniche, bombole d'aria, predellini
@@ -345,10 +356,10 @@ export default {
     { t: 'coil', asse: 1, su: [.555, 1.30, -1.35], giu: [-.42, .06, 0], r: .040, molla: .080, giri: 6, filo: .015, col: NERO, colMolla: [.13, .055, .030] }, { t: 'coil', asse: 2, su: [.555, 1.99, -2.65], giu: [-.42, .06, 0], r: .046, molla: .086, giri: 9, filo: .017, col: NERO, colMolla: [.13, .055, .030] },
   ],
   scorte: [{ p: [.955, 1.95, -2.30], rot: [.4, 0, 0], asse: 0 }, { p: [-.90, 1.62, -3.60], rot: [0, Math.PI / 2, 0], asse: 0, s: .72 }],
-  volante: { p: [.44, 1.72, .43], inc: .62, s: 1.1 }, strumenti: { p: [.44, 1.862, .6005], inc: .35, s: 1.08, max: 180, giri: 4 }, tergi: { x: [.38, 9], y: 1.98, r: .27, z: .3 }, cintura: 1.90,
-  basso: [1.05, .50], vista: { dist: 10.2, alt: 4.5, mira: 1.70, dentro: [.42, 2.17, .15], inc: .125, siede: { piedi: [1.30, .74], schiena: .16 } }, ombra: [.80, 3.1],
-  fiamme: SCAR.flatMap((_, k) => { const p = canna(k, LUNGO[k] - .02), d = versoC(k); return [{ p, d, r: .06, l: .42, quando: 'gas', due: true }, ...(k % 2 ? [] : [{ p, d, r: .08, l: .95, quando: 'cambio', due: true }])]; }),
-  fumo: [{ p: canna(0, LUNGO[0] + .05), due: true, col: [.05, .045, .04], quanto: 1.2 }, { p: canna(2, LUNGO[2] + .05), due: true, col: [.05, .045, .04], quanto: 1 }],
+  volante: { p: [.44, 1.825, .41], inc: .70, s: 1.04 }, strumenti: { p: [.44, 1.862, .6005], inc: .35, s: 1.08, max: 180, giri: 4 }, tergi: { x: [.38, 9], y: 1.98, r: .27, z: .3 }, cintura: 1.90,
+  basso: [1.05, .50], vista: { dist: 10.2, alt: 4.5, mira: 1.70, dentro: [.42, 2.17, .15], inc: .125, siede: { piedi: [1.25, .76], schiena: .16 } }, ombra: [.80, 3.1],
+  fiamme: [...FASCIO, ...DUE].flatMap(({ p, d, r = .057 }, k) => { const q = V.add(p, d, -.02), g = r / .057; return [{ p: q, d, r: .06 * g, l: .42 * g ** .5, quando: 'gas' }, ...(k % 3 && k !== 5 ? [] : [{ p: q, d, r: .08 * g, l: .95 * g ** .5, quando: 'cambio' }])]; }),
+  fumo: [FASCIO[0], FASCIO[2], FASCIO[4], DUE[0]].map(({ p, d }, k) => ({ p: V.add(p, d, .05), col: [.05, .045, .04], quanto: k === 3 ? 1.4 : 1 })),
   prove: { t100: [8.5, 11.5], vmax: [138, 168], frena: [48, 68], pendenza: 18, gradino: .5 },
 };
 void ALTO;

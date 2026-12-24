@@ -55,7 +55,7 @@ function fusto(M, c, asse, r = .29, l = .88, op = {}) {
 // ---- fuoco. L'elettronica è morta, il fuoco no: brace e pareti rischiarate usano il materiale che fa luce da solo, il chiarore nell'aria è un alone messo a mano
 const brace = (M, forza = 1) => M.mat([1, .19, .02], 0, forza, .3, TIPO.NEON), rischiara = (M, c, forza) => M.mat(c, 0, forza, .3, TIPO.NEON);
 /** Chiarore attorno a un fuoco. lontano: da vicino e da sotto non si vede, da centinaia di metri fa da faro */
-const chiarore = (M, p, r, forza, lontano) => M.luci.push({ a: M.qui(p), b: M.qui(p), r, col: [1, .40, .085], forza, guizzo: 0, fase: 0, n: lontano ? [0, 1, 0] : undefined });
+const chiarore = (M, p, r, forza, lontano, notte = false) => M.luci.push({ a: M.qui(p), b: M.qui(p), r, col: [1, .40, .085], forza, guizzo: 0, fase: 0, n: lontano ? [0, 1, 0] : undefined, notte });
 
 // ------------------------------------------------------------------ pensilina
 const PX = 9.6, PZ = 4.9, PR = 2, LX = 2 * (PX - PR), LZ = 2 * (PZ - PR), LC = PR * Math.PI / 2;
@@ -217,8 +217,8 @@ function vedetta(M) {
     // il fuoco che di notte fa da faro: un cesto di tondino sul palo più alto, lontano dalla tela
     ferraccio(M, 1.1); const C = CESTO; asta(M, [C[0] * .97, PIANO - .8, C[2] * .97], [C[0], C[1] - .30, C[2]], .055, 6); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28318; asta(M, [C[0] + Math.cos(a) * .14, C[1] - .30, C[2] + Math.sin(a) * .14], [C[0] + Math.cos(a) * .40, C[1] + .28, C[2] + Math.sin(a) * .40], .02, 3); } for (const [q, y] of [[.27, 0], [.40, .27]]) M.tubo(Array.from({ length: 10 }, (_, k) => [C[0] + Math.cos(k / 9 * 6.28318) * q, C[1] + y, C[2] + Math.sin(k / 9 * 6.28318) * q]), .02, 3, { aperto: true });
     brace(M, .42); M.tornio([[.13, -.24], [.27, .02], [.18, .12], [.0004, .17]], 7, C, [0, 1, 0]); chiarore(M, V.add(C, [0, .45, 0]), 1.5, .55); chiarore(M, V.add(C, [0, .6, 0]), 5.5, 2.6, true);
-    // straccio rosso sull'asta: vuol dire che c'è roba da scambiare
-    ferraccio(M); asta(M, [3.55, PIANO - .5, -1.98], [3.62, PIANO + 3.7, -2.05], .035, 5); M.stoffa([.23, .030, .018], .85); M.griglia((i, j) => { const u = i / 6, h = mix(.62, .22, u); return [3.62 + .10 * Math.sin(u * 7), PIANO + 3.62 - j * h - u * u * .55, -2.05 - u * 1.75 + .05 * Math.sin(u * 9 + j)]; }, 6, 1);
+    // un telo chiaro sull'asta: vuol dire che c'è roba da scambiare
+    ferraccio(M); asta(M, [3.55, PIANO - .5, -1.98], [3.62, PIANO + 3.7, -2.05], .035, 5); M.stoffa([.25, .20, .135], .85); M.griglia((i, j) => { const u = i / 6, h = mix(.62, .22, u); return [3.62 + .10 * Math.sin(u * 7), PIANO + 3.62 - j * h - u * u * .55, -2.05 - u * 1.75 + .05 * Math.sin(u * 9 + j)]; }, 6, 1);
   });
 }
 /** Cesto del fuoco, nel riferimento della vedetta */
@@ -354,7 +354,7 @@ function bar(M) {
     M.con([porta[0] + .02, .10, BZ + .06], ruota(.03, -1.95, .06), 1, () => { M.vernice(ACQUA, .48); ritaglio(M, [[0, 0], [1.12, 0], [1.12, 2.12], [0, 2.12]], .05, [0, 0, 0], [1, 0, 0], [0, 1, 0], { buchi: [[[.16, 1.05], [.96, 1.05], [.96, 1.94], [.16, 1.94]]] }); M.vernice(CREMA, .5); trave(M, [.16, .55, .035], [.96, .55, .035], .5, .02, [0, 0, 1]); M.cromo(.5); trave(M, [1.02, .92, .06], [1.02, 1.12, .06], .03, .05, [0, 0, 1]); }); M.vernice(ACQUA, .5); for (const x of porta) trave(M, [x, 0, BZ + .02], [x, 2.34, BZ + .02], .10, .13, [0, 0, 1], false); trave(M, [porta[0] - .05, 2.34, BZ + .02], [porta[1] + .05, 2.34, BZ + .02], .13, .10);
     // dentro: pavimento, fodera di coperte, bancone, scaffali con i barattoli, una lampada a olio appesa: qui ci vive qualcuno
     cemento(M, [.17, .145, .115]); M.griglia((i, j) => [mix(-BX, BX, i / 5), .08, mix(-BZ, BZ, j / 3)], 5, 3, { gira: true }); M.stoffa([.13, .095, .062]); M.griglia((i, j) => [mix(-BX + .06, BX - .06, i / 6), mix(.08, 2.8, j / 2), -BZ + .10], 6, 2); for (const s of [1, -1]) M.griglia((i, j) => [s * (BX - .10), mix(.08, 2.9, j / 2), mix(-BZ, BZ, i / 4)], 4, 2, { gira: s > 0 });
-    legno(M); trave(M, [-.9, .98, -.35], [2.5, .98, -.35], .62, .06); M.vernice(ROSSO, .5); trave(M, [-.85, .52, -.10], [2.45, .52, -.10], .05, .88); const [lx, ly, lz] = LUME; ferraccio(M); asta(M, [lx, 2.95, lz], [lx, ly + .30, lz], .02, 3); ottone(M); M.tornio([[.0004, -.12], [.09, -.10], [.10, -.03], [.05, 0]], 8, LUME, [0, 1, 0]); M.tornio([[.14, .30], [.05, .38], [.0004, .39]], 8, LUME, [0, 1, 0]); brace(M, 1); M.tornio([[.025, .02], [.045, .08], [.0004, .20]], 6, LUME, [0, 1, 0]); chiarore(M, LUME, 1.1, .42); legno(M, .8); for (const x of [-1.9, .2, 2.3]) trave(M, [x, .1, -2.26], [x, 2.35, -2.26], .06, .34, [0, 0, 1], false); for (const y of [.75, 1.32, 1.9]) trave(M, [-1.95, y, -2.26], [2.35, y - (y > 1.5 ? .22 : 0), -2.26], .36, .04);
+    legno(M); trave(M, [-.9, .98, -.35], [2.5, .98, -.35], .62, .06); M.vernice(ROSSO, .5); trave(M, [-.85, .52, -.10], [2.45, .52, -.10], .05, .88); const [lx, ly, lz] = LUME; ferraccio(M); asta(M, [lx, 2.95, lz], [lx, ly + .30, lz], .02, 3); ottone(M); M.tornio([[.0004, -.12], [.09, -.10], [.10, -.03], [.05, 0]], 8, LUME, [0, 1, 0]); M.tornio([[.14, .30], [.05, .38], [.0004, .39]], 8, LUME, [0, 1, 0]); brace(M, 1); M.tornio([[.025, .02], [.045, .08], [.0004, .20]], 6, LUME, [0, 1, 0]); chiarore(M, LUME, 1.1, .42, false, true); legno(M, .8); for (const x of [-1.9, .2, 2.3]) trave(M, [x, .1, -2.26], [x, 2.35, -2.26], .06, .34, [0, 0, 1], false); for (const y of [.75, 1.32, 1.9]) trave(M, [-1.95, y, -2.26], [2.35, y - (y > 1.5 ? .22 : 0), -2.26], .36, .04);
     for (let k = 0; k < 15; k++) { const y = [.77, 1.34][k % 2], x = -1.75 + (k * .53) % 3.9, h = .16 + .12 * r(), q = .07 + .04 * r(); M.vernice([ROSSO, ACQUA, CREMA, GIALLO][Math.floor(r() * 4)], .45); const e = [0, 1, 2, 3, 4, 5].map(i => [x + Math.cos(i * 1.047) * q, -2.24 + Math.sin(i * 1.047) * q]); for (let i = 0; i < 6; i++) { const [a, b] = [e[i], e[(i + 1) % 6]]; M.poli([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], y + h, b[1]], [a[0], y + h, a[1]]], [a[0] + b[0] - 2 * x, 0, a[1] + b[1] + 4.48]); } M.poli(e.map(([a, b]) => [a, y + h, b]), [0, 1, 0]); }
     // cartellone sul tetto, tenuto da dietro
     M.vernice(CREMA, .42); foglio(M, (i, j) => { const x = mix(-3.95, 3.6, i / 9), [y, d] = [[3.28, 0], [3.36, .03], [4.26, .03], [4.34, 0]][j]; return [x, y + .025 * (x > 1.5 ? (x - 1.5) * -.9 : 0), BZ + .34 + d + .05 * rum(i * .9, j * .8 + 3)]; }, 9, 3, { sp: .03, retro: Q => Q.ferro(.9, [.13, .09, .065]), buco: (i, j, p) => Math.hypot(p[0] - 3.7, p[1] - 4.4) - .55, colore: (i, j) => j === 0 || j === 3 || i === 0 ? ACQUA : CREMA }); grafite(M, .2); scritta(M, 'BAR', [.9, 3.80, BZ + .44], [1, 0, 0], [0, 1, 0], .74, { sp: .07, aria: 2.4, retro: false, ogni: k => k === 2 ? { storta: -.16, giu: .35 } : {} }); M.ferro(.75, [.15, .11, .085]); for (const x of [-3.6, -1.2, 1.2, 3.1]) { asta(M, [x, 4.15, BZ + .28], [x, tetto(1) + .1, 1.0], .035); asta(M, [x, 3.0, BZ + .28], [x, 4.2, BZ + .28], .04); }
@@ -448,7 +448,7 @@ function fusti(M) {
     M.vernice([GRAFITE, ROSSO, GRAFITE][q], .85, .75); const h = .88, n = 10, P = (a, y, k = 1) => [Math.cos(a) * .30 * k, y, Math.sin(a) * .30 * k], pr = [-.25, .10, .30, .33, .56, .60, .86, .88]; M.griglia((i, j) => P(i / n * 6.28318, pr[j], j === 3 || j === 5 ? 1.04 : 1), n, 7, { chiusa: true, gira: true, colore: (i, j) => j > 4 ? [.018, .015, .013] : [GRAFITE, ROSSO, GRAFITE][q] });
     M.griglia((i, j) => { const k = [.10, .55][j]; rischiara(M, [1, .20, .025], k * .45); return P(i / n * 6.28318, [h, .52][j], .96); }, n, 1, { chiusa: true }); const rb = caso(q + 3); brace(M, .34); M.griglia((i, j) => { const a = i / 8 * 6.28318, k = [.285, .17, .001][j]; return [Math.cos(a) * k, [.52, .60, .66][j] + .05 * rb(), Math.sin(a) * k]; }, 8, 2, { chiusa: true, gira: true, colore: (i, j) => rb() > .5 ? [.16, .022, .006] : [1, .16, .015] });
     for (let k = 0; k < 5; k++) { const a = k * 1.2566 + .3; brace(M, .30); M.poli([[-.13, .13], [.13, .13], [.13, .27], [-.13, .27]].map(([u, y]) => P(a + u, y, 1.012)), [Math.cos(a), 0, Math.sin(a)]); } legno(M, .22); for (const [a, b] of [[.4, 1.0], [2.6, .8], [4.5, 1.1]]) trave(M, [0, .56, 0], [Math.cos(a) * .32, .56 + b * .55, Math.sin(a) * .32], .07, .06);
-    chiarore(M, [0, 1.05, 0], .85, .5); chiarore(M, [0, 1.35, 0], 1.45, 1.1, true); mezzaCatasta(M, q);
+    chiarore(M, [0, 1.05, 0], .85, .5, false, true); chiarore(M, [0, 1.35, 0], 1.45, 1.1, true, true); mezzaCatasta(M, q);
   }));
   // i vuoti che aspettano, in fila lungo la pensilina e dietro
   f([-6.95, .42, -5.0], GIALLO); f([-7.62, .42, -5.15], GRAFITE); f([-8.3, .42, -5.05], ROSSO); f([-7.7, .28, -5.95], GRAFITE, { base: true }, V.n([1, .02, .25])); f([10.1, .44, -5.35], GRAFITE); f([10.75, .44, -4.95], ROSSO);
@@ -521,9 +521,9 @@ export default {
   gusci: solidi(),
   fuochi: [
     { p: V.add(ruota(0, SPIGOLO, 0)(V.add(CESTO, [0, .10, 0])), INS), r: .38, l: 1.8 },
-    ...BIDONI.map(([x, z, g]) => ({ p: [x, .66 - g, z], r: .27, l: 1.3 })),
+    ...BIDONI.map(([x, z, g]) => ({ p: [x, .66 - g, z], r: .27, l: 1.3, notte: true })),
     ...FIAMME.map(p => ({ p, r: .34, l: 1.0 })),
-    { p: V.add(ruota(0, BGIRO, 0)(V.add(LUME, [0, .06, 0])), BAR), r: .07, l: .5 },
+    { p: V.add(ruota(0, BGIRO, 0)(V.add(LUME, [0, .06, 0])), BAR), r: .07, l: .5, notte: true },
   ],
   segnale: [-6.3, .9, -12.9],
 };

@@ -13,24 +13,33 @@ export class SuoloGrafica {
   constructor(t, strati, scena) {
     this.t = t; const N = t.N, d = t.d, dt = (a, n, f, ty, o = {}) => { const x = new T.DataTexture(a, n, n, f, ty); Object.assign(x, o); x.needsUpdate = true; return x; }, liscio = { magFilter: T.LinearFilter, minFilter: T.LinearFilter }, livelli = { magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true };
     const H = dt(d.alt, N, T.RedIntegerFormat, T.UnsignedShortType); U.uH.value = dt(d.media, N / 2, T.RedFormat, T.HalfFloatType, liscio); // altezze esatte per i vertici, altezze medie per la polvere
-    const D = this.dati = dt(d.normali, N, T.RGBAFormat, T.UnsignedByteType, livelli); U.uDatiT.value = D; U.uMeta.value = t.meta; // normale xz, ombra del sole, cavità
+    const D = this.dati = dt(d.normali, N, T.RGBAFormat, T.UnsignedByteType, livelli); U.uDatiT.value = D; U.uMeta.value = (N * t.passo - 1) / 2; // normale xz, ombra del sole, cavità
     const S = dt(d.supG, N, T.RGBAFormat, T.UnsignedByteType, { ...livelli, anisotropy: 4 }); U.uZona.value = dt(d.zona, 512, T.RGBAFormat, T.UnsignedByteType, livelli); // superfici; tinta della zona e sale
     this.strati = strati;
     const mat = this.mat = vesti(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), sh => {
       Object.assign(sh.uniforms, { uHv: { value: H }, uSup: { value: S }, uCol: strati.col, uNor: strati.nor });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec3 aPezzo; uniform highp usampler2D uHv; varying vec3 vP;`).replace('#include <begin_vertex>', `
-        vec2 g = clamp(position.xz + aPezzo.xy, vec2(0.), vec2(${N - 1}.)); float h = float(texelFetch(uHv, ivec2(g + .5), 0).r) * ${d.altPasso.toExponential(8)} + ${d.altMin.toFixed(5)};
-        vec3 transformed = vec3(g.x - ${t.meta}, h - position.y, g.y - ${t.meta}); vP = transformed;`);
+        attribute vec3 aPezzo; uniform highp usampler2D uHv; varying vec3 vP; float altoIn(ivec2 q) { return float(texelFetch(uHv, q, 0).r); }`).replace('#include <begin_vertex>', `
+        vec2 g = clamp(position.xz + aPezzo.xy, vec2(0.), vec2(${N - 1}.)); vec2 gc = clamp(floor(g + .5), vec2(1.), vec2(${N - 2}.)), gf = clamp(g - gc, -.5, .5); // la stessa curva di Terreno.campo(): la terra che si vede è quella che sentono le ruote
+        vec3 ax = vec3(.5 * (.5 - gf.x) * (.5 - gf.x), .75 - gf.x * gf.x, .5 * (.5 + gf.x) * (.5 + gf.x)), az = vec3(.5 * (.5 - gf.y) * (.5 - gf.y), .75 - gf.y * gf.y, .5 * (.5 + gf.y) * (.5 + gf.y)); ivec2 gi = ivec2(gc); float h = 0.;
+        for (int j = 0; j < 3; j++) h += az[j] * (ax.x * altoIn(gi + ivec2(-1, j - 1)) + ax.y * altoIn(gi + ivec2(0, j - 1)) + ax.z * altoIn(gi + ivec2(1, j - 1))); h = h * ${d.altPasso.toExponential(8)} + ${d.altMin.toFixed(5)};
+        vec3 transformed = vec3(g.x * ${t.passo.toFixed(1)} - ${t.meta.toFixed(1)}, h - position.y, g.y * ${t.passo.toFixed(1)} - ${t.meta.toFixed(1)}); vP = transformed;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ, uFermoPos, uFermoX, uFermoZ, uUomo; uniform vec4 uAutoM, uFermoM; ${GLSL_STRATI} vec3 nMondo; float cava;`)
+        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ, uFermoPos, uFermoX, uFermoZ, uUomo; uniform vec4 uAutoM, uFermoM; ${GLSL_STRATI} vec3 nMondo; float cava;
+        // distanza al quadrato dal centro della strada, con una curva morbida fra i punti della griglia (quattro letture): così la mezzeria e i solchi restano fili puliti anche con un punto ogni due metri
+        float quadro(vec2 m) { vec2 q = m * ${N}. - .5, f = fract(q), b = q - f + .5, f2 = f * f, f3 = f2 * f, w1 = (4. - 6. * f2 + 3. * f3) / 6., w3 = f3 / 6., g0 = (1. - f) * (1. - f) * (1. - f) / 6. + w1, g1 = 1. - g0, h0 = (b - 1. + w1 / g0) / ${N}., h1 = (b + 1. + w3 / g1) / ${N}.;
+          return g0.y * (g0.x * textureLod(uSup, h0, 0.).g + g1.x * textureLod(uSup, vec2(h1.x, h0.y), 0.).g) + g1.y * (g0.x * textureLod(uSup, vec2(h0.x, h1.y), 0.).g + g1.x * textureLod(uSup, h1, 0.).g); }`)
         .replace('#include <map_fragment>', `
-        vec2 mu = (vP.xz + ${t.meta} + .5) / ${N}.; vec4 geo = texture2D(uDatiT, mu); geo.xy = geo.xy * 2. - 1.; vec3 nG = normalize(vec3(geo.x, sqrt(max(.02, 1. - dot(geo.xy, geo.xy))), geo.y)); cava = geo.a * 1.1;
-        vec4 su = texture2D(uSup, mu), zo = texture2D(uZona, mu); vec4 w = vec4(su.b, max(0., 1. - su.r - su.b - su.a), su.r, su.a); float dStr = (1. - su.g) * 8.;
-        float dist = length(vViewPosition), lon = smoothstep(18., 75., dist); ombraOgg = dist > uOmbraDa ? mix(1., texture2D(uOmbreO, mu).r, smoothstep(uOmbraDa, uOmbraDa * 1.35, dist)) : 1.; // lontano: ombre dei relitti già disegnate
+        vec2 mu = (vP.xz + ${(N * t.passo / 2).toFixed(1)}) / ${(N * t.passo).toFixed(1)}; vec4 geo = texture2D(uDatiT, mu); geo.xy = geo.xy * 2. - 1.; vec3 nG = normalize(vec3(geo.x, sqrt(max(.02, 1. - dot(geo.xy, geo.xy))), geo.y)); cava = geo.a * 1.1;
+        vec4 su = texture2D(uSup, mu), zo = texture2D(uZona, mu); float dist = length(vViewPosition), g2 = su.g, vicS = 1. - smoothstep(90., 130., dist); if (su.g > .004 && su.r < .92 && vicS > 0.) g2 = mix(g2, quadro(mu), vicS);
+        float dStr = sqrt(max(0., (1. - g2) * 64. - mix(.7, ${(t.passo ** 2 / 3).toFixed(3)}, vicS)));
+        float lon = smoothstep(18., 75., dist); ombraOgg = dist > uOmbraDa ? mix(1., texture2D(uOmbreO, mu).r, smoothstep(uOmbraDa, uOmbraDa * 1.35, dist)) : 1.; // lontano: ombre dei relitti già disegnate
         vec2 p = vP.xz, dx = dFdx(p), dy = dFdy(p); vec3 px = dFdx(vP), py = dFdy(vP);
         float mac = textureLod(uCol, vec3(p / 173., 3.), 2.).a * .6 + textureLod(uCol, vec3(p.yx / 61. + .37, 1.), 3.).a * .4;
-        float rip = (1. - smoothstep(.62, .80, nG.y)); w = mix(w, vec4(0., 0., 0., 1.), rip * step(su.r, .5));
+        // il bordo dell'asfalto: in su.r c'è quanto si è dentro (metri), qui il rumore fine lo sgretola
+        float asfM = 0.; if (su.r > .02) { float e = su.r * 7.97 - 4., sf = min(.9, dist * .004); if (dist < 260.) e += (textureLod(uCol, vec3(p / 7.3, 1.), 2.).a - .5) * 2.1 + (textureLod(uCol, vec3(p.yx / 2.3 + .3, 3.), 1.).a - .5) * 1.1; asfM = smoothstep(-.12 - sf, .16 + sf, e); }
+        vec4 w = vec4(su.b, max(0., 1. - su.b - su.a), 0., su.a) * (1. - asfM); w.z = asfM;
+        float rip = (1. - smoothstep(.62, .80, nG.y)); w = mix(w, vec4(0., 0., 0., 1.), rip * step(asfM, .5));
         float sale = smoothstep(.30, .62, zo.a + (mac - .5) * .7); w *= 1. - sale;
         vec4 c; vec3 n; vec4 C[4]; vec3 M[4]; float hh[4]; float top = 0.;
         const vec4 TI = vec4(1. / 3.4, 1. / 3., 1. / 4., 1. / 7.);
@@ -44,6 +53,7 @@ export class SuoloGrafica {
             if (an.y > .02) { strato(3., q.xz, dx * ti, dy * ti, c1, n1); c += c1 * an.y; n += vec3(n1.xy, n1.z) * an.y; }
             if (an.x > .02) { strato(3., q.zy, px.zy * ti, py.zy * ti, c1, n1); c += c1 * an.x; n += vec3(0., n1.x, n1.z) * an.x * vec3(1.); }
             if (an.z > .02) { strato(3., q.xy, px.xy * ti, py.xy * ti, c1, n1); c += c1 * an.z; n += vec3(n1.x, 0., n1.z) * an.z; } 
+            if (lon > 0.) { bool fx = an.x > an.z; vec2 uf = fx ? q.zy : q.xy; c.rgb = mix(c.rgb, textureGrad(uCol, vec3(uf.yx * .173 + .3, 3.), (fx ? px.yz : px.yx) * ti * .173, (fx ? py.yz : py.yx) * ti * .173).rgb, lon * .62); } // da lontano una seconda misura rompe la ripetizione
             c.rgb *= .80 + .42 * smoothstep(.25, .75, fract(vP.y * .115 + mac * .7)) ; }
           else strato(float(k), uv, dx * ti, dy * ti, c, n);
           if (lon > 0. && k != 3 && dist <= 240.) { vec4 f = textureGrad(uCol, vec3(p.yx * ti * .137 + .3, float(k)), dx * ti * .137, dy * ti * .137); c.rgb = mix(c.rgb, mix(c.rgb, f.rgb, .62), lon); n.xy *= 1. - lon * .55; }
@@ -59,10 +69,13 @@ export class SuoloGrafica {
         if (sale > .002) { // lago salato: crosta bianca a poligoni, con i bordi rialzati
           vec4 a1, a2; vec3 b1, b2; strato(4., p * .105, dx * .105, dy * .105, a1, b1); mat2 r = mat2(.80, .60, -.60, .80); strato(4., r * p * .031, r * dx * .031, r * dy * .031, a2, b2); float vic = 1. - smoothstep(14., 70., dist);
           vec3 cs = vec3(.74, .70, .645) * (.74 + .30 * a1.a * (.35 + .65 * vic) + .20 * a2.a) * (.90 + mac * .22); cs = mix(cs, vec3(.50, .39, .30), (1. - smoothstep(.40, .62, mac + a2.a * .22)) * .42); // chiazze umide e sporche
+          cs *= mix(vec3(1.), vec3(.46, .41, .37), clamp(exp(-so * so) * .62 + mezzo * .85, 0., 1.) * (.75 + .5 * (a1.a - .5))); // le tracce sul sale: due solchi e una riga scura in mezzo
           al = mix(al, cs, sale); det = mix(det, b1.xy * (.35 + .65 * vic) + (b2.xy * r) * .8, sale); }
         al *= mix(mix(vec3(1.13, .93, .74), vec3(1.10, .86, .72), w.x), vec3(1.), sale); // terra e sabbia più arancio
         diffuseColor.rgb = al;
         nMondo = normalize(vec3(nG.x + det.x, nG.y, nG.z + det.y));
+        { float alS = -exp(-so * so) * pista * .075 * (1. - sale), hx = dFdx(alS), hy = dFdy(alS), kS = 1. - smoothstep(25., 70., dist); vec3 r1 = cross(py, nG), r2 = cross(nG, px); float dt = dot(px, r1); // solchi: rilievo finto, la griglia è troppo larga per farli davvero
+          if (abs(dt) > 1e-9) { vec3 gS = (hx * r1 + hy * r2) / dt; gS *= min(1., .9 / max(length(gS), 1e-4)); nMondo = normalize(nMondo - gS * kS); } }
         // ombra morbida sotto la scocca del mezzo che si guida e di quello parcheggiato più vicino
         vec3 dA = vP - uAutoPos; vec2 qa = abs(vec2(dot(dA, uAutoX), dot(dA, uAutoZ))) - uAutoM.xy; float oa = length(max(qa, 0.)) + min(max(qa.x, qa.y), 0.);
         cava *= mix(1., smoothstep(-.35, uAutoM.z, oa) * uAutoM.w + 1. - uAutoM.w, (1. - smoothstep(.15, 1.0, abs(dA.y))));
@@ -74,14 +87,14 @@ export class SuoloGrafica {
         .replace('#include <normal_fragment_maps>', '')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= cava; reflectedLight.indirectSpecular *= cava;');
     }, 'suolo');
-    this.np = N / 64; this.livelli = [64, 32, 16, 8, 4].map((q, l) => this.griglia(q, 64 / q, mat, l, scena));
-    this.pezzi = []; for (let j = 0; j < this.np; j++) for (let i = 0; i < this.np; i++) { const k = (j * this.np + i) * 2, a = d.pezzi[k], b = d.pezzi[k + 1]; this.pezzi.push({ x: i * 64, z: j * 64, box: new T.Box3(new T.Vector3(i * 64 - t.meta, a - 2, j * 64 - t.meta), new T.Vector3(i * 64 + 64 - t.meta, b + 1, j * 64 + 64 - t.meta)) }); }
+    const PS = t.passo; this.np = N / 64; this.livelli = [128, 64, 32, 16, 8].map((q, l) => this.griglia(q, 64 / q, mat, l, scena)); // vicino: un vertice al metro, sulla curva
+    this.pezzi = []; for (let j = 0; j < this.np; j++) for (let i = 0; i < this.np; i++) { const k = (j * this.np + i) * 2, a = d.pezzi[k], b = d.pezzi[k + 1]; this.pezzi.push({ x: i * 64, z: j * 64, box: new T.Box3(new T.Vector3(i * 64 * PS - t.meta, a - 2, j * 64 * PS - t.meta), new T.Vector3((i * 64 + 64) * PS - t.meta, b + 1, (j * 64 + 64) * PS - t.meta)) }); }
     this._f = new T.Frustum(); this._m = new T.Matrix4(); this.dett = 1;
     scena.add(this.orizzonte());
   }
   griglia(q, pz, mat, l, scena) {
     const n = q + 3, P = new Float32Array(n * n * 3), I = []; // un giro in più: "gonna" che nasconde le fessure
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = Math.min(q, Math.max(0, i - 1)), b = Math.min(q, Math.max(0, j - 1)), g = i === 0 || j === 0 || i === n - 1 || j === n - 1; P.set([a * pz, g ? .6 + pz * .7 : 0, b * pz], (j * n + i) * 3); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = Math.min(q, Math.max(0, i - 1)), b = Math.min(q, Math.max(0, j - 1)), g = i === 0 || j === 0 || i === n - 1 || j === n - 1; P.set([a * pz, g ? .6 + pz * this.t.passo * .7 : 0, b * pz], (j * n + i) * 3); }
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(P.length).fill(1), 3)); g.setIndex(I);
     const a = new T.InstancedBufferAttribute(new Float32Array(this.np * this.np * 3), 3); a.setUsage(T.DynamicDrawUsage); g.setAttribute('aPezzo', a); g.instanceCount = 0;
@@ -89,21 +102,22 @@ export class SuoloGrafica {
   }
   aggiorna(cam) {
     this._m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._f.setFromProjectionMatrix(this._m); for (const l of this.livelli) l.n = 0; const D = this.dett;
-    for (const p of this.pezzi) { if (!this._f.intersectsBox(p.box)) continue; const d = p.box.distanceToPoint(cam.position), l = this.livelli[d < 55 * D ? 0 : d < 170 * D ? 1 : d < 380 * D ? 2 : d < 900 * D ? 3 : 4]; l.a.setXYZ(l.n++, p.x, p.z, 0); }
+    for (const p of this.pezzi) { if (!this._f.intersectsBox(p.box)) continue; const d = p.box.distanceToPoint(cam.position), l = this.livelli[d < (D < .6 ? 1.5 : 16 * D) ? 0 : d < (D < .6 ? 40 : 130 * D) ? 1 : d < 320 * D ? 2 : d < 800 * D ? 3 : 4]; l.a.setXYZ(l.n++, p.x, p.z, 0); }
     for (const l of this.livelli) { l.g.instanceCount = l.n; l.a.clearUpdateRanges(); l.a.addUpdateRange(0, l.n * 3); l.a.needsUpdate = true; }
   }
   /** Ombre lunghe di relitti, costruzioni e massi (vedi stampaOmbre). */
   ombreOggetti(a) { const N = this.t.N, x = new T.DataTexture(a, N, N, T.RedFormat, T.UnsignedByteType); x.magFilter = T.LinearFilter; x.minFilter = T.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; U.uOmbreO.value = x; }
   orizzonte() { // oltre il bordo la terra continua: parte dalle altezze della mappa e diventa montagne lontane
-    const nA = 448, nR = 32, W = this.t.meta, P = [], I = [], C = [];
+    const nA = 640, nR = 32, W = this.t.meta, P = [], I = [], C = [];
     for (let r = 0; r <= nR; r++) for (let a = 0; a <= nA; a++) {
-      const t = (a % nA) / nA * 6.283185, c = Math.cos(t), s = Math.sin(t), q = W / Math.max(Math.abs(c), Math.abs(s)), u = r < 2 ? 0 : Math.pow((r - 1) / (nR - 1), 1.9), R = r === 0 ? q - 14 : q + (6600 - q) * u, x = c * R, z = s * R, d = R - q;
+      const t = (a % nA) / nA * 6.283185, c = Math.cos(t), s = Math.sin(t), q = W / Math.max(Math.abs(c), Math.abs(s)), u = r < 2 ? 0 : Math.pow((r - 1) / (nR - 1), 1.9), R = r === 0 ? q - 14 : q + (7600 - q) * u, x = c * R, z = s * R, d = R - q;
       const e = this.t.altezza(Math.max(-W + 1, Math.min(W - 1, x)), Math.max(-W + 1, Math.min(W - 1, z))), n = fbm(x / 900 + 5, z / 900, 4) * .5 + .5 + rum(x / 210, z / 210) * .022; let m = liscia(.505, .60, n) * 95 + liscia(.612, .685, n) * 85 + liscia(.70, .775, n) * 60; m *= 1 + rum(x / 95 + 3, z / 95) * .10; // tavolati a gradoni, con i fianchi scavati
       const y = r === 0 ? e - 9 : e * (1 - liscia(0, 420, d)) + (10 + fbm(x / 300, z / 300, 3) * 16) * liscia(0, 420, d) + m * liscia(120, 1100, d) + fbm(x / 70, z / 70, 3) * (3 + Math.min(1, m / 40) * 9) * liscia(0, 120, d); P.push(x, y, z); const k = Math.min(1, m / 60); C.push(.50 - k * .06, .33 - k * .09, .21 - k * .07);
     }
     for (let r = 0; r < nR; r++) for (let a = 0; a < nA; a++) { const i = r * (nA + 1) + a; I.push(i, i + 1, i + nA + 1, i + 1, i + nA + 2, i + nA + 1); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); const N = g.attributes.normal; for (let r = 0; r <= nR; r++) { const i = r * (nA + 1); N.setXYZ(i + nA, N.getX(i), N.getY(i), N.getZ(i)); }
-    const m = new T.Mesh(g, vesti(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide }), null, 'orizz')); m.frustumCulled = false; m.renderOrder = 3; return m;
+    const mat = vesti(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide }), null, 'orizz'), o = new T.Group(), nS = 10; // a spicchi: si disegnano solo quelli davanti agli occhi
+    for (let k = 0; k < nS; k++) { const J = []; for (let r = 0; r < nR; r++) for (let q = r * nA + k * nA / nS; q < r * nA + (k + 1) * nA / nS; q++) for (let e = 0; e < 6; e++) J.push(I[q * 6 + e]); const s = new T.BufferGeometry(); for (const n in g.attributes) s.setAttribute(n, g.attributes[n]); s.setIndex(J); const b = new T.Box3(), v = new T.Vector3(); for (const i of J) b.expandByPoint(v.fromArray(P, i * 3)); s.boundingBox = b; s.boundingSphere = b.getBoundingSphere(new T.Sphere()); const m = new T.Mesh(s, mat); m.renderOrder = 3; o.add(m); } return o;
   }
 }
 
@@ -131,6 +145,12 @@ export class Arredo {
     const perTipo = [[], [], [], [], []]; for (const o of t.rocce) { e.set(o.incl, o.rot, o.incl * .6); q.setFromEuler(e); s.set(o.g, o.g * o.schiaccia, o.g * (.8 + o.schiaccia * .25)); p.set(o.x, o.y + o.g * o.schiaccia * .45, o.z); perTipo[o.tipo].push({ m: new T.Matrix4().compose(p, q, s), x: o.x, y: p.y, z: o.z, r: o.g });
       if (fisica) fisica.creaRoccia('masso' + o.tipo, () => { const a = forme[o.tipo].attributes.position, pt = []; for (let i = 0; i < a.count; i += 9) pt.push([a.getX(i) * .985, a.getY(i) * .985, a.getZ(i) * .985]); return pt; }, [s.x, s.y, s.z], p.x, p.y, p.z, [q.x, q.y, q.z, q.w]); }
     forme.forEach((g, k) => { this.gruppo(g, mR, perTipo[k], scena, 420, true, true, -1); this.gruppo(lontane[k], mR, perTipo[k], scena, 420, false, true, 1); }); // da lontano una forma più semplice
+    // archi di roccia sopra la strada: un tubo storto a strati, con le zampe larghe sotto terra. Solidi a pezzi, uno per spicchio
+    (t.archi || []).forEach((o, k) => { const nU = 26, nV = 14, P = [], I = [], F = u => { const a = (-.12 + u * 1.24) * Math.PI, su = Math.max(0, Math.sin(a)), ra = 3.0 + 3.6 * (1 - su) + rum(u * 4 + k * 7, 3) * 1.6; return { c: [Math.cos(a) * (o.largo / 2 + 4) + rum(u * 3, k * 5 + 1) * 3, Math.sin(a) * o.alto, rum(u * 2.4 + 9, k * 3) * 6], n: [Math.cos(a), Math.sin(a), 0], ra }; };
+      for (let i = 0; i <= nU; i++) { const { c, n, ra } = F(i / nU); for (let j = 0; j < nV; j++) { const v = j / nV * 6.28318, x = Math.cos(v), z = Math.sin(v), y0 = c[1] + n[1] * x * ra, st = y0 * .34 + rum(c[0] * .1, k) * .8, q = 1 + rum(i * .55 + x * 1.3 + k * 9, z * 1.4 + i * .2) * .5 + (Math.abs(st - Math.floor(st) - .5) < .16 ? -.13 : .04); P.push(c[0] + n[0] * x * ra * q, c[1] + n[1] * x * ra * q, c[2] + z * ra * 1.15 * q); } }
+      for (let i = 0; i < nU; i++) for (let j = 0; j < nV; j++) { const a = i * nV + j, b = i * nV + (j + 1) % nV; I.push(a, a + nV, b, b, a + nV, b + nV); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); q.setFromAxisAngle(p.set(0, 1, 0), o.rot); p.set(o.x, o.y, o.z); this.gruppo(g, mR, [{ m: new T.Matrix4().compose(p, q, s.set(1, 1, 1)), x: o.x, y: o.y, z: o.z, r: 30 }], scena, 1500, true);
+      if (fisica) for (let i = 0; i < nU; i += 2) fisica.creaRoccia(`arco${k}_${i}`, () => { const L = []; for (const e of [i, Math.min(nU, i + 2)]) for (let j = 0; j < nV; j += 2) L.push(P.slice((e * nV + j) * 3, (e * nV + j) * 3 + 3)); return L; }, [1, 1, 1], o.x, o.y, o.z, [q.x, q.y, q.z, q.w]); });
     // cespugli
     const mC = vesti(new T.MeshStandardMaterial({ map: tex.cespugli, alphaTest: .42, roughness: 1, side: T.DoubleSide }), sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTempo; varying float vAlt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlt = position.y; vec2 vv = instanceMatrix[3].xz; transformed.x += position.y * position.y * .07 * sin(uTempo * 2.3 + vv.x * .3 + vv.y * .2); transformed.z += position.y * position.y * .05 * sin(uTempo * 3.1 + vv.y);');
@@ -160,9 +180,10 @@ export class Arredo {
     this.bid = new T.InstancedMesh(bidone(), mB, t.bidoni.length); this.bid.castShadow = this.bid.receiveShadow = true; this.bid.frustumCulled = false; scena.add(this.bid);
     this.bidId = new Float32Array(t.bidoni.length); this.bid.geometry.setAttribute('aId', new T.InstancedBufferAttribute(this.bidId, 1).setUsage(T.DynamicDrawUsage)); if (fisica) t.bidoni.forEach(([x, z], i) => { fisica.creaBidone(x, t.altezza(x, z) + .46, z, .29, .88, 24)._id = i; }); this.fisica = fisica;
   }
-  gruppo(g, m, L, scena, raggio, ombra, cresce, parte = 0) { const I = new T.InstancedMesh(g, m, Math.max(1, L.length)); I.count = 0; I.castShadow = ombra; I.receiveShadow = true; I.frustumCulled = false; scena.add(I); this.gruppi.push({ I, L, raggio, cresce, parte }); } // cresce: più è grande, più si vede da lontano; parte: -1 solo da vicino, 1 solo da lontano
+  gruppo(g, m, L, scena, raggio, ombra, cresce, parte = 0) { const I = new T.InstancedMesh(g, m, Math.max(1, L.length)); I.count = 0; I.castShadow = ombra; I.receiveShadow = true; I.frustumCulled = false; scena.add(I); const C = new Map(); for (const o of L) { const k = Math.floor(o.x / 160) * 1000 + Math.floor(o.z / 160); let c = C.get(k); if (!c) C.set(k, c = { x: (Math.floor(o.x / 160) + .5) * 160, z: (Math.floor(o.z / 160) + .5) * 160, L: [] }); c.L.push(o); } this.gruppi.push({ I, C: [...C.values()], raggio, cresce, parte }); } // cresce: più è grande, più si vede da lontano; parte: -1 solo da vicino, 1 solo da lontano
   aggiorna(cam, dett, tick) {
-    if (tick % 6 === 0) { const d = cam.getWorldDirection(this._d || (this._d = new T.Vector3())), lato = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * .00873) * cam.aspect) + .35)); for (const { I, L, raggio, cresce, parte } of this.gruppi) { let n = 0; for (const o of L) { const x = o.x - cam.position.x, z = o.z - cam.position.z, q = Math.hypot(x, z); if (q > (cresce ? raggio * Math.min(2.2, .55 + o.r * .4) : raggio) * dett || (q > 45 && x * d.x + z * d.z < q * lato) || (parte && (q > 48 + o.r * 22) !== parte > 0)) continue; I.setMatrixAt(n++, o.m); } I.count = n; I.visible = n > 0; I.instanceMatrix.clearUpdateRanges(); I.instanceMatrix.addUpdateRange(0, n * 16); I.instanceMatrix.needsUpdate = true; } }
+    if (tick % 6 === 0) { const d = cam.getWorldDirection(this._d || (this._d = new T.Vector3())), lato = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * .00873) * cam.aspect) + .35)); for (const { I, C, raggio, cresce, parte } of this.gruppi) { let n = 0; const max = raggio * (cresce ? 2.2 : 1) * dett + 114; for (const c of C) if (Math.abs(c.x - cam.position.x) < max && Math.abs(c.z - cam.position.z) < max) for (const o of c.L) { // a caselle di 160 metri: si guardano solo quelle vicine
+           const x = o.x - cam.position.x, z = o.z - cam.position.z, q = Math.hypot(x, z); if (q > (cresce ? raggio * Math.min(2.2, .55 + o.r * .4) : raggio) * dett || (q > 45 && x * d.x + z * d.z < q * lato) || (parte && (q > 48 + o.r * 22) !== parte > 0)) continue; I.setMatrixAt(n++, o.m); } I.count = n; I.visible = n > 0; I.instanceMatrix.clearUpdateRanges(); I.instanceMatrix.addUpdateRange(0, n * 16); I.instanceMatrix.needsUpdate = true; } }
     const px = cam.position.x, pz = cam.position.z;
     if (Math.hypot(px - this.cx, pz - this.cz) > 1.5 || this.cx > 1e8) { this.cx = px; this.cz = pz; const m = this._m || (this._m = new T.Matrix4()), lato = 36, c = 1.95, o = this.o4; let n = 0; const i0 = Math.floor(px / c), j0 = Math.floor(pz / c);
       for (let j = -18; j < 18; j++) for (let i = -18; i < 18; i++) { const a = i0 + i, b = j0 + j; let h = Math.imul(a, 374761393) + Math.imul(b, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); const f1 = ((h >>> 0) & 1023) / 1023, f2 = ((h >>> 10) & 1023) / 1023, f3 = ((h >>> 20) & 1023) / 1023; const x = (a + f1) * c, z = (b + f2) * c; this.t.superficie(x, z, o); if (f3 < .25 + o[0] * .72 + (o[2] + o[4]) * .7 || n >= this.nS) continue; const q = Math.hypot(x - px, z - pz); const g = (.022 + .075 * Math.pow(f3, 9)) * Math.min(1, Math.max(0, (34 - q) / 6)); if (g <= .002) continue; const y = this.t.altezza(x, z), an = f1 * 6.28, C = Math.cos(an) * g, S = Math.sin(an) * g; m.set(C, 0, S * 1.2, x, 0, g * .8, 0, y + g * .2, -S, 0, C * 1.2, z, 0, 0, 0, 1); this.sassi.setMatrixAt(n++, m); }

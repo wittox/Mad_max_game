@@ -5,8 +5,9 @@ import { U, vesti } from './luce.js';
 import { creaVolante } from './modello_auto.js';
 import { Modello, V } from './attrezzi.js';
 import { assiDi } from './parametri.js';
+import { scegliVersione, ombraLeggera } from './leggero.js';
 
-export function geo(g, ao) { const o = new T.BufferGeometry(); o.setAttribute('position', new T.BufferAttribute(g.p, 3)); o.setAttribute('normal', new T.BufferAttribute(g.n, 3)); o.setAttribute('aCol', new T.BufferAttribute(g.c, 3)); o.setAttribute('aMat', new T.BufferAttribute(g.m, 4)); const n = g.p.length / 3; o.setAttribute('aAo', new T.BufferAttribute(ao || new Uint8Array(n).fill(200), 1, true)); o.setIndex(new T.BufferAttribute(g.i, 1)); return o; }
+export function geo(g, ao) { const o = new T.BufferGeometry(); o.setAttribute('position', new T.BufferAttribute(g.p, 3)); o.setAttribute('normal', new T.BufferAttribute(g.n, 3)); o.setAttribute('aCol', new T.BufferAttribute(g.c, 3)); o.setAttribute('aMat', new T.BufferAttribute(g.m, 4)); const n = g.p.length / 3; if (ao && g.da) { const a = new Uint8Array(n); a.set(ao); for (let i = 0; i < g.da.length; i++) a[g.base + i] = ao[g.da[i]]; ao = a; } o.setAttribute('aAo', new T.BufferAttribute(ao || new Uint8Array(n).fill(200), 1, true)); o.setIndex(new T.BufferAttribute(g.i, 1)); if (g.versioni) { o.userData.versioni = g.versioni; o.userData.versOmbra = g.versOmbra; o.setDrawRange(0, g.pieno); } return o; }
 
 const V_AUTO = '#include <common>\nattribute vec3 aCol; attribute vec4 aMat; attribute float aAo; varying vec3 vC, vL, vNL; varying vec4 vM; varying float vAo;';
 /** ruota: true per le ruote, 'luogo' per relitti e costruzioni (chiazze grandi e colature, sabbia ammucchiata in basso), altrimenti carrozzeria */
@@ -19,20 +20,10 @@ export function materialeLamiera(tex, ruota) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vC, vL, vNL; varying vec4 vM; varying float vAo; uniform sampler2D uLam; uniform float uPolvere, uFari, uStop, uCaldo, uTempo; uniform vec2 uBasso; float rRuv, rMet; vec3 luceP; vec2 grad;
       float caos(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
-      // quanto è acceso un neon o un LED: q 0 = fisso, .3 = ogni tanto un tremito, 1 = quasi morto, 2 = lampeggiante che gira; f = fase, per non farli guizzare tutti insieme
-      float guizzo(float q, float f) { if (q < .01) return 1.; if (q > 1.5) return .07 + .93 * pow(max(0., cos(uTempo * 5.2 - f * 6.2832)), 4.); f = floor(f * 512. + .5) / 512.; float t = uTempo + f * 61.7, a = caos(floor(t * 13.) + f * 7.), b = caos(floor(t * .7) + f * 31.); return mix(1., step(.45, a), step(1. - q * .55, b)) * (1. - q * .25 * caos(floor(t * 31.))); }
-      vec3 tinta(float k) { return k < .17 ? vec3(.10, .85, 1.) : k < .5 ? vec3(.16, 1., .28) : k < .84 ? vec3(1., .46, .05) : vec3(1., .10, .55); } // azzurro, verde, ambra, rosa
-      // schermi recuperati: s quale (0 onda, .2 radar, .4 livelli, .6 pannello LED da cantiere con le frecce, .8 rotto), p da 0 a 1, tu tinta
-      vec3 schermo(float s, vec2 p, float tu, float f) {
-        vec3 c = tinta(tu); f = floor(f * 512. + .5) / 512.; float t = uTempo + f * 40., v = .05; vec2 g = abs(fract(p * vec2(8., 6.)) - .5); v += .10 * step(.47, max(g.x, g.y));
-        if (s < .1) { float y = .5 + .22 * sin(p.x * 17. + t * 5.) * sin(p.x * 5. + t * 1.3) + .05 * caos(floor(p.x * 60.) + floor(t * 9.)); v += (1. - smoothstep(.0, .05, abs(p.y - y))) * 1.3; }
-        else if (s < .3) { vec2 q = p - .5; float r = length(q), a = atan(q.y, q.x) / 6.2832 + .5, d = fract(a - t * .22); v = .04 + .55 * smoothstep(.45, .49, abs(fract(r * 6.) - .5)) * step(r, .48) + step(r, .48) * (.06 + exp(-d * 9.) * .8); vec2 e = floor(p * 14.); v += step(.985, caos(e.x + e.y * 17. + floor(t * .4))) * 1.4 * step(r, .45); }
-        else if (s < .5) { float i = floor(p.x * 9.), h = .25 + .65 * caos(i + 3.) * (.75 + .25 * sin(t * (1. + caos(i)) * 2.)); v += step(p.y, h) * step(.18, fract(p.x * 9.)) * step(.22, fract(p.y * 14.)) * 1.1; }
-        else if (s < .7) { vec2 q = vec2(p.x * 26., p.y * 12.), e = floor(q), o = fract(q) - .5; float x = e.x - t * 7., y = abs(e.y - 5.5), fr = step(fract((x + y) / 9.), .34), punto = 1. - smoothstep(.30, .44, length(o)); v = punto * (.05 + fr * 1.5) * step(.06, caos(e.x * 3.1 + e.y * 57.)); }
-        else { float l = floor(p.y * 40.), b = step(.78, caos(l + floor(t * 11.))); v = caos(floor(p.x * 70.) + l * 91. + floor(t * 22.)) * .55 + b * .5; v *= step(.12, abs(p.x + p.y * .6 - .85)); }
-        return c * v * (.78 + .22 * sin(p.y * 260.)); }`)
+      // quanto è viva la brace: q 0 = ferma, .3 = ogni tanto un tremito, 1 = quasi spenta, 2 = va e viene; f = fase, per non farle guizzare tutte insieme
+      float guizzo(float q, float f) { if (q < .01) return 1.; if (q > 1.5) return .07 + .93 * pow(max(0., cos(uTempo * 5.2 - f * 6.2832)), 4.); f = floor(f * 512. + .5) / 512.; float t = uTempo + f * 61.7, a = caos(floor(t * 13.) + f * 7.), b = caos(floor(t * .7) + f * 31.); return mix(1., step(.45, a), step(1. - q * .55, b)) * (1. - q * .25 * caos(floor(t * 31.))); }`)
       .replace('#include <map_fragment>', `
-        vec3 an = abs(vNL); an = pow(an, vec3(4.)); an /= an.x + an.y + an.z; float lt = vL.x > 0. ? .37 : 0.;
+        vec3 an = abs(vNL); an = pow(an, vec3(4.)); an /= max(an.x + an.y + an.z, 1e-5); float lt = vL.x > 0. ? .37 : 0.;
         vec2 uA = vec2(vL.z, vL.y) * .62 + lt, uB = vec2(vL.x, vL.z) * .62 + .21, uC = vec2(vL.x, vL.y) * .62 + .57;
         vec3 k = texture2D(uLam, uA).rgb * an.x + texture2D(uLam, uB).rgb * an.y + texture2D(uLam, uC).rgb * an.z;
         vec3 k2 = mix(texture2D(uLam, (an.y > .5 ? vL.xz : vec2(vL.z + vL.x, vL.y)) * 2.7 + .4).rgb, texture2D(uLam, (an.y > .5 ? vL.xz : vec2(vL.z - vL.x, vL.y)) * 2.7 + .4).rgb, smoothstep(.10, .30, vNL.x * vNL.z)); // due proiezioni: con una sola le lamiere a 45 gradi vengono a strisce
@@ -46,16 +37,15 @@ ${luogo ? `        vec2 uG = an.y > .5 ? vL.xz : vec2(vL.z * 1.13 + vL.x * .97, 
           float su = smoothstep(.55, 1., vNL.y); col = mix(col, vec3(dot(col, vec3(.35))) + vec3(.035, .030, .024), su * .42 + .10 * k2.b); rRuv = mix(rRuv, .62, su * .7) + k2.b * .10;
           float pri = smoothstep(.62, .645, r), rug = smoothstep(.665, .72, r); col = mix(col, vec3(.17, .070, .042), pri);
           col = mix(col, vec3(.36, .34, .31), k.g * .75 * (1. - rug)); rMet = k.g * .6;
-          vec3 cr = mix(vec3(.075, .028, .014), vec3(.33, .125, .042), smoothstep(.3, .8, k2.r + k.b * .25)); col = mix(col, cr, rug); rRuv = mix(rRuv, .93, rug); rMet *= 1. - rug;
+          vec3 cr = mix(vec3(.075, .028, .014), vec3(.190, .080, .034), smoothstep(.3, .8, k2.r + k.b * .25)); col = mix(col, cr, rug); rRuv = mix(rRuv, .93, rug); rMet *= 1. - rug;
           col = mix(col, col * vec3(.62, .42, .30), smoothstep(.55, .62, r) * (1. - rug) * .6);
-        } else if (tipo < 1.5) { float rug = smoothstep(.72 - vM.z * .42, .86 - vM.z * .42, k2.r * .6 + k.r * .4); col = mix(col, mix(vec3(.080, .032, .017), vec3(.30, .125, .048), k2.b), rug); rRuv = mix(rRuv + k2.b * .15, .92, rug); rMet = mix(rMet, .1, rug); }
+        } else if (tipo < 1.5) { float rug = smoothstep(.72 - vM.z * .42, .86 - vM.z * .42, k2.r * .6 + k.r * .4); col = mix(col, mix(vec3(.080, .032, .017), vec3(.180, .080, .036), k2.b), rug); rRuv = mix(rRuv + k2.b * .15, .92, rug); rMet = mix(rMet, .1, rug); }
         else if (tipo < 2.5) { rRuv = clamp(rRuv + (k2.b - .5) * .15, .05, 1.); }
         else if (tipo < 3.5) { luceP = vec3(1., .86, .62) * uFari * 9.; }
         else if (tipo < 4.5) { luceP = vec3(1., .025, .012) * uStop * 1.5; }
         else if (tipo < 5.5) { // osso e corno: venature, crepe scure, sporco nelle pieghe
           float cre = smoothstep(.50, .80, k2.g) * .5 + smoothstep(.60, .78, k.r) * .35; col *= .74 + .46 * k2.b; col = mix(col, vec3(.085, .052, .032), clamp(cre + (1. - ao) * .45, 0., .8)); rRuv = clamp(rRuv + (k2.b - .5) * .35, .18, 1.); rMet = 0.; }
-        else if (tipo > 7.5) { float a = guizzo(.12, vM.z); luceP = schermo(vM.x, vC.rg, vC.b, vM.z) * vM.y * 1.9 * a; col = vec3(.012, .014, .016); rRuv = .16; rMet = 0.; } // schermo
-        else if (tipo > 6.5) { float a = guizzo(vM.x, vM.z); luceP = vC * vM.y * 1.75 * a; col = vC * .30 + .05; rRuv = .22; rMet = 0.; } // tubo al neon o LED
+        else if (tipo > 6.5) { float a = guizzo(vM.x, vM.z); luceP = vC * vM.y * 1.75 * a; col = vC * .30 + .05; rRuv = .22; rMet = 0.; } // brace e chiarore del fuoco
         else { // metallo cotto dal calore: brunito, e rovente quando si dà gas
           col = mix(col, mix(vec3(.10, .055, .045), vec3(.20, .16, .21), k2.b), .55); rRuv = mix(rRuv, .7, k.r * .6); luceP = mix(vec3(1., .10, .01), vec3(1., .26, .05), uCaldo) * uCaldo * uCaldo * (.12 + k2.b * k2.b * 1.1); }
         // polvere: si posa sulle superfici in alto, in basso e nelle fessure
@@ -112,7 +102,7 @@ export function creaFiamme(L) {
   const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 31; o.userData.uF = uF.value; return o;
 }
 
-/** Aloni attorno a neon, LED e schermi: strisce morbide che guardano sempre la telecamera e si sommano alla scena. L: [{ a, b, r, col, forza, guizzo, fase, n }], vedi Modello.alone; n = faccia su cui sta la luce: vista da dietro l'alone si spegne */
+/** Aloni attorno a fuochi e braci: strisce morbide che guardano sempre la telecamera e si sommano alla scena. L: [{ a, b, r, col, forza, guizzo, fase, n }], vedi Modello.alone; n = faccia su cui sta la luce: vista da dietro l'alone si spegne */
 export function creaAloni(L) {
   const g = new T.InstancedBufferGeometry(), at = (n, a, s) => g.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(a), s)); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   at('aA', L.flatMap(f => [...f.a, f.r]), 4); at('aB', L.flatMap(f => [...f.b, f.fase || 0]), 4); at('aC', L.flatMap(f => [...V.per(f.col, f.forza ?? 1), f.guizzo || 0]), 4); at('aN', L.flatMap(f => f.n || [0, 0, 0]), 3); g.instanceCount = L.length;
@@ -128,20 +118,26 @@ export function creaAloni(L) {
 }
 
 export class MezzoGrafica {
+  static vivi = new Set(); // tutti i mezzi montati: di chi gioca, parcheggiati, avversari
   /** def: descrizione del mezzo; tex: { lamiera }; ao: ombre di contatto della carrozzeria (Uint8Array) o null */
   constructor(def, tex, ao, scena) {
     this.def = def; this.P = def.P; const g = this.g = new T.Group(), assi = this.assi = assiDi(def.P); scena.add(g); this.scena = scena;
     this.matC = materialeLamiera(tex, false); this.matR = materialeLamiera(tex, true); this.matR.u.uPolvere.value = .5; this.matR.u.uCaldo = this.matC.u.uCaldo; if (def.basso) for (const m of [this.matC, this.matR]) m.u.uBasso.value.set(...def.basso);
-    const G = def._g || (def._g = { corpo: def.corpo(), vetri: def.vetri && def.vetri(), ruote: def.ruote.map(f => f()), mozzi: (def.mozzi || []).map(f => f && f()) });
-    if (ao && ao.length !== G.corpo.p.length / 3) { console.warn('ombre di contatto da rifare:', def.id); ao = null; }
-    const mesh = (q, m, a) => { const o = new T.Mesh(geo(q, a), m); o.castShadow = o.receiveShadow = true; return o; };
+    const G = def._g || (def._g = { corpo: def.corpo(), vetri: def.vetri && def.vetri(), ruote: def.ruote.map(f => f()), mozzi: (def.mozzi || []).map(f => f && f()) }); if (def.manubrio && !G.manubrio) G.manubrio = def.manubrio.corpo(); if (def.cavalletto && !G.cavalletto) G.cavalletto = def.cavalletto.corpo();
+    if (ao && ao.length !== (G.corpo.base ?? G.corpo.p.length / 3)) { console.warn('ombre di contatto da rifare:', def.id); ao = null; }
+    const mesh = (q, m, a) => { const o = new T.Mesh(q.isBufferGeometry ? q : geo(q, a), m); o.castShadow = o.receiveShadow = true; return ombraLeggera(o); };
     this.corpo = mesh(G.corpo, this.matC, ao); g.add(this.corpo); if (G.vetri) g.add(this.vetri = this.creaVetri(G.vetri));
+    if (def.manubrio) { // moto: forcella, manubrio e faro girano attorno all'asse di sterzo. La parte bassa (sotto l'asse, vicino alla ruota) scorre con la sospensione: è uno spostamento già scritto nella forma, quella alta resta ferma nelle mani
+      const { perno: p0, inc } = def.manubrio, q = geo(G.manubrio), p = G.manubrio.p, n = p.length / 3, su = [0, Math.cos(inc), -Math.sin(inc)], D = new Float32Array(p.length); for (let i = 0; i < n; i++) { const s = -((p[i * 3 + 1] - p0[1]) * su[1] + (p[i * 3 + 2] - p0[2]) * su[2]), w = Math.max(0, Math.min(1, (s - .16) / .14)), k = w * w * (3 - 2 * w) * .1; D[i * 3 + 1] = su[1] * k; D[i * 3 + 2] = su[2] * k; }
+      q.morphAttributes.position = [new T.BufferAttribute(D, 3)]; q.morphTargetsRelative = true; const o = mesh(q, this.matC); o.updateMorphTargets(); o.position.set(-p0[0], -p0[1], -p0[2]); this.manubrio = new T.Group(); this.manubrio.position.set(...p0); this.manubrio.add(o); g.add(this.manubrio); this.forcella = o; this.asseSterzo = new T.Vector3(...su); this.perno = new T.Vector3(...p0);
+    }
+    if (def.cavalletto) { const o = mesh(G.cavalletto, this.matC), c = def.cavalletto; this.cavalletto = new T.Group(); this.cavalletto.position.set(...c.perno); o.position.set(-c.perno[0], -c.perno[1], -c.perno[2]); this.cavalletto.add(o); g.add(this.cavalletto); }
     // volante e strumenti, per la visuale dall'abitacolo
     if (def.volante) { const q = def.volante, i = q.inc ?? .42, s = q.s || 1, v = this.volante = new T.Mesh(geo(creaVolante()), this.matC); v.position.set(...q.p); v.rotation.set(i, Math.PI, 0); v.scale.setScalar(s); g.add(v); if (q.piantone !== 0) { const l = (q.piantone || .26) * s, c = new T.Mesh(new T.CylinderGeometry(.022 * s, .026 * s, l, 8).rotateX(Math.PI / 2), vesti(new T.MeshStandardMaterial({ color: 0x0b0a09, roughness: .7 }), null, 'semplice')); c.position.set(q.p[0], q.p[1] - Math.sin(i) * l * .47, q.p[2] + Math.cos(i) * l * .53); c.rotation.x = i; g.add(c); } }
     if (def.strumenti) this.strumenti(def.strumenti);
     // ruote: una forma per asse; il lato esterno è +X, a destra si girano
-    const gR = G.ruote.map(q => geo(q)), gMz = G.mozzi.map(q => q && geo(q)), ombre = m => { m.castShadow = m.receiveShadow = true; return m; };
-    this.ruote = assi.flatMap((a, k) => [1, -1].map(lato => { const p = new T.Group(), s = new T.Group(), m = ombre(new T.Mesh(gR[Math.min(k, gR.length - 1)], this.matR)); if (lato < 0) s.rotation.y = Math.PI; s.add(m); if (gMz[k]) s.add(ombre(new T.Mesh(gMz[k], this.matR))); p.add(s); g.add(p); return { p, m, lato, a }; }));
+    const gR = G.ruote.map(q => geo(q)), gMz = G.mozzi.map(q => q && geo(q)), ombre = m => { m.castShadow = m.receiveShadow = true; return ombraLeggera(m); };
+    this.ruote = assi.flatMap((a, k) => [1, -1].map(lato => { if (def.moto && lato < 0) return { finta: true, lato, a }; const p = new T.Group(), s = new T.Group(), m = ombre(new T.Mesh(gR[Math.min(k, gR.length - 1)], this.matR)); if (lato < 0) s.rotation.y = Math.PI; s.add(m); if (gMz[k]) s.add(ombre(new T.Mesh(gMz[k], this.matR))); p.add(s); g.add(p); return { p, m, lato, a }; }));
     for (const q of def.scorte || []) { const m = ombre(new T.Mesh(gR[q.asse || 0], this.matR)); m.position.set(...q.p); m.rotation.set(...(q.rot || [0, 0, 0])); m.scale.setScalar(q.s || 1); g.add(m); }
     // sospensioni: due esemplari (sinistra e destra) per ogni pezzo descritto
     this.pezzi = []; for (const d of def.sosp || []) {
@@ -153,7 +149,10 @@ export class MezzoGrafica {
     if (G.corpo.luci && G.corpo.luci.length) g.add(creaAloni(G.corpo.luci));
     if (def.fiamme) g.add(this.fiamme = creaFiamme(def.fiamme)); this.fc = 0; this.fg = 0;
     this.polvere = .3; this.caldo = 0; this.posaFerma();
+    this.versioni = []; g.traverse(o => { if (o.geometry && o.geometry.userData.versioni && !this.versioni.includes(o.geometry)) this.versioni.push(o.geometry); }); MezzoGrafica.vivi.add(this);
   }
+  /** Da lontano basta una forma più semplice, e le sospensioni non si vedono. K: vedi nitido(); severo: più di uno conta l'errore per i mezzi degli altri in qualità Bassa */
+  leggero(cam, K, severo = 1) { const d = Math.max(0, this.g.position.distanceTo(cam.position) - 1.8); for (const q of this.versioni) scegliVersione(q, d * severo / K); const v = d * severo < K * .10 ? severo === 1 && d < K * .05 ? 2 : 1 : 0; if (v !== this.sospVive) { this.sospVive = v; for (const z of this.pezzi) { z.m.visible = v > 0; z.m.castShadow = v > 1; } } }
   creaVetri(q) { // vetri sporchi, con l'arco pulito dei tergicristalli se il mezzo li ha
     const t = this.def.tergi || { x: [0, 0], y: 0, r: 0, z: 1e3 }, u = { uTergi: { value: new T.Vector4(t.x[0], t.x[1], t.y, t.r) }, uTergiZ: { value: t.z }, uCint: { value: this.def.cintura ?? 1.02 } };
     const v = new T.Mesh(geo(q), vesti(new T.MeshStandardMaterial({ roughness: .1, metalness: 0, transparent: true, side: T.DoubleSide, depthWrite: false }), sh => {
@@ -174,7 +173,7 @@ export class MezzoGrafica {
   }
   /** Mette ruote e sospensioni al loro posto. lung: lunghezza di ogni sospensione, angoli: rotazione, sterzi: sterzata */
   posa(lung, angoli, sterzi) {
-    const H = this.ruote.map((r, i) => { const y = r.a.attacco - lung[i]; r.p.position.set(r.lato * r.a.x, y, r.a.z); r.p.rotation.set(0, sterzi[i], 0); r.m.rotation.x = angoli[i] * r.lato; return y; });
+    const H = this.ruote.map((r, i) => { const y = r.a.attacco - lung[i]; if (r.finta) return y; if (this.manubrio) { this.posaMoto(r, i, y, angoli[i], sterzi[i]); return y; } r.p.position.set(r.lato * r.a.x, y, r.a.z); r.p.rotation.set(0, sterzi[i], 0); r.m.rotation.x = angoli[i] * r.lato; return y; });
     for (const z of this.pezzi) {
       const { d, a, m, k } = z; if (d.t === 'ponte') { const yl = H[k * 2], yr = H[k * 2 + 1]; m.position.set(0, (yl + yr) / 2 + (d.y || 0), a.z + (d.z || 0)); m.rotation.set(0, 0, Math.atan2(yl - yr, 2 * a.x)); continue; }
       for (let l = 0; l < 2; l++) {
@@ -184,23 +183,33 @@ export class MezzoGrafica {
       m.instanceMatrix.needsUpdate = true;
     }
   }
+  /** Moto: una ruota per asse. Quella davanti segue la forcella inclinata e lo sterzo; dietro sale e scende con il forcellone */
+  posaMoto(r, i, y, angolo, sterzo) {
+    r.m.rotation.x = angolo; const { p, a } = r; if (!a.sterza) { p.position.set(0, y, a.z); p.rotation.set(0, 0, 0); return; }
+    const su = (y - a.r) / this.asseSterzo.y; tQ.setFromAxisAngle(this.asseSterzo, sterzo); this.manubrio.quaternion.copy(tQ); this.forcella.morphTargetInfluences[0] = su / .1;
+    tA.set(0, a.r, a.z).addScaledVector(this.asseSterzo, su).sub(this.perno).applyQuaternion(tQ).add(this.perno); p.position.copy(tA); p.quaternion.copy(tQ);
+  }
   posaFerma(su = 0) { const n = this.ruote.length, u = Array.isArray(su) ? su : Array(n).fill(su); this.posa(this.ruote.map((r, i) => r.a.attacco - r.a.r - (u[i] || 0)), Array(n).fill(0), Array(n).fill(0)); }
   aggiorna(st, dt, v) { // st: stato interpolato
     this.g.position.set(...st.pos); this.g.quaternion.set(...st.quat); this.posa(st.lung, st.angoli, st.sterzi);
+    if (this.cavalletto) { const c = v.spento && !v.caduta ? 0 : this.def.cavalletto.chiuso ?? 1.5; this.cavalletto.rotation.x += (c - this.cavalletto.rotation.x) * Math.min(1, dt * 9); }
     if (this.volante) this.volante.rotation.z = st.sterzo * 5.2;
     if (this.aghi) { this.aghi[0].rotation.z = -(2.4 + Math.min(this.vm, v.kmh) / this.vm * 4.48); this.aghi[1].rotation.z = -(2.4 + Math.min(this.gm, v.giri) / this.gm * 4.48); }
     // si impolvera correndo sullo sterrato
     let sp = 0; for (const o of v.ruote) if (o.aTerra) sp += (o.sup[1] * .7 + o.sup[2] + o.sup[3] * .3) / v.ruote.length; this.polvere = Math.min(.92, this.polvere + sp * Math.min(1, v.kmh / 60) * dt * .006); this.matC.u.uPolvere.value = this.polvere; this.matR.u.uPolvere.value = Math.min(.95, this.polvere * .8 + .3);
-    const f = v.marcia > 0 ? v.freno : 0; const N = U.uNotte.value; this.matC.u.uStop.value += ((f > .03 ? 1 : .015 + N * .16) - this.matC.u.uStop.value) * Math.min(1, dt * 18); const acceso = N && !v.spento ? 1 : 0; this.matC.u.uFari.value = acceso ? .8 : .015; if (N) this.accendi(acceso);
+    const f = v.marcia > 0 ? v.freno : 0; const N = U.uNotte.value; this.matC.u.uStop.value += ((v.spento ? 0 : f > .03 ? 1 : .015 + N * .16) - this.matC.u.uStop.value) * Math.min(1, dt * 18); const acceso = N && !v.spento ? 1 : 0; this.matC.u.uFari.value = acceso ? .8 : .015; if (N) this.accendi(acceso);
     const c = Math.max(v.spinta || 0, v.gasEff * Math.min(1, v.giri / this.P.motore.limite) * .8); this.caldo += (c - this.caldo) * Math.min(1, dt * (c > this.caldo ? .9 : .35)); this.matC.u.uCaldo.value = this.caldo;
     if (this.fiamme) { this.fc = v.scoppio > 0 ? 1 : Math.max(0, this.fc - dt * 5.5); const g = Math.max(0, Math.min(1, (v.gasEff - .72) / .25)) * Math.min(1, v.giri / this.P.motore.limite * 1.15); this.fg += (g - this.fg) * Math.min(1, dt * 9); this.fiamme.userData.uF.set(this.fc, Math.min(1, Math.max(this.fg, this.fc)), v.spinta || 0); }
     U.uAutoPos.value.copy(this.g.position); U.uAutoX.value.set(1, 0, 0).applyQuaternion(this.g.quaternion); U.uAutoZ.value.set(0, 0, 1).applyQuaternion(this.g.quaternion); const m = this.def.ombra || [.62, 2.0]; U.uAutoM.value.set(m[0], m[1], m[2] ?? .62, m[3] ?? .82);
   }
   /** Di notte: i fari sulla strada, dal punto in cui il mezzo ha davvero le lampade */
   accendi(k) {
-    if (!this.lampade) { const { m, p } = this.def._g.corpo, s = [0, 0]; let n = 0; for (let i = 0, j = 0; j < p.length; i += 4, j += 3) if (Math.abs(m[i + 3] - .75) < .1 && p[j + 2] > 0) { s[0] += p[j + 1]; s[1] += p[j + 2]; n++; } const g = (this.def.P.gusci || []).flat(); this.lampade = n > 12 ? new T.Vector3(0, s[0] / n, s[1] / n) : new T.Vector3(0, .9, Math.max(1.8, ...g.map(q => q[2]))); }
-    U.uFaroP.value.copy(this.lampade).applyQuaternion(this.g.quaternion).add(this.g.position); U.uFaroX.value.set(1, 0, 0).applyQuaternion(this.g.quaternion); U.uFaroZ.value.set(0, 0, 1).applyQuaternion(this.g.quaternion); U.uFaroK.value = 10 * k;
+    if (!this.lampade) { const { m, p } = this.def._g.manubrio || this.def._g.corpo, s = [0, 0]; let n = 0; for (let i = 0, j = 0; j < p.length; i += 4, j += 3) if (Math.abs(m[i + 3] - .75) < .1 && p[j + 2] > 0) { s[0] += p[j + 1]; s[1] += p[j + 2]; n++; } const g = (this.def.P.gusci || []).flat(); this.lampade = n > 12 ? new T.Vector3(0, s[0] / n, s[1] / n) : new T.Vector3(0, .9, Math.max(1.8, ...g.map(q => q[2]))); }
+    if (this.manubrio) { // il faro sta sul manubrio e guarda dove guarda lui; impennata e coda alta contano a metà, se no la strada si spegne
+      const f = tB.set(0, 0, 1).applyQuaternion(this.manubrio.quaternion).applyQuaternion(this.g.quaternion); f.y *= .5; f.normalize(); U.uFaroZ.value.copy(f); U.uFaroX.value.set(f.z, 0, -f.x).normalize(); U.uFaroP.value.copy(this.lampade).sub(this.perno).applyQuaternion(this.manubrio.quaternion).add(this.perno).applyQuaternion(this.g.quaternion).add(this.g.position); U.uFaroK.value = 15 * k; return;
+    }
+    U.uFaroP.value.copy(this.lampade).applyQuaternion(this.g.quaternion).add(this.g.position); U.uFaroX.value.set(1, 0, 0).applyQuaternion(this.g.quaternion); U.uFaroZ.value.set(0, 0, 1).applyQuaternion(this.g.quaternion); U.uFaroK.value = 15 * k;
   }
   /** La memoria si libera un po' dopo: così il mezzo nuovo riusa i programmi grafici del vecchio, invece di farli ricompilare tutti sul nero */
-  elimina() { this.scena.remove(this.g); setTimeout(() => this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }), 2500); }
+  elimina() { MezzoGrafica.vivi.delete(this); this.scena.remove(this.g); setTimeout(() => this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }), 2500); }
 }

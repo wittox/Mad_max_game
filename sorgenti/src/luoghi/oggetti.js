@@ -13,7 +13,7 @@ import { guardrail, terminaleGuardrail, segnale, semaforo, newJersey, lampione, 
 
 // ------------------------------------------------------------------ colori e materiali
 const TAU = 6.28318, MEZZO = Math.PI / 2, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], ORIGINALE = .11, LUM = [.33, .52, .15];
-const BIANCO = [.36, .315, .235], ROSSO = [.30, .045, .026], STRACCIO = [.24, .026, .017], TELA = [.20, .155, .105], CUOIO = [.09, .05, .028];
+const BIANCO = [.36, .315, .235], ROSSO = [.30, .045, .026], STRACCIO = [.24, .026, .017], SCIALBO = [.215, .165, .110], TELA = [.20, .155, .105], CUOIO = [.09, .05, .028];
 /** Colore cotto dal sole: q quanto se n'è andato (0 nuovo, 1 grigio) */
 const stinto = (c, q = .5) => { const l = V.p(c, LUM); return V.mix(c, [l * 1.06 + .012, l + .010, l * .86 + .008], q); };
 /** Vernice vecchia. posti.js dà a ogni copia una tinta diversa moltiplicando le vernici di tipo 0: qui il tipo è .11, che per il materiale è sempre vernice ma resta fuori dalla tinta */
@@ -34,6 +34,12 @@ function invecchia(M, da, op = {}) {
   // il materiale cambia triangolo per triangolo, sul bordo dei pannelli: un vertice in comune si sdoppia
   const fatti = new Map(); for (let q = 0; q < M.i.length; q += 3) { const t = [M.i[q], M.i[q + 1], M.i[q + 2]]; if (t[0] < da || T[t[0]] > .2) continue; const viva = !op.zona || op.zona(V.per(V.add(V.add(P(t[0]), P(t[1])), P(t[2])), 1 / 3)) ? 1 : 0; t.forEach((i, j) => { const k = i * 2 + viva; let d = fatti.get(k); if (d === undefined) { d = i; if (fatti.has(i * 2 + 1 - viva)) { d = M.p.length / 3; M.p.push(...P(i)); M.n.push(...M.n.slice(i * 3, i * 3 + 3)); M.c.push(0, 0, 0); M.m.push(0, 0, 0, 0); } fatti.set(k, d); dai(d, ...nuovo(i, viva)); } M.i[q + j] = d; }); }
 }
+/** Ultima passata su lamiere e serbatoi, la stessa del distributore ma più forte, perché qui le lamiere sono grandi e in pieno sole: la vernice è spenta e impolverata, la ruggine è scura e non arancio vivo */
+function sole(M) {
+  for (let i = 0; i < M.p.length / 3; i++) { const j = i * 3, t = M.m[i * 4 + 3]; if (t < .2) { const l = M.c[j] * .3 + M.c[j + 1] * .55 + M.c[j + 2] * .15; M.m[i * 4 + 2] = M.m[i * 4 + 2] * .40 - .08; for (let q = 0; q < 3; q++) M.c[j + q] = mix(M.c[j + q], l * [1.08, .97, .80][q], .25) * .80; } else if (t < .4 && M.m[i * 4 + 2] > .4) M.m[i * 4 + 2] *= .66; }
+}
+/** Il modello di f dopo quella passata */
+const opaco = f => { const M = f(); sole(M); return M; };
 /** Disegna f (di solito un pezzo del magazzino, fatto per sembrare in uso) e lo invecchia */
 const vecchio = (M, f, op) => { const da = M.p.length / 3; f(); invecchia(M, da, op); };
 /** Mette in M il modello S già finito, spostato in o e girato di R */
@@ -63,7 +69,7 @@ const sassi = (M, L, seme = 1) => L.forEach(([x, z, r, y], k) => { osso(M, [.235
 function duna(M, a, b, fuori, h, l, seme = 1, n = 10) {
   const F = V.n(fuori); sabbia(M); M.griglia((i, j) => { const t = i / n, k = Math.sin(t * Math.PI) ** .8, q = j / 5, largo = l * (.35 + .65 * k) * (1 + .22 * rum(t * 4.3 + seme, 2.7)), alto = h * k * (1 + .35 * rum(t * 3.1, seme * 1.7)), p = V.add(V.mix(a, b, t), F, largo * q - .10); return [p[0], alto * (1 - q) ** 1.7 * (1 - .10 * q) + .03 * rum(p[0] * 2.2, p[2] * 2.2) * (1 - q) - .05 * q ** 2 - (k < .05 ? .06 : 0), p[2]]; }, n, 5, { gira: V.x(V.sub(b, a), F)[1] < 0 });
 }
-/** Striscia di stoffa strappata che sventola: p attacco, u verso della larghezza, d verso in cui la tira il vento */
+/** Striscia di stoffa strappata che sventola (rossa, STRACCIO, solo dove vuol dire "qui si passa": rampa, cartello, segnavia; altrove SCIALBO): p attacco, u verso della larghezza, d verso in cui la tira il vento */
 export function straccio(M, p, u, d, larga, lunga, col, seme) {
   const D = V.n(d), U = V.n(V.add(u, D, -V.p(u, D))), N = V.n(V.x(U, D)), giu = .30 + .16 * (1 + rum(seme * 1.7, 4)); M.stoffa(col, .95);
   M.griglia((i, j) => { const t = j / 6, w = i / 4 - .5, frangia = 1 - .42 * Math.abs(rum(i * 2.3 + seme * 5, seme * 1.3)) * (i % 2 ? 1.5 : .6), a = lunga * t * (.62 + .38 * frangia), o = lunga * (.105 * Math.sin(t * 7.5 + seme * 2 + w * 2.2) * t ** .7 + .05 * Math.sin(w * 9 + seme) * t), s = larga * w * (1 - .30 * t - .22 * Math.sin(t * 5 + seme)); return V.add(V.add(V.add(V.add(p, U, s), D, a), N, o), Y, -giu * lunga * t * t + .06 * lunga * Math.sin(t * 6 + seme) * t); }, 4, 6, { colore: (i, j) => V.per(col, .72 + .30 * rum(i * 1.7 + seme, j * 1.1) + .30 * (1 - j / 6)) });
@@ -128,18 +134,18 @@ function taxi() {
 // furgone delle consegne: adesso è una casa. Il tubo della stufa esce dal tetto, una tenda fa da porta, la grondaia porta la rugiada nel bidone
 const FURGONE = { posa: [-.35, -.20, .30], giro: [.02, 0, -.045] };
 function furgone() {
-  const M = new Modello(), r = caso(8); scocca(M, 'furgone', { seme: 7, senza: ['ruote', 'portieraSx', 'fari'], ...FURGONE }); const su = (x, z) => tocca(M, [x, 4, z], [0, -1, 0]) || [x, 1.5, z];
+  const M = new Modello(), r = caso(8); scocca(M, 'furgone', { seme: 7, senza: ['ruote', 'portieraDx', 'fari'], ...FURGONE }); const su = (x, z) => tocca(M, [x, 4, z], [0, -1, 0]) || [x, 1.5, z];
   // tubo della stufa: lamiera di riparo, tre tratti spaiati, il cappello a cono; attorno il tetto è nero di fuliggine
   const t = su(-.52, -.85), T = [t[0], t[1] - .10, t[2]]; for (let i = 0; i < M.p.length / 3; i++) { const d = Math.hypot(M.p[i * 3] - t[0], (M.p[i * 3 + 1] - t[1]) * .7, M.p[i * 3 + 2] - t[2]); if (M.p[i * 3 + 1] > 1.2 && d < .8) for (let j = 0; j < 3; j++) M.c[i * 3 + j] *= mix(.30, 1, sm(.1, .8, d)); }
   ferro(M, 1.7); M.con([t[0], t[1] + .012, t[2]], ruota(.02, .3, -.05), 1, () => trave(M, [-.21, 0, 0], [.21, 0, 0], .40, .02, Y)); M.con(T, ruota(.03, 0, .05), 1, () => { ferro(M, .8, .3); M.tornio([[.066, 0], [.066, .42]], 8, [0, 0, 0], Y); ferro(M, 1.5, .6); M.tornio([[.074, .38], [.074, .74], [.068, .75]], 8, [0, 0, 0], Y); bruciato(M); M.tornio([[.066, .72], [.066, 1.02]], 8, [0, 0, 0], Y); scuro(M); M.poli(Array.from({ length: 8 }, (_, k) => [Math.cos(k * TAU / 8) * .064, 1.0, Math.sin(k * TAU / 8) * .064]), Y); ferro(M, 1.2, .5); for (const a of [.4, 2.5, 4.6]) asta(M, [Math.cos(a) * .066, .98, Math.sin(a) * .066], [Math.cos(a) * .10, 1.13, Math.sin(a) * .10], .007, 3); M.tornio([[.155, 1.10], [.150, 1.115], [.0004, 1.21]], 9, [0, 0, 0], Y); });
-  // la tenda nel vano della portiera, tirata a metà su un filo; una coperta rossa sul sedile
-  const a = tocca(M, [2.5, .55, .10], [-1, 0, 0]) || [.5, .55, .1]; tenda(M, [a[0] - .02, 1.40, 1.12], V.n([.02, 0, -1]), [1, 0, 0], .56, 1.28, [.150, .118, .082], 5, 6); ferro(M); asta(M, [a[0] - .03, 1.42, 1.72], [a[0] - .03, 1.42, .52], .010, 4);
+  // la tenda nel vano della portiera che manca, a destra, tirata a metà su un filo; davanti la cassetta che fa da gradino
+  const o = tocca(M, [-3, .55, .10], [1, 0, 0]) || [-1.22, .55, .1], a = [-o[0], o[1], o[2]]; M.destra(() => { tenda(M, [a[0] - .02, 1.40, 1.12], V.n([.02, 0, -1]), [1, 0, 0], .56, 1.28, [.150, .118, .082], 5, 6); ferro(M); asta(M, [a[0] - .03, 1.42, 1.72], [a[0] - .03, 1.42, .52], .010, 4); });
   // grondaia di lamiera piegata lungo il tetto, con il tubo che scende nel bidone
   const g0 = tocca(M, [2.5, 1.30, .30], [-1, 0, 0]), g1 = tocca(M, [2.5, 1.22, -1.75], [-1, 0, 0]); if (g0 && g1) { acciaio(M, .9, .5); const A = V.add(g0, [.05, .05, .15]), B = V.add(g1, [.05, 0, -.30]), sez = [[-.06, .05], [-.035, -.02], [.035, -.02], [.06, .05]]; M.griglia((i, j) => { const p = V.mix(A, B, j / 3); return [p[0] + sez[i][0], p[1] + sez[i][1] - (j === 1 ? .03 : 0), p[2]]; }, 3, 3); ferro(M, 1.3); corda(M, [V.add(B, [0, -.01, .04]), V.add(B, [.02, -.16, -.02]), V.add(B, [.30, -.34, -.16]), [1.02, .84, -2.22]], .032, 2, 6); }
   tinta(M, [.10, .15, .16], .6); bidone(M, [1.05, .36, -2.25], Y, .29, .86, { seg: 10, aperto: true, seme: 4, ammacca: .8 });
   // i panni stesi fra il furgone e un palo
-  const A = [.42, 1.44, -1.90], B = [2.55, 1.66, -.62]; ferro(M, 1.2, .5); asta(M, [2.62, -.5, -.58], [2.52, 1.78, -.63], .032, 5); tela(M, [.15, .11, .075]); fune(M, A, B, .13, .012, 6); for (const [k, l, h, c] of [[.30, .42, .62, [.215, .175, .125]], [.55, .30, .48, STRACCIO], [.78, .46, .70, [.095, .098, .088]]]) { const p = V.add(V.mix(A, B, k), Y, -4 * .13 * k * (1 - k)), u = V.n(V.sub(B, A)); tenda(M, V.add(p, u, -l / 2), u, V.n(V.x(u, Y)), l, h, c, k * 9, 4); }
-  cassetta(M, [1.35, -.01, .62], .25, 1.2, true); sassi(M, [[2.72, -.42, .14], [2.44, -.50, .12]], 3); void r; return M.fine();
+  const A = [.42, 1.44, -1.90], B = [2.55, 1.66, -.62]; ferro(M, 1.2, .5); asta(M, [2.62, -.5, -.58], [2.52, 1.78, -.63], .032, 5); tela(M, [.15, .11, .075]); fune(M, A, B, .13, .012, 6); for (const [k, l, h, c] of [[.30, .42, .62, [.215, .175, .125]], [.55, .30, .48, [.150, .112, .075]], [.78, .46, .70, [.095, .098, .088]]]) { const p = V.add(V.mix(A, B, k), Y, -4 * .13 * k * (1 - k)), u = V.n(V.sub(B, A)); tenda(M, V.add(p, u, -l / 2), u, V.n(V.x(u, Y)), l, h, c, k * 9, 4); }
+  cassetta(M, [-2.0, -.01, .62], .25, 1.2, true); sassi(M, [[2.72, -.42, .14], [2.44, -.50, .12]], 3); void r; return M.fine();
 }
 
 // utilitaria: chi scappava dalla costa l'ha caricata così. Le valigie le hanno aperte lì accanto; portiera e fari sono finiti su altri mezzi
@@ -154,16 +160,16 @@ function utilitaria() {
     const y = 1.42; ferro(M, 2.0, .4); for (const s of [1, -1]) { asta(M, [s * .43, y, .30], [s * .43, y, -.80], .015, 4); for (const z of [.14, -.62]) asta(M, [s * .38, 1.20, z], [s * .43, y, z], .014, 4); } for (const z of [.30, .03, -.25, -.52, -.80]) asta(M, [.43, y, z], [-.43, y, z], .012, 4);
     valigia(M, [-.03, y + .145, -.42], [.38, .13, .27], ruota(0, .10, 0), [.115, .058, .036]); valigia(M, [.06, y + .125, .10], [.31, .11, .20], ruota(0, -.22, 0), [.070, .078, .070]); tela(M, [.20, .165, .115]); M.tubo([[-.30, y + .35, -.40], [0, y + .36, -.44], [.33, y + .35, -.48]], .10, 7); tela(M, [.19, .145, .090]); corda(M, [[.43, y, -.10], [.24, y + .30, -.30], [.02, y + .47, -.42], [-.22, y + .30, -.52], [-.43, y, -.64]], .013, 2); corda(M, [[-.43, y, .02], [-.16, y + .27, .02], [.10, y + .26, .10], [.32, y + .24, .16], [.43, y, .18]], .012, 2);
   });
-  valigiaAperta(M, [1.42, -.02, -.50], [.33, .055, .24], ruota(.02, .6, .05), [.135, .108, .070]); straccio(M, [1.50, .10, -.30], [1, 0, .2], [.45, -.05, .8], .34, .75, [.085, .095, .092], 3); straccio(M, [1.22, .08, -.45], [.4, 0, 1], [-.5, -.05, .75], .28, .60, [.21, .165, .110], 6); straccio(M, [1.62, .09, -.62], [.2, 0, -1], [.9, -.04, -.1], .24, .50, STRACCIO, 8);
+  valigiaAperta(M, [1.42, -.02, -.50], [.33, .055, .24], ruota(.02, .6, .05), [.135, .108, .070]); straccio(M, [1.50, .10, -.30], [1, 0, .2], [.45, -.05, .8], .34, .75, [.085, .095, .092], 3); straccio(M, [1.22, .08, -.45], [.4, 0, 1], [-.5, -.05, .75], .28, .60, [.21, .165, .110], 6); straccio(M, [1.62, .09, -.62], [.2, 0, -1], [.9, -.04, -.1], .24, .50, SCIALBO, 8);
   duna(M, [-.52, 0, 1.0], [-.56, 0, -1.4], [-1, 0, 0], .24, .75, 4, 9); return M.fine();
 }
 
-// auto di pattuglia: l'hanno fermata con gli arpioni. Uno ha ancora la sua corda, tagliata
+// auto di pattuglia: la portiera sinistra è sull'Ariete. L'hanno fermata con gli arpioni. Uno ha ancora la sua corda, tagliata
 const PATTUGLIA = { posa: [0, -.12, 0], giro: [0, 0, .035] };
 /** Arpione piantato dove il raggio da o verso d incontra la lamiera. l quanto sporge; corda: punti per terra del pezzo di corda rimasto */
 function arpione(M, o, d, l, coda) { d = V.n(d); const p = tocca(M, o, d); if (!p) return; const e = V.add(p, d, -l), u = V.n(V.x(d, Y)), w = V.x(d, u); scuro(M); M.poli(Array.from({ length: 7 }, (_, k) => V.add(V.add(V.add(p, d, -.012), u, Math.cos(k * TAU / 7) * (.045 + .02 * (k % 2))), w, Math.sin(k * TAU / 7) * (.045 + .02 * (k % 2)))), V.per(d, -1)); acciaio(M, .9, .45); asta(M, V.add(p, d, .10), e, .017, 6); ferro(M, 1.5); for (const g of [u, w]) M.poli([V.add(e, d, .02), V.add(V.add(e, d, .05), g, .075), V.add(V.add(e, d, .24), g, .06), V.add(e, d, .30), V.add(V.add(e, d, .24), g, -.06), V.add(V.add(e, d, .05), g, -.075)], V.x(d, g)); if (coda) { tela(M, [.175, .130, .080]); M.tornio([[.030, -.03], [.036, 0], [.030, .03]], 6, V.add(e, d, .36), d); corda(M, [V.add(e, d, .36), ...coda], .016, 3); } }
 function pattuglia() {
-  const M = new Modello(); scocca(M, 'pattuglia', { seme: 4, senza: ['ruote', 'portieraDx', 'fari'], dritta: true, malconcia: .8, q: .30, ...PATTUGLIA });
+  const M = new Modello(); scocca(M, 'pattuglia', { seme: 4, senza: ['ruote', 'portieraSx', 'fari'], dritta: true, malconcia: .8, q: .30, ...PATTUGLIA });
   arpione(M, [3, 1.45, -1.9], [-1, -.36, .42], 1.05, [[1.75, .55, -1.02], [1.86, .03, -1.0], [2.05, .015, -.55], [1.70, .015, .15], [2.10, .015, .75], [2.35, .015, .70]]); arpione(M, [2.2, 2.2, -2.6], [-.55, -.62, .72], .95); arpione(M, [2.8, 1.3, 1.9], [-1, -.30, -.28], .80);
   // la targhetta del tetto divelta, un pneumatico squarciato rimasto indietro
   pneumatico(M, [-1.75, .10, 1.55], V.n([.12, 1, .08]), .33, .10, { seg: 12, nero: .030 }); duna(M, [-.80, 0, 1.2], [-.84, 0, -2.1], [-1, 0, 0], .20, .70, 2, 9); return M.fine();
@@ -183,9 +189,9 @@ function campagna() {
 // coupé: è uscita di strada a fari alzati e si è piantata in una duna, che negli anni le è salita addosso
 const COUPE = { posa: [0, -.02, -.45], giro: [.115, 0, .060] };
 function coupe() {
-  const M = new Modello(); scocca(M, 'coupe', { seme: 5, senza: ['ruote', 'portieraSx'], malconcia: .9, q: .30, ...COUPE });
+  const M = new Modello(); scocca(M, 'coupe', { seme: 5, senza: ['ruote', 'portieraDx'], malconcia: .9, q: .30, ...COUPE });
   sabbia(M); M.griglia((i, j) => { const t = i / 13 * 2 - 1, q = j / 8, a = Math.max(0, 1 - Math.abs(t) ** 2.2), g = .5 * rum(t * 1.4 + 2, .7); return [t * 2.15 + .10, -.08 + .80 * a * (1 + .25 * rum(t * 2.2, 4)) * Math.exp(-(((q - .46) / .26) ** 2)) + .035 * rum(t * 4, q * 5) * a, mix(3.55 + g, .55 - g * .3, q)]; }, 13, 8, {});
-  duna(M, [-.80, 0, .9], [-.78, 0, -1.9], [-1, 0, 0], .26, .80, 6, 9); straccio(M, [-.62, .98, -1.02], [0, 0, 1], [-.7, -.35, -.6], .16, .80, STRACCIO, 4); return M.fine();
+  duna(M, [-.80, 0, .9], [-.78, 0, -1.9], [-1, 0, 0], .26, .80, 6, 9); straccio(M, [-.62, .98, -1.02], [0, 0, 1], [-.7, -.35, -.6], .16, .80, SCIALBO, 4); return M.fine();
 }
 
 // ------------------------------------------------------------------ pezzi che tornano in più oggetti
@@ -266,7 +272,7 @@ function cartellone() {
   ferro(M, 1.3); for (const x of [-2.5, -1.95, 0, 1.95, 2.5]) trave(M, [x, 3.02, -.25], [x, 3.02, -1.42], .07, .09, Y); for (const x of [-1.95, 1.95]) asta(M, [x, 2.2, -.5], [x, 2.98, -1.36], .035, 4); for (let k = 0; k < 4; k++) { legno(M, 1 + .3 * rum(k * 2.3, 4)); trave(M, [-2.72 + .12 * rum(k, 1), 3.09, -.58 - k * .235], [2.70 + .14 * rum(k, 7), 3.09 + .01 * (k % 2), -.58 - k * .235], .215, .045, Y); }
   ferro(M, 1.6); for (const x of [-2.6, -1.2, .2, 1.5]) asta(M, [x, 3.0, -1.42], [x + .03, 4.12, -1.44], .026, 4); asta(M, [-2.6, 4.10, -1.44], [1.53, 4.12, -1.44], .026, 4); asta(M, [-2.6, 3.62, -1.44], [.22, 3.60, -1.44], .022, 4);
   for (const [x, y, g, s] of [[-2.30, 3.21, .05, 1], [-1.72, 3.21, -.08, 2], [-1.15, 3.21, .06, 3], [-2.02, 3.37, .0, 4], [-1.42, 3.37, .10, 5], [-1.75, 3.53, -.04, 6]]) saccone(M, [x, y, -1.26], g, s); cassetta(M, [.55, 3.12, -1.05], .2, 1.2, true); vecchio(M, () => M.con([1.35, 3.26, -1.02], ruota(0, 1.35, 0), 1, () => telo(M, 1.0, .13, { det: .5, col: [.12, .10, .07] })), { q: .7 });
-  tenda(M, [-2.5, 5.35, -.62], X, V.n([0, .5, -1]), 2.4, 1.05, [.17, .135, .09], 3, 7); vecchio(M, () => M.con([2.42, 0, -1.62], ruota(0, Math.PI, 0), 1, () => scaletta(M, 4.0, { det: .5, staffe: false }))); straccio(M, [-3.0, 6.30, -.10], [0, 1, 0], [-.6, -.3, -.6], .30, 1.30, STRACCIO, 3);
+  tenda(M, [-2.5, 5.35, -.62], X, V.n([0, .5, -1]), 2.4, 1.05, [.17, .135, .09], 3, 7); vecchio(M, () => M.con([2.42, 0, -1.62], ruota(0, Math.PI, 0), 1, () => scaletta(M, 4.0, { det: .5, staffe: false }))); straccio(M, [-3.0, 6.30, -.10], [0, 1, 0], [-.6, -.3, -.6], .30, 1.30, SCIALBO, 3);
   return M.fine();
 }
 
@@ -283,7 +289,7 @@ const testaLampione = M => { tinta(M, [.19, .20, .19], .55, .6); M.griglia((i, j
 function lampioneFermo() {
   const M = new Modello(), h = 6.6, F = piega([-.75, 0, .20], h, 2.4); lampioneDritto(M, h, F, .3);
   storci(M, F, () => { ferro(M, 1.7, .55); const e = [.06, h + .02, 1.55]; M.tubo(morbida([[0, h - .12, -.06], [0, h + .20, .45], [.02, h + .24, 1.0], e], 3), t => .042 - .012 * t, 6, { aperto: true }); asta(M, [0, h - .75, .04], [.01, h + .18, .62], .020, 4); M.con(e, ruota(.42, .1, -.25), 1.25, () => testaLampione(M)); });
-  const q = F([0, 3.4, 0]); ferro(M, 1.6); M.con(F([0, 2.65, .085]), ruota(-.05, 0, -.12), 1, () => { tinta(M, BIANCO, .55, .5); ritaglio(M, [[-.15, -.22], [.15, -.22], [.15, .20], [-.15, .22]], .012, [0, 0, 0], X, Y); tinta(M, ROSSO, .4, .3); M.poli([[-.13, -.06, .010], [.13, .0, .010], [.13, .10, .010], [-.13, .04, .010]], Z); }); straccio(M, V.add(q, [-.06, 0, 0]), [0, 1, 0], [-.6, -.35, -.55], .24, 1.05, STRACCIO, 6); corda(M, [F([0, h - .3, .04]), F([.05, h - .9, .22]), F([.03, h - 1.7, .20]), F([.06, h - 2.5, .30])], .018, 3, 4);
+  const q = F([0, 3.4, 0]); ferro(M, 1.6); M.con(F([0, 2.65, .085]), ruota(-.05, 0, -.12), 1, () => { tinta(M, BIANCO, .55, .5); ritaglio(M, [[-.15, -.22], [.15, -.22], [.15, .20], [-.15, .22]], .012, [0, 0, 0], X, Y); tinta(M, ROSSO, .4, .3); M.poli([[-.13, -.06, .010], [.13, .0, .010], [.13, .10, .010], [-.13, .04, .010]], Z); }); straccio(M, V.add(q, [-.06, 0, 0]), [0, 1, 0], [-.6, -.35, -.55], .24, 1.05, SCIALBO, 6); corda(M, [F([0, h - .3, .04]), F([.05, h - .9, .22]), F([.03, h - 1.7, .20]), F([.06, h - 2.5, .30])], .018, 3, 4);
   return M.fine();
 }
 // qualcuno ci è finito contro: il palo si è piegato in due verso +X e la testa è per terra
@@ -302,7 +308,7 @@ function semaforoMorto() {
   const p = T(0, h - .10, a - .35), c = V.add(p, [.02, -1.02, .05]); ferro(M, 2.2, .3); corda(M, [p, V.add(p, [.01, -.25, .01]), V.add(c, [.04, .50, .14])], .020, 2, 4); corda(M, [T(0, h - .08, a - 1.05), T(.02, h - .75, a - .95), V.add(c, [.03, .32, -.10])], .016, 3, 4); vecchio(M, () => M.con(c, ruota(.40, MEZZO + .15, 0), 1.18, () => semaforo(M, { acceso: null, seme: 2 })), { seme: 5, k: 1.2 });
   // l'altra, sul palo, è aperta: hanno preso le lenti (sono occhiali, adesso)
   const g = T(.0, 2.9, .0); M.con(g, ruota(0, MEZZO, .06), 1, () => { ferro(M, 1.7); for (const y of [.34, -.34]) trave(M, [0, y, 0], [0, y, .22], .05, .04, Y); tinta(M, [.055, .085, .065], .45, .4); for (const s of [1, -1]) trave(M, [s * .16, -.48, .30], [s * .16, .48, .30], .20, .02, X, false); trave(M, [0, .47, .30], [0, .49, .30], .34, .20, Z); trave(M, [0, -.49, .30], [0, -.47, .30], .34, .20, Z); scuro(M); M.poli([[-.15, -.47, .24], [.15, -.47, .24], [.15, .47, .24], [-.15, .47, .24]], Z); ferro(M, 1.6); for (const y of [.30, 0, -.30]) M.tornio([[.115, .0], [.09, -.05]], 9, [0, y, .39], Z); M.con([.17, 0, .40], ruota(0, -2.0, -.05), 1, () => { tinta(M, [.055, .085, .065], .45, .4); ritaglio(M, [[0, -.48], [.32, -.48], [.32, .48], [0, .48]], .02, [0, 0, 0], X, Y, { buchi: [.30, 0, -.30].map(y => Array.from({ length: 8 }, (_, k) => [.16 + Math.cos(k * TAU / 8) * .105, y + Math.sin(k * TAU / 8) * .105])) }); }); });
-  straccio(M, T(0, h - .15, a), [0, 1, 0], [-.55, -.3, .5], .20, .80, STRACCIO, 5); return M.fine();
+  straccio(M, T(0, h - .15, a), [0, 1, 0], [-.55, -.3, .5], .20, .80, SCIALBO, 5); return M.fine();
 }
 
 // ------------------------------------------------------------------ autobus di linea: la cabina l'hanno tagliata via (adesso è sul camion della cava). Il resto è rimasto nella sabbia, e fa ombra
@@ -324,7 +330,7 @@ function autobus() {
   // sul tetto: due gomme e una lamiera che tappa il buco
   S.con([-.42, Q + .085, -2.0], ruota(.02, .4, .10), 1, () => ondulata(S, [-.55, 0, .5], X, [0, 0, -1], 1.1, 1.0, 12)); pneumatico(S, [-.55, Q + .24, -2.05], V.n([.12, 1, .05]), .46, .14, { seg: 11, nero: .032 }); pneumatico(S, [.62, Q + .17, -.40], V.n([-.10, 1, .02]), .44, .13, { seg: 11, nero: .028 });
   for (const s of [1, -1]) pneumatico(S, [s * (w - .12), .30, -2.45], X, .50, .15, { seg: 12, nero: .030, molle: .3 });
-  monta(M, S, BUS.posa, ruota(...BUS.giro)); duna(M, [w - .10, 0, 3.6], [w - .06, 0, -4.4], X, .52, 1.35, 3, 14); duna(M, [-w + .05, 0, -4.5], [-w + .05, 0, 2.4], [-1, 0, 0], .34, 1.0, 7, 12); duna(M, [-1.25, 0, 3.35], [1.25, 0, 3.35], Z, .30, 1.65, 5, 8); straccio(M, [w + .02, 2.28, 3.9], [0, 1, 0], [.5, -.4, -.6], .26, 1.1, STRACCIO, 2);
+  monta(M, S, BUS.posa, ruota(...BUS.giro)); duna(M, [w - .10, 0, 3.6], [w - .06, 0, -4.4], X, .52, 1.35, 3, 14); duna(M, [-w + .05, 0, -4.5], [-w + .05, 0, 2.4], [-1, 0, 0], .34, 1.0, 7, 12); duna(M, [-1.25, 0, 3.35], [1.25, 0, 3.35], Z, .30, 1.65, 5, 8); straccio(M, [w + .02, 2.28, 3.9], [0, 1, 0], [.5, -.4, -.6], .26, 1.1, SCIALBO, 2);
   return M.fine();
 }
 const pezziBus = (() => { const R = ruota(...BUS.giro), b = (c, h) => blocco(c, h).map(p => V.add(R(p), BUS.posa)); return [b([1.14, 1.25, 0], [.06, 1.12, 4.3]), b([-1.14, 1.25, 0], [.06, 1.12, 4.3]), b([0, 2.46, -.05], [1.05, .07, 4.28]), b([0, 1.3, -4.29], [1.16, 1.18, .08]), b([0, .1, 0], [1.1, .13, 4.28])]; })();
@@ -343,12 +349,12 @@ function bibite() {
     for (const P of [[[-.48, 1.58], [-.48, 1.20], [-.36, 1.50], [-.30, 1.58]], [[.23, 1.58], [.02, 1.58], [.14, 1.42], [.23, 1.12]], [[-.48, .46], [-.26, .46], [-.40, .60], [-.48, .80]], [[.23, .46], [.23, .70], [.12, .54], [.04, .46]]]) scheggia(M, P, D + .012);
     const dentro = [-.13, 1, -.05]; for (const h of [.46, .76, 1.05, 1.33]) { ferro(M, 1.5, .5); M.con([dentro[0], h, dentro[2]], ruota(0, 0, h === 1.05 ? .05 : 0), 1, () => trave(M, [0, 0, -.32], [0, 0, .34], .72, .018, Y)); }
     for (const [x, h, zz, r, a, c] of [[-.40, .47, .18, .055, .17, [.10, .12, .10]], [-.27, .47, .20, .06, .13, [.13, .09, .05]], [-.12, .47, .16, .075, .20, [.07, .075, .07]], [.08, .47, .18, .05, .22, [.14, .055, .035]], [-.38, 1.34, .20, .05, .14, [.16, .14, .10]], [-.02, 1.35, .18, .045, .19, [.07, .10, .09]], [.10, 1.35, .20, .04, .12, [.17, .10, .04]]]) { osso(M, c); vaso(M, [x, h, zz], r, a); }
-    tela(M, [.20, .16, .11]); M.scatola([-.30, .83, .10], [.13, .055, .14], .03); tela(M, STRACCIO, 1); M.scatola([-.29, .92, .10], [.12, .035, .13], .025); acciaio(M, 1, .5); for (const [x, g, l] of [[.02, .15, .26], [.10, -.1, .30]]) M.con([x, .79, .15], ruota(0, g, 0), 1, () => trave(M, [0, 0, -l / 2], [0, 0, l / 2], .035, .018, Y)); ottone(M, .8); M.tornio([[.06, 0], [.06, .09], [.02, .13], [.0004, .14]], 7, [-.34, 1.075, .15], Y); tela(M, CUOIO, 1.3); M.scatola([-.06, 1.13, .12], [.12, .065, .09], .02);
+    tela(M, [.20, .16, .11]); M.scatola([-.30, .83, .10], [.13, .055, .14], .03); tela(M, SCIALBO, 1); M.scatola([-.29, .92, .10], [.12, .035, .13], .025); acciaio(M, 1, .5); for (const [x, g, l] of [[.02, .15, .26], [.10, -.1, .30]]) M.con([x, .79, .15], ruota(0, g, 0), 1, () => trave(M, [0, 0, -l / 2], [0, 0, l / 2], .035, .018, Y)); ottone(M, .8); M.tornio([[.06, 0], [.06, .09], [.02, .13], [.0004, .14]], 7, [-.34, 1.075, .15], Y); tela(M, CUOIO, 1.3); M.scatola([-.06, 1.13, .12], [.12, .065, .09], .02);
   });
   // tettoia: quattro pali spaiati e lamiera ondulata, con le gomme sopra perché il vento non la porti via
   const T = (x, k) => [x, mix(2.72, 2.30, k) + .06 * x * .3, mix(1.15, -1.05, k)]; for (const [x, k, c] of [[-1.85, .04, 1.5], [1.10, .06, 1.1], [-1.80, .95, 1.8], [1.06, .95, 1.3]]) { ferro(M, c, .55); const t = T(x, k); trave(M, [x + .04 * c, -1.0, t[2]], [t[0], t[1] - .04, t[2]], .075, .075, Z); } legno(M, 1.1); for (const k of [.05, .95]) trave(M, V.add(T(-2.0, k), [0, -.02, 0]), V.add(T(1.28, k), [0, -.02, 0]), .07, .09, Y);
   ferro(M, 1.8, .66); ondulata(M, [-2.05, 2.72, 1.28], X, V.n([0, -.19, -1]), 3.36, 2.50, 30, null, k => k > 21 && k < 25 ? [[.26, 1]] : [[0, 1]]); tinta(M, [.10, .13, .14], .6, .5); M.con([-.6, 2.62, .35], ruota(-.185, .18, 0), 1, () => trave(M, [-.55, 0, 0], [.55, 0, 0], .80, .02, Y)); pneumatico(M, [-1.35, 2.62, -.10], V.n([.05, 1, -.19]), .42, .13, { seg: 10, nero: .030 }); pneumatico(M, [.62, 2.60, -.35], V.n([-.04, 1, -.19]), .38, .11, { seg: 10, nero: .036 });
-  tenda(M, [-1.93, 2.32, -.98], Z, X, 1.35, 1.55, [.165, .125, .080], 2, 6); vecchio(M, () => M.con([-1.15, .42, -.25], ruota(0, .20, 0), 1, () => sedileBus(M, { det: .5, seme: 2 })), { q: .8 }); cassetta(M, [-.98, -.01, .62], .35, 1.2, true); osso(M, [.12, .10, .075]); vaso(M, [-.94, .26, .60], .05, .17); sassi(M, [[1.35, 1.15, .15], [1.0, 1.38, .12], [-2.05, 1.30, .16]], 6); straccio(M, [1.22, 2.60, 1.16], [0, 1, 0], [.6, -.45, -.4], .20, .80, STRACCIO, 3);
+  tenda(M, [-1.93, 2.32, -.98], Z, X, 1.35, 1.55, [.165, .125, .080], 2, 6); vecchio(M, () => M.con([-1.15, .42, -.25], ruota(0, .20, 0), 1, () => sedileBus(M, { det: .5, seme: 2 })), { q: .8 }); cassetta(M, [-.98, -.01, .62], .35, 1.2, true); osso(M, [.12, .10, .075]); vaso(M, [-.94, .26, .60], .05, .17); sassi(M, [[1.35, 1.15, .15], [1.0, 1.38, .12], [-2.05, 1.30, .16]], 6); straccio(M, [1.22, 2.60, 1.16], [0, 1, 0], [.6, -.45, -.4], .20, .80, SCIALBO, 3);
   return M.fine();
 }
 
@@ -372,7 +378,7 @@ function pompa() {
   M.con([.78, y, .02], ruota(0, .3, .02), 1, () => { tinta(M, [.10, .15, .16], .60); bidone(M, [0, .44, 0], Y, .30, .88, { seg: 11, seme: 4, ammacca: .7 }); ferro(M, 1.8, .45); M.tornio([[.055, .84], [.055, .94], [.030, .95], [.030, 1.22]], 8, [.08, 0, 0], Y); acciaio(M, .9, .40); M.tornio([[.0004, -.07], [.135, -.065], [.145, -.03], [.145, .03], [.135, .065], [.0004, .07]], 12, [.08, 1.34, 0], Z); lucido(M, .3); M.tornio([[.04, .06], [.04, .11], [.0004, .115]], 7, [.08, 1.34, 0], Z); ferro(M, 1.9, .35); trave(M, [.08, 1.34, .10], [.24, 1.66, .10], .045, .025, Z); legno(M, 1.6); M.tornio([[.024, .0], [.028, .07], [.022, .14], [.0004, .145]], 6, [.24, 1.66, .10], Z); ferro(M, 1.7); M.tubo(morbida([[.21, 1.36, 0], [.34, 1.38, 0], [.42, 1.32, 0], [.43, 1.18, 0]], 2), .028, 6, { aperto: true }); M.gomma(.03); corda(M, [[.43, 1.20, 0], [.45, 1.0, .02], [.44, .82, .02]], .030, 2, 5); });
   ferro(M, 2.2, .45); const S = [1.17, y, -.10]; M.tornio([[.11, 0], [.145, .27], [.150, .27], [.140, .26], [.108, .02], [.0004, .02]], 10, S, Y); corda(M, [V.add(S, [.14, .26, 0]), V.add(S, [.10, .44, .06]), V.add(S, [-.10, .44, .06]), V.add(S, [-.14, .26, 0])], .008, 2, 3);
   // l'archetto che la riparava dalle auto, piegato da una di loro
-  ferro(M, 1.8, .6); M.tubo(morbida([[-1.18, -.5, .50], [-1.18, .25, .50], [-1.24, .74, .42], [-1.20, .80, .10], [-1.20, .74, -.34], [-1.18, .2, -.42], [-1.18, -.5, -.42]], 2), .045, 6, { aperto: true }); tanica(M, [-1.62, .20, .10], ruota(0, .5, 0), [.10, .045, .030]); straccio(M, [-1.22, .72, .30], [0, 0, 1], [-.5, -.7, .1], .18, .42, STRACCIO, 4); duna(M, [-1.3, 0, -.60], [1.25, 0, -.60], [0, 0, -1], .15, .7, 4, 8);
+  ferro(M, 1.8, .6); M.tubo(morbida([[-1.18, -.5, .50], [-1.18, .25, .50], [-1.24, .74, .42], [-1.20, .80, .10], [-1.20, .74, -.34], [-1.18, .2, -.42], [-1.18, -.5, -.42]], 2), .045, 6, { aperto: true }); tanica(M, [-1.62, .20, .10], ruota(0, .5, 0), [.10, .045, .030]); straccio(M, [-1.22, .72, .30], [0, 0, 1], [-.5, -.7, .1], .18, .42, SCIALBO, 4); duna(M, [-1.3, 0, -.60], [1.25, 0, -.60], [0, 0, -1], .15, .7, 4, 8);
   return M.fine();
 }
 
@@ -385,13 +391,13 @@ function falo() {
   // la griglia con il pentolino, girata di lato
   ferro(M, 1.8, .5); asta(M, [-.46, -.4, -.10], [-.46, 1.92, -.10], .026, 5); asta(M, [-.50, 1.84, -.10], [.06, 1.90, -.06], .020, 4); catenella(M, [[.02, 1.88, -.06], [.02, 1.56, -.06]], .09, .012); bruciato(M); M.tornio([[.0004, 1.33], [.10, 1.33], [.12, 1.36], [.115, 1.49], [.125, 1.50]], 9, [.02, 0, -.06], Y); ferro(M, 1.6); M.tubo([[-.095, 1.49, -.06], [-.05, 1.58, -.06], [.09, 1.58, -.06], [.135, 1.49, -.06]], .009, 3, { aperto: true });
   // due gomme per sedersi, una con la coperta
-  pneumatico(M, [-1.25, .15, .75], V.n([.06, 1, .04]), .47, .16, { seg: 13, nero: .034 }); pneumatico(M, [-1.23, .44, .74], V.n([-.05, 1, .06]), .45, .15, { seg: 13, nero: .028 }); pneumatico(M, [.70, .16, 1.42], V.n([.04, 1, -.06]), .50, .17, { seg: 13, nero: .036 }); tela(M, STRACCIO, .9); M.griglia((i, j) => { const x = (i / 5 - .5) * 1.05, z = (j / 4 - .5) * .62, d = Math.max(0, Math.hypot(x, z * 1.1) - .38); return [-1.23 + x, .605 + .012 * Math.sin(i * 2 + j) - d * 1.5, .74 + z]; }, 5, 4, { gira: true });
+  pneumatico(M, [-1.25, .15, .75], V.n([.06, 1, .04]), .47, .16, { seg: 13, nero: .034 }); pneumatico(M, [-1.23, .44, .74], V.n([-.05, 1, .06]), .45, .15, { seg: 13, nero: .028 }); pneumatico(M, [.70, .16, 1.42], V.n([.04, 1, -.06]), .50, .17, { seg: 13, nero: .036 }); tela(M, SCIALBO, .9); M.griglia((i, j) => { const x = (i / 5 - .5) * 1.05, z = (j / 4 - .5) * .62, d = Math.max(0, Math.hypot(x, z * 1.1) - .38); return [-1.23 + x, .605 + .012 * Math.sin(i * 2 + j) - d * 1.5, .74 + z]; }, 5, 4, { gira: true });
   // legna: tavole di cassa, un traverso di ferrovia, rami secchi
   const L = [[1.30, .06, -.40, .12, 1.25, .16, .11], [1.52, .06, -.28, .02, 1.10, .15, .10], [1.76, .05, -.42, -.06, 1.05, .12, .09], [1.38, .17, -.36, .30, 1.15, .14, .09], [1.62, .16, -.32, -.18, 1.20, .13, .08], [1.50, .26, -.36, .10, 1.00, .16, .06]]; L.forEach(([x, y, z, g, l, w, h], k) => { legno(M, .75 + .22 * ((k * 3) % 4)); M.con([x, y, z], ruota(0, g, .02 * k), 1, () => trave(M, [0, 0, -l / 2], [0, 0, l / 2], w, h, Y)); }); legno(M, 1.3); for (const [a, b] of [[[1.0, .05, .55], [1.75, .10, .75]], [[1.15, .08, .85], [1.70, .05, .48]]]) M.tubo([a, V.add(V.mix(a, b, .5), Y, .07), b], .030, 5); ferro(M, 1.9, .3); M.con([1.52, .30, -.10], ruota(.5, .4, 0), 1, () => { trave(M, [0, 0, -.03], [0, 0, .15], .04, .10, Y); legno(M, 1.6); trave(M, [0, -.02, .02], [.0, .42, -.04], .035, .035, Z); });
   // il telo: tre pali e il bordo di dietro picchettato a terra
   const N = [[-1.72, 2.22, -1.25], [1.62, 2.46, -1.15], [1.88, .22, -3.15], [-1.95, .16, -3.20]]; for (const [k, p] of [[0, N[0]], [1, N[1]]]) { ferro(M, 1.3 + .4 * k, .5); asta(M, [p[0] * 1.03, -.8, p[2] + .06], V.add(p, Y, .16), .036, 6); tela(M, [.16, .12, .08]); corda(M, [V.add(p, Y, .06), V.add(p, [Math.sign(p[0]) * .45, -1.1, .50]), [p[0] + Math.sign(p[0]) * .95, .02, p[2] + .95]], .013, 1, 4); }
   tela(M); foglio(M, (i, j) => { const s = i / 9, t = j / 6, p = V.mix(V.mix(N[0], N[1], s), V.mix(N[3], N[2], s), t); return [p[0], p[1] - .30 * Math.sin(s * Math.PI) * (1 - t * .5) * (t < .01 ? .6 : 1) - .22 * Math.sin(t * Math.PI) + .035 * rum(s * 7, t * 6), p[2] + .10 * Math.sin(s * Math.PI) * (t < .01 ? -1 : 0)]; }, 9, 6, { nudo: true, tagli: false, gira: false, colore: (i, j) => V.per([.215, .165, .108], .70 + .28 * rum(i * .9, j * .8) + .25 * (j / 6)), buco: (i, j) => Math.min(Math.hypot(i - 6.6, (j - 3.1) * 1.2), Math.hypot(i - 1.2, j - 4.8) + .3) - .72 + .35 * rum(i * 1.7, j * 1.9) }); tinta(M, [.10, .13, .15], .5); M.con([-.75, 1.36, -2.12], ruota(.80, .1, 0), 1, () => { tela(M, [.10, .105, .085]); trave(M, [-.32, 0, 0], [.32, 0, 0], .50, .012, Y); });
-  vecchio(M, () => M.con([-.55, .15, -2.0], ruota(0, 1.4, 0), 1, () => telo(M, 1.2, .14, { det: .5, col: [.12, .085, .055] })), { q: .6 }); cassetta(M, [.75, -.01, -1.85], .3, 1.2, true); tanica(M, [1.30, .19, -1.75], ruota(0, -.4, 0)); straccio(M, V.add(N[1], Y, .14), [0, 1, 0], [.5, -.25, -.7], .28, 1.15, STRACCIO, 5);
+  vecchio(M, () => M.con([-.55, .15, -2.0], ruota(0, 1.4, 0), 1, () => telo(M, 1.2, .14, { det: .5, col: [.12, .085, .055] })), { q: .6 }); cassetta(M, [.75, -.01, -1.85], .3, 1.2, true); tanica(M, [1.30, .19, -1.75], ruota(0, -.4, 0)); straccio(M, V.add(N[1], Y, .14), [0, 1, 0], [.5, -.25, -.7], .28, 1.15, SCIALBO, 5);
   return M.fine();
 }
 
@@ -407,7 +413,7 @@ function soccorso() {
     M.gomma(.03); corda(M, [[.10, 1.02, .10], [.13, .94, .26], [.12, .60, .30], [.09, .42, .27]], .012, 3, 4); M.con([.09, .36, .27], ruota(.1, .4, .15), 1, () => { M.tubo([[0, .10, .0], [0, 0, .02], [0, -.10, 0]], .020, 6); for (const s of [1, -1]) M.tornio([[.034, -.02], [.038, .02], [.0004, .022]], 8, [0, s * .10, .025], Z); });
     // la porta, aperta, con le tacche di chi è passato
     M.con([-w, .62, d + .01], ruota(0, -2.05, .03), 1, () => { tinta(M, OC, .16, .3); ritaglio(M, [[.0, 0], [w * 2, 0], [w * 2, h - .64], [0, h - .64]], .018, [0, 0, 0], X, Y); acciaio(M); trave(M, [.44, .44, .02], [.44, .56, .02], .03, .03, Z); osso(M, [.36, .32, .24]); for (let k = 0; k < 9; k++) M.poli([[.08 + k * .034, .62, -.011], [.092 + k * .034, .62, -.011], [.098 + k * .034, .74, -.011], [.086 + k * .034, .74, -.011]], [0, 0, -1]); });
-    straccio(M, [w + .10, h + .55, -.10], [0, 1, 0], [.7, -.35, -.5], .22, .85, STRACCIO, 2);
+    straccio(M, [w + .10, h + .55, -.10], [0, 1, 0], [.7, -.35, -.5], .22, .85, SCIALBO, 2);
   });
   sassi(M, [[.62, .35, .17], [-.60, -.30, .20], [.45, -.48, .14]], 5); osso(M, [.12, .125, .10]); vaso(M, [.40, .09, .20], .055, .20); return M.fine();
 }
@@ -418,7 +424,7 @@ function barrieraStrada() {
   const M = new Modello(); vecchio(M, () => storci(M, URTO, () => M.con([0, .62, 0], ruota(0, -MEZZO, 0), 1, () => { guardrail(M, 6, { pali: true, storto: .7, seme: 3 }); M.con([0, 0, 3], null, 1, () => terminaleGuardrail(M, { seme: 2 })); })), { seme: 4, k: 1.7 });
   // un paraurti e una coppa sono rimasti lì; un pezzo di rete legato con il fil di ferro chiude il buco
   const Q = (x, y, z) => URTO([x, y, z]); vecchio(M, () => M.con([.95, .10, .62], ruota(.25, .35, .10), 1, () => { lucido(M, .5); storci(M, botte([[[.2, 0, 0], [0, .05, -.22], .6]]), () => M.griglia((i, j) => { const x = (i / 8 - .5) * 1.6, [y, z] = [[-.07, -.02], [-.05, .03], [.05, .03], [.07, -.02]][j]; return [x, y, z - .10 * (x * 1.2) ** 2]; }, 8, 3)); }), { zona: () => true }); coppa(M, [-.62, .05, .70], [.15, 1, .25], .18, .4);
-  straccio(M, Q(-2.55, .72, .06), [0, 1, 0], [.35, -.35, .8], .20, .62, STRACCIO, 4); duna(M, [-3.2, 0, -.10], [-.5, 0, -.35], [0, 0, -1], .34, .95, 3, 9); duna(M, [1.2, 0, -.62], [3.3, 0, -.30], [0, 0, -1], .26, .85, 6, 7); sassi(M, [[-1.35, .55, .14], [2.35, .55, .17]], 3); return M.fine();
+  straccio(M, Q(-2.55, .72, .06), [0, 1, 0], [.35, -.35, .8], .20, .62, SCIALBO, 4); duna(M, [-3.2, 0, -.10], [-.5, 0, -.35], [0, 0, -1], .34, .95, 3, 9); duna(M, [1.2, 0, -.62], [3.3, 0, -.30], [0, 0, -1], .26, .85, 6, 7); sassi(M, [[-1.35, .55, .14], [2.35, .55, .17]], 3); return M.fine();
 }
 
 // ------------------------------------------------------------------ barriera: un posto di blocco abbandonato. Tre blocchi di cemento di traverso, gomme, e mezzo cancello
@@ -431,7 +437,7 @@ function barriera() {
   for (let k = 0; k < 4; k++) pneumatico(M, [-1.55 + .05 * Math.sin(k * 3), .15 + k * .275, -.95 + .05 * Math.cos(k * 2)], V.n([.04 * Math.sin(k), 1, .03]), .47, .15, { seg: 11, coperto: k < 3, nero: .028 + .003 * k }); pneumatico(M, [-3.05, .88, .02], V.n([.10, 1, .06]), .45, .14, { seg: 12, nero: .034 }); pneumatico(M, [2.45, .40, .82], V.n([.12, .45, 1]), .47, .15, { seg: 12, nero: .030 });
   // filo spinato: una matassa tirata da un capo all'altro
   ferro(M, 1.9, .55); const n = 66; M.tubo(Array.from({ length: n }, (_, k) => { const t = k / (n - 1), a = t * TAU * 8.2, x = mix(-2.7, -.25, t); return [x, .90 + .17 * Math.sin(a) + .03 * rum(k * .5, 2), -.02 + .19 * Math.cos(a) + .06 * Math.sin(t * 5)]; }), .013, 3, { aperto: true });
-  straccio(M, [2.10, 2.22, -.60], [0, 1, 0], [.6, -.3, -.6], .26, 1.0, STRACCIO, 3); vecchio(M, () => M.con([-.10, .33, .335], ruota(-.30, .04, .10), 1, () => segnale(M, 'divieto', .36, { det: .5, storto: .8, staffe: false, seme: 2 })), { q: .35, rug: .26 }); duna(M, [-3.6, 0, -.25], [3.5, 0, -.30], [0, 0, -1], .30, .95, 5, 13); return M.fine();
+  straccio(M, [2.10, 2.22, -.60], [0, 1, 0], [.6, -.3, -.6], .26, 1.0, SCIALBO, 3); vecchio(M, () => M.con([-.10, .33, .335], ruota(-.30, .04, .10), 1, () => segnale(M, 'divieto', .36, { det: .5, storto: .8, staffe: false, seme: 2 })), { q: .35, rug: .26 }); duna(M, [-3.6, 0, -.25], [3.5, 0, -.30], [0, 0, -1], .30, .95, 5, 13); return M.fine();
 }
 
 // ------------------------------------------------------------------ officina: un container aperto su un fianco. Il fianco alzato fa da tettoia, la trave con il paranco esce fuori e tiene un motore
@@ -464,7 +470,7 @@ function officina() {
     ottone(M, .8); M.tornio([[.055, 0], [.06, .05], [.035, .06], [.05, .13], [.03, .19], [.05, .20], [.0004, .24]], 8, [-1.55, H - .52, .30], Y); ferro(M, 1.4); asta(M, [-1.55, H - .28, .30], [-1.55, H - .06, .30], .010, 3); tenda(M, [-2.90, H - .10, D + .02], X, Z, .85, 1.95, [.16, .125, .082], 3, 4);
   });
   // fuori: una gomma appoggiata
-  pneumatico(M, [2.62, .42, 1.25], V.n([1, .30, .15]), .46, .15, { seg: 12, nero: .032 }); straccio(M, [2.66, 2.80, 1.32], [0, 1, 0], [.65, -.35, -.3], .24, .95, STRACCIO, 2); duna(M, [3.05, 0, -1.9], [-3.05, 0, -1.9], [0, 0, -1], .40, 1.1, 4, 12); return M.fine();
+  pneumatico(M, [2.62, .42, 1.25], V.n([1, .30, .15]), .46, .15, { seg: 12, nero: .032 }); straccio(M, [2.66, 2.80, 1.32], [0, 1, 0], [.65, -.35, -.3], .24, .95, SCIALBO, 2); duna(M, [3.05, 0, -1.9], [-3.05, 0, -1.9], [0, 0, -1], .40, 1.1, 4, 12); return M.fine();
 }
 
 // ------------------------------------------------------------------ quello che c'era già: rampa, serbatoio, container, traliccio, copertoni
@@ -487,7 +493,7 @@ function rampa() {
   });
   M.ferro(.85, [.17, .13, .10]); for (const z of [1.0, 2.7, 4.35]) trave(M, [LT, profilo(z) - .11, z], [-LT, profilo(z) - .11, z], .11, .11); asta(M, [LT, .08, 4.35], [-LT, profilo(4.35) - .16, 4.35], .035); asta(M, [-LT, .08, 4.35], [LT, profilo(4.35) - .16, 4.35], .035);
   for (const [x, z, k] of [[1.75, 3.55, 5], [-1.8, 3.5, 5], [-.1, 3.7, 2]]) for (let i = 0; i < k; i++) pneumatico(M, [x + .05 * Math.sin(i * 3 + x), .15 + i * .275, z + .05 * Math.cos(i * 2)], [0, 1, 0], .43, .137, { seg: 9, coperto: i < k - 1 });
-  M.vernice([.13, .24, .22], .7, .5); bidone(M, [-.1, .98, 3.7], [0, 1, 0], .28, .84, { seg: 9 }); straccio(M, [LP + .06, 3.05, 4.42], [0, 1, 0], [.35, -.1, -.95], .34, .95, [.20, .034, .022], 1); straccio(M, [-LP - .06, 3.0, 4.42], [0, 1, 0], [-.2, -.2, -.95], .30, 1.1, [.20, .034, .022], 4);
+  M.vernice([.13, .24, .22], .7, .5); bidone(M, [-.1, .98, 3.7], [0, 1, 0], .28, .84, { seg: 9 }); straccio(M, [LP + .06, 3.05, 4.42], [0, 1, 0], [.35, -.1, -.95], .34, .95, STRACCIO, 1); straccio(M, [-LP - .06, 3.0, 4.42], [0, 1, 0], [-.2, -.2, -.95], .30, 1.1, STRACCIO, 4);
   return M.fine();
 }
 const pezziRampa = Array.from({ length: 6 }, (_, k) => { const a = -RL + 1.5 * k, b = a + 1.5; return [RW, -RW].flatMap(x => [[x, -.8, a], [x, -.8, b], [x, profilo(a) + .012, a], [x, profilo(b) + .012, b]]); });
@@ -537,7 +543,7 @@ function traliccio() {
 function copertoni() {
   const M = new Modello(), r = caso(12), G = []; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + .3; G.push([[Math.cos(a) * .98, .10, Math.sin(a) * .92], [.12 * Math.cos(a), 1, .12 * Math.sin(a)], .46, .15]); } for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + .8; G.push([[Math.cos(a) * .55, .40 + .03 * k, Math.sin(a) * .52], [.22 * Math.cos(a), 1, .20 * Math.sin(a)], .45, .15]); }
   G.push([[.05, .72, .02], [.12, 1, -.10], .47, .16], [[1.58, .30, .55], [.86, .50, .12], .46, .14], [[-1.42, .33, -.75], [-.72, .60, -.30], .44, .15], [[-.35, .16, 1.62], [.05, 1, .06], .55, .19], [[.20, .92, -.05], [.45, .85, .20], .40, .12]);
-  for (const [c, a, q, b] of G) pneumatico(M, c, V.n([a[0] + .06 * (r() - .5), a[1], a[2] + .06 * (r() - .5)]), q, b, { seg: 11, nero: .030 + .016 * r() }); M.ferro(.8, [.24, .20, .17]); trave(M, [.1, -.8, .05], [.22, 2.35, -.05], .07, .07); straccio(M, [.22, 2.20, -.05], [0, 1, 0], [-.45, .02, -.85], .34, 1.0, [.20, .034, .022], 3);
+  for (const [c, a, q, b] of G) pneumatico(M, c, V.n([a[0] + .06 * (r() - .5), a[1], a[2] + .06 * (r() - .5)]), q, b, { seg: 11, nero: .030 + .016 * r() }); M.ferro(.8, [.24, .20, .17]); trave(M, [.1, -.8, .05], [.22, 2.35, -.05], .07, .07); straccio(M, [.22, 2.20, -.05], [0, 1, 0], [-.45, .02, -.85], .34, 1.0, SCIALBO, 3);
   return M.fine();
 }
 
@@ -560,13 +566,13 @@ export default {
   lampione: { corpo: lampioneFermo, gusci: [tronco([0, -1.2, 0], [0, .08, 0], .36, .36, 4), tronco([0, 0, 0], [-.14, 3.3, .04], .12, .09, 6), tronco([-.14, 3.3, .04], [-.75, 6.6, .20], .09, .08, 6)], basso: [.62, .32], raggio: 1.8 },
   lampione_rotto: { corpo: lampioneRotto, gusci: [tronco([0, -1.2, 0], [0, .08, 0], .36, .36, 4), tronco([0, 0, 0], [.03, 2.40, 0], .12, .09, 6), tronco([.10, 2.45, 0], [3.02, .30, .22], .08, .07, 6), tronco([2.95, .32, .21], [4.18, .08, .62], .06, .06, 5), blocco([4.48, .08, .74], [.42, .10, .24], -.35)], basso: [.62, .32], raggio: 5 },
   semaforo: { corpo: semaforoMorto, gusci: [tronco([0, -1.2, 0], [0, .08, 0], .36, .36, 4), tronco([0, 0, 0], [-.30, 5.4, .55], .12, .08, 6), tronco([-.28, 5.2, .5], [-.30, 5.35, 3.5], .06, .06, 5), blocco([-.28, 4.30, 3.25], [.30, .55, .34]), blocco([.24, 2.88, .16], [.24, .50, .20])], basso: [.62, .32], raggio: 3.6 },
-  falo: { corpo: falo, gusci: [tronco([0, 0, 0], [-.03, 1.03, 0], .33, .31, 8), tronco([-1.25, 0, .75], [-1.23, .60, .74], .47, .45, 8), tronco([.70, 0, 1.42], [.70, .33, 1.42], .50, .48, 8), blocco([1.52, .14, -.36], [.38, .16, .60]), tronco([-1.77, -.8, -1.19], [-1.72, 2.36, -1.25], .05, .05, 4), tronco([1.67, -.8, -1.09], [1.62, 2.60, -1.15], .05, .05, 4), [[-1.72, 2.20, -1.25], [1.62, 2.44, -1.15], [1.88, .20, -3.15], [-1.95, .14, -3.20], [-1.72, 1.92, -1.25], [1.62, 2.16, -1.15], [1.88, -.2, -3.05], [-1.95, -.2, -3.10]]], fuochi: [{ p: [0, .97, 0], r: .30, l: 1.35 }], basso: [.62, .32], raggio: 3.6 },
+  falo: { corpo: falo, gusci: [tronco([0, 0, 0], [-.03, 1.03, 0], .33, .31, 8), tronco([-1.25, 0, .75], [-1.23, .60, .74], .47, .45, 8), tronco([.70, 0, 1.42], [.70, .33, 1.42], .50, .48, 8), blocco([1.52, .14, -.36], [.38, .16, .60]), tronco([-1.77, -.8, -1.19], [-1.72, 2.36, -1.25], .05, .05, 4), tronco([1.67, -.8, -1.09], [1.62, 2.60, -1.15], .05, .05, 4), [[-1.72, 2.20, -1.25], [1.62, 2.44, -1.15], [1.88, .20, -3.15], [-1.95, .14, -3.20], [-1.72, 1.92, -1.25], [1.62, 2.16, -1.15], [1.88, -.2, -3.05], [-1.95, -.2, -3.10]]], fuochi: [{ p: [0, .97, 0], r: .30, l: 1.35, notte: true }], basso: [.62, .32], raggio: 3.6 },
   guardrail: { corpo: barrieraStrada, gusci: [[-3, -.9].flatMap(x => [.10, .80].flatMap(y => [-.17, .05].map(z => [x, y, URTO([x, .62, z])[2]]))), [-.9, .35].flatMap(x => [.05, x > 0 ? .64 : .76].flatMap(y => [-.17, .05].map(z => [x, y, URTO([x, .62, z])[2]]))), [.35, 1.7].flatMap(x => [.05, x < 1 ? .64 : .78].flatMap(y => [-.17, .05].map(z => [x, y, URTO([x, .62, z])[2]]))), [1.7, 3].flatMap(x => [.10, .86].flatMap(y => [-.17, .05].map(z => [x, y, URTO([x, .62, z])[2]])))], basso: [.62, .32], raggio: 3.6 },
-  barriera: { corpo: barriera, gusci: [...NJ.map(([o, g, t]) => [-1.13, 1.13].flatMap(z => [[-.30, 0], [.30, 0], [-.27, .20], [.27, .20], [-.10, .82], [.10, .82]].map(([x, y]) => V.add(ruota(t, MEZZO + g, 0)([x, y, z]), o)))), blocco([.92, 1.2, -.72], [1.18, 1.1, .16], .06), tronco([-1.55, 0, -.95], [-1.55, 1.12, -.95], .49, .47, 8), tronco([-3.05, .74, .02], [-3.05, 1.02, .02], .46, .46, 8), tronco([2.40, .34, .64], [2.49, .46, .98], .46, .46, 8)], basso: [.62, .32], raggio: 4 },
+  barriera: { corpo: () => opaco(barriera), gusci: [...NJ.map(([o, g, t]) => [-1.13, 1.13].flatMap(z => [[-.30, 0], [.30, 0], [-.27, .20], [.27, .20], [-.10, .82], [.10, .82]].map(([x, y]) => V.add(ruota(t, MEZZO + g, 0)([x, y, z]), o)))), blocco([.92, 1.2, -.72], [1.18, 1.1, .16], .06), tronco([-1.55, 0, -.95], [-1.55, 1.12, -.95], .49, .47, 8), tronco([-3.05, .74, .02], [-3.05, 1.02, .02], .46, .46, 8), tronco([2.40, .34, .64], [2.49, .46, .98], .46, .46, 8)], basso: [.62, .32], raggio: 4 },
   soccorso: { corpo: soccorso, gusci: [blocco([-.05, .80, 0], [.29, .92, .23]), blocco([-.11, 2.0, 0], [.36, .34, .28]), blocco([-.38, 1.22, .45], [.12, .48, .24], -.35)], basso: [.62, .32], raggio: 1.3 },
-  officina: { corpo: officina, gusci: [blocco([0, 1.25, -1.84], [3.05, 1.38, .07]), blocco([3.0, 1.25, -.60], [.07, 1.38, 1.26]), blocco([-3.0, 1.25, -.60], [.07, 1.38, 1.26]), blocco([0, 2.54, -.60], [3.05, .07, 1.26]), blocco([0, -.05, -.60], [3.05, .11, 1.26]), blocco([-1.28, .52, -1.32], [1.28, .48, .40]), blocco([.55, 1.20, 1.57], [.40, .48, .42], .55), [[-2.95, 2.52, .68], [2.95, 2.52, .68], [-2.95, 2.64, .68], [2.95, 2.64, .68], [-2.95, 2.84, 2.70], [2.95, 2.84, 2.70], [-2.95, 2.96, 2.70], [2.95, 2.96, 2.70]]], basso: [.62, .32], raggio: 4.4 },
-  serbatoio: { corpo: serbatoio, gusci: [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => tronco([x * 2.0, -1.5, z * 2.0], [x * 1.28, 5.5, z * 1.28], .16, .16, 4)).concat([tronco([0, 5.6, 0], [0, 8.6, 0], 2.05, 2.05, 8)]), basso: [.62, .32], raggio: 3 },
-  container: { corpo: container, gusci: [blocco([1.18, 1.18, 0], [.07, 1.38, 3.03]), blocco([-1.18, 1.18, 0], [.07, 1.38, 3.03]), blocco([0, 2.48, 0], [1.22, .07, 3.03]), blocco([0, 1.18, -3.0], [1.22, 1.38, .06]), blocco([.60, 1.18, 3.03], [.60, 1.30, .05]), blocco([0, -.12, 0], [1.22, .16, 3.03])], basso: [.62, .32], raggio: 4 },
+  officina: { corpo: () => opaco(officina), gusci: [blocco([0, 1.25, -1.84], [3.05, 1.38, .07]), blocco([3.0, 1.25, -.60], [.07, 1.38, 1.26]), blocco([-3.0, 1.25, -.60], [.07, 1.38, 1.26]), blocco([0, 2.54, -.60], [3.05, .07, 1.26]), blocco([0, -.05, -.60], [3.05, .11, 1.26]), blocco([-1.28, .52, -1.32], [1.28, .48, .40]), blocco([.55, 1.20, 1.57], [.40, .48, .42], .55), [[-2.95, 2.52, .68], [2.95, 2.52, .68], [-2.95, 2.64, .68], [2.95, 2.64, .68], [-2.95, 2.84, 2.70], [2.95, 2.84, 2.70], [-2.95, 2.96, 2.70], [2.95, 2.96, 2.70]]], basso: [.62, .32], raggio: 4.4 },
+  serbatoio: { corpo: () => opaco(serbatoio), gusci: [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => tronco([x * 2.0, -1.5, z * 2.0], [x * 1.28, 5.5, z * 1.28], .16, .16, 4)).concat([tronco([0, 5.6, 0], [0, 8.6, 0], 2.05, 2.05, 8)]), basso: [.62, .32], raggio: 3 },
+  container: { corpo: () => opaco(container), gusci: [blocco([1.18, 1.18, 0], [.07, 1.38, 3.03]), blocco([-1.18, 1.18, 0], [.07, 1.38, 3.03]), blocco([0, 2.48, 0], [1.22, .07, 3.03]), blocco([0, 1.18, -3.0], [1.22, 1.38, .06]), blocco([.60, 1.18, 3.03], [.60, 1.30, .05]), blocco([0, -.12, 0], [1.22, .16, 3.03])], basso: [.62, .32], raggio: 4 },
   traliccio: { corpo: traliccio, gusci: [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => tronco([x * 1.62, -1.6, z * 1.62], [x * .52, 9, z * .52], .10, .08, 4)).concat([blocco([0, 12, 0], [.46, 3, .46])]), basso: [.62, .32], raggio: 4 },
   copertoni: { corpo: copertoni, gusci: [[...tronco([0, -.2, 0], [0, .30, 0], 1.42, 1.36, 8)], [...tronco([0, .28, 0], [0, .92, 0], 1.02, .48, 7)], blocco([-.35, .12, 1.62], [.42, .24, .42]), tronco([.1, 0, .05], [.22, 2.3, -.05], .05, .05, 4)], basso: [.62, .32], raggio: 2.2 },
 };

@@ -11,7 +11,7 @@ export async function mondo() {
 }
 export const crea = (m, id, x, z, rot) => new Veicolo(m, mezzo(id).P, x, z, rot);
 /** Dà al mezzo una velocità in avanti, con le ruote che già girano */
-export const lancia = (m, v, kmh) => { const k = kmh / 3.6; v.corpo.SetLinearVelocity(new m.J.Vec3(v.R[6] * k, v.R[7] * k, v.R[8] * k)); for (const o of v.ruote) o.omega = k / o.r; v.marcia = kmh > 75 ? 2 : 1; };
+export const lancia = (m, v, kmh) => { const k = kmh / 3.6; v.corpo.SetLinearVelocity(new m.J.Vec3(v.R[6] * k, v.R[7] * k, v.R[8] * k)); for (const o of v.ruote) o.omega = k / o.r; v.marcia = kmh > 75 ? 2 : 1; if (v.P.moto) v.giriRad = k / v.rm * v.P.cambio.rapporti[v.marcia - 1] * v.P.cambio.finale; }; // la moto ha un motore leggero: con i giri al minimo la ruota dietro si bloccherebbe
 export const va = (m, v, c) => { m.urti.length = 0; v.passo(PASSO, c); m.avanza(PASSO); };
 
 /** Segue una fila di punti { x, z, tx, tz, w } come farebbe chi gioca: freccia sì/no, gas e freno. arrivato(): quando smettere.

@@ -1,0 +1,55 @@
+// I livelli: solo dati. Le regole stanno in motore.js.
+// Un livello: { id, nome, cosa (sotto i 60 caratteri), mezzo: id | null (a piedi), notte, parte: un punto (vedi dove in autista.js), via: la linea che porta in fondo, passi, tempi: [tre dadi, due dadi, limite] in secondi | null,
+//   serve: che cosa deve esserci nel mondo (un mezzo, una strada o un posto): finché manca il livello non compare;
+//   resiste: quanti colpi regge il mezzo (somma in m/s), solo dove la salute conta; barriere: file di bidoni pieni attraverso la strada; muri: chiusure che non si spostano (posto, z, largo), sempre dietro a qualcosa che si vede;
+//   avversari: [{ mezzo, dove, umore, ritmo, kmh (il massimo), resiste, preda, quando: aspetta fermo finché chi gioca non è a questa distanza }], al massimo tre }
+// botta: quanta salute costa al massimo un urto solo agli avversari (a chi gioca la metà). Un passo può avere la sua via, se si torna indietro sulla stessa strada
+// Passi: vai { a, raggio, fermo } | porte { ogni, da, a, stile, largo } lungo la via, o { punti } | raccogli { cose, tipo } | butta { file, quanti } | salta { metri, tempo, a: dove si atterra, vuoto: chi ci cade ha perso } | velocita { kmh } | porta { a, regge } | sperona { quanti } | scappa { a } | gara { a } | apiedi { fuochi: con y (quota nel posto) si può salire, getto: da dove esce l'acqua, gesto, tiene }
+const STRADA = (strada, da, a, lato) => ({ strada, da, a, lato });
+const PONTE = (x, z = -14.3) => ({ posto: 'viadotto', x, z }), GIRO = [[102, -8], [108, 8], [94, 24], [60, 33], [0, 36], [-70, 34], [-120, 28], [-160, 18], [-176, 2], [-164, -12]].map(p => PONTE(...p)), DIGA = (x, z) => ({ posto: 'diga', x, z });
+/** Il giro sul lago di sale: gradi -> punto */
+const TONDO = g => { const c = Math.cos(g / 57.2958) * 135, s = Math.sin(g / 57.2958) * 135; return [-715 + .79 * c + .61 * s, -712 + .61 * c - .79 * s]; };
+export const LIVELLI = [
+  { id: 'rodaggio', nome: 'Rodaggio', cosa: 'Passa fra i fuochi, fino al distributore', mezzo: 'ruggine', notte: false, parte: { strada: 'anello', metro: 2010 }, via: [STRADA('anello', 2010, 260), STRADA('sosta', 0, 40)],
+    passi: [{ tipo: 'porte', da: 90, a: -120, ogni: 105, stile: 'fuoco' }, { tipo: 'vai', a: { strada: 'sosta', metro: 40 }, raggio: 14 }], tempi: [68, 88, 124] },
+  { id: 'bidoni', nome: 'Strike', cosa: 'Butta giù ventiquattro bidoni con la lama', mezzo: 'toro', notte: false, parte: { strada: 'ovest', metro: 560 }, via: [STRADA('ovest', 560, 1290)],
+    passi: [{ tipo: 'butta', quanti: 24, file: [[90, 0], [215, 1.2], [340, -1.2], [465, 1.2], [590, -1.2], [705, 0]] }], tempi: [33, 42, 58] },
+  { id: 'taniche', nome: 'A secco', cosa: 'Raccogli sei taniche ai lati della strada', mezzo: 'ruggine', notte: false, parte: { strada: 'anello', metro: 690 }, via: [STRADA('anello', 690, 1420)],
+    passi: [{ tipo: 'raccogli', che: 'tanica', cose: [[790, 13], [895, -13], [1000, 14], [1110, -13], [1225, 14], [1345, -13]].map(([metro, lato]) => ({ strada: 'anello', metro, lato })) }], tempi: [74, 94, 132] },
+  { id: 'dune', nome: 'Creste', cosa: 'Salta di duna in duna fra gli stracci', mezzo: 'scorpione', notte: false, parte: { strada: 'dune', metro: 20 }, via: [STRADA('dune', 20, 70), [420, 372], [470, 398], [520, 430], [548, 480], [530, 540], [575, 575], [600, 616], [622, 652]],
+    passi: [{ tipo: 'porte', punti: [[420, 372], [470, 398], [520, 430], [548, 480], [530, 540], [575, 575], [600, 616], [622, 652]], stile: 'stracci', largo: 5.5 }], tempi: [51, 65, 91] },
+  { id: 'gola', nome: 'La gola', cosa: 'Sfonda gli sbarramenti fino al portale', mezzo: 'ariete', notte: false, parte: { strada: 'anello', metro: 1690 }, via: [STRADA('anello', 1690, 1938), STRADA('gola', 16, -14)],
+    barriere: [{ strada: 'anello', metro: 1840 }, { strada: 'gola', metro: 55 }, { strada: 'gola', metro: 135 }, { strada: 'gola', metro: 250 }, { strada: 'gola', metro: 370 }], avversari: [{ mezzo: 'ruggine', dove: { strada: 'gola', metro: 190, rot: 1.5 }, umore: 'fermo' }, { mezzo: 'ruggine', dove: { strada: 'gola', metro: 315, rot: -1.4 }, umore: 'fermo' }],
+    passi: [{ tipo: 'porte', dove: [{ strada: 'anello', metro: 1840 }, { strada: 'gola', metro: 55 }, { strada: 'gola', metro: 135 }, { strada: 'gola', metro: 250 }, { strada: 'gola', metro: 370 }], stile: 'nude', largo: 8 }, { tipo: 'vai', a: { strada: 'gola', metro: -14 }, raggio: 13 }], tempi: [45, 58, 80] },
+  { id: 'cima', nome: 'In cima', cosa: 'Arriva alla vetta, per la strada che vuoi', mezzo: 'stambecco', notte: false, parte: { strada: 'monte', metro: 160 }, via: [STRADA('monte', 160)],
+    passi: [{ tipo: 'vai', a: { strada: 'monte', metro: -4 }, raggio: 12 }], tempi: [53, 69, 95] },
+  { id: 'carico', nome: 'Uova', cosa: 'Fuori dalla cava senza rompere il carico', mezzo: 'mammut', notte: false, parte: { strada: 'cava', metro: -48, verso: -1 }, via: [STRADA('cava', -48, 70)],
+    passi: [{ tipo: 'porta', a: { strada: 'cava', metro: 70 }, raggio: 14, regge: 18 }], tempi: [58, 75, 104] },
+  { id: 'sale', nome: 'Testacoda', cosa: 'Un giro attorno al relitto, poi i 160 sul sale', mezzo: 'cerasta', notte: false, parte: [...TONDO(0), 2.485], via: [...Array.from({ length: 19 }, (_, k) => TONDO(k * 20)), [-482, -793]],
+    passi: [{ tipo: 'porte', punti: [45, 90, 135, 180, 225, 270, 315, 357].map(TONDO), stile: 'stracci', largo: 7 }, { tipo: 'velocita', kmh: 160 }], tempi: [53, 68, 92] },
+  { id: 'cisterna', nome: 'La cisterna', cosa: 'Raggiungi lo spazzaneve e speronalo', mezzo: 'ariete', notte: false, parte: { strada: 'est', metro: 60 }, via: [STRADA('est', 60, 2900)], resiste: 60,
+    avversari: [{ mezzo: 'toro', dove: { strada: 'est', metro: 150 }, umore: 'scappa', ritmo: .8, kmh: 50, resiste: 14, preda: true }, { mezzo: 'ruggine', dove: { strada: 'est', metro: 115, lato: 2.5 }, umore: 'insegue', ritmo: .75, kmh: 110, resiste: 16 }],
+    passi: [{ tipo: 'sperona' }], tempi: [50, 66, 96] },
+  { id: 'notte', nome: 'Notte fonda', cosa: 'Segui i fuochi fino alla città, con i soli fari', mezzo: 'ruggine', serve: ['citta'], notte: true, parte: { strada: 'ovest', metro: 160 }, via: [STRADA('ovest', 160, 745), STRADA('citta', 6), { posto: 'citta', z: 60 }, { posto: 'citta', z: -6 }],
+    passi: [{ tipo: 'porte', da: 90, a: -150, ogni: 118, stile: 'fuoco' }, { tipo: 'vai', a: { posto: 'citta', z: 2 }, raggio: 11 }], tempi: [62, 80, 112] },
+  { id: 'fuoco', nome: 'L\'acqua', cosa: 'A piedi: apri la valvola, poi i fuochi in cima', mezzo: null, vicino: 'ruggine', serve: ['diga'], notte: true, parte: { ...DIGA(0, 60), rot: 3.1416 },
+    via: [[0, 60], [0, 34], [3, 24], [24, 17], [23.4, 4], [22.1, -1.4], [22.1, -13.6], [18, -14.4], [21.6, -16], [22.4, -23.4], [32.2, -23.4], [32.2, -25.4], [23.4, -25.4], [23.4, -23.4], [32.2, -23.4], [32.2, -25.4], [22.4, -25.4], [22.4, -34.2], [21.4, -36.4], [17, -36.4], [4, -36.6], [-32, -33]].map(p => DIGA(...p)),
+    passi: [{ tipo: 'apiedi', gesto: 'Accendi', tiene: 1, fuochi: [{ ...DIGA(18, -14.6), y: 6, gesto: 'Gira', tiene: 2.2, getto: [18, 4, -10.8], dillo: 'Sali la scala' }, { ...DIGA(4, -37.6), y: 26, dillo: 'Sali fino in cima' }, { ...DIGA(-32, -33.7), y: 26 }] }], tempi: [64, 82, 112] },
+  { id: 'salto', nome: 'Il salto', cosa: 'Salta il ponte spezzato, poi fallo ancora', mezzo: 'moto', serve: ['moto', 'viadotto'], notte: false, parte: { ...PONTE(-150), rot: 1.5708 }, via: [PONTE(-150), PONTE(78)],
+    passi: [{ tipo: 'salta', metri: 14, a: PONTE(27), vuoto: PONTE(0, -13) }, { tipo: 'vai', a: PONTE(-150, 20), raggio: 17, via: [PONTE(20), PONTE(82), ...GIRO] }, { tipo: 'salta', metri: 14, a: PONTE(27), vuoto: PONTE(0, -13), via: [...GIRO.slice(-4), PONTE(-120), PONTE(78)] }], tempi: [52, 68, 98] },
+  { id: 'rottami', nome: 'Rottami', cosa: 'Colpiscili con il muso: vince l\'ultimo che va', mezzo: 'ariete', serve: ['arena'], notte: false, parte: { posto: 'arena', x: 0, z: 28, rot: 3.1416 }, via: [{ posto: 'arena', z: 28 }, { posto: 'arena', z: -28 }], resiste: 60, botta: .28, barriere: [{ posto: 'arena', z: 37 }], muri: [{ posto: 'arena', z: 38.6, largo: 11 }],
+    avversari: [{ mezzo: 'ruggine', dove: { posto: 'arena', x: 0, z: -30 }, umore: 'insegue', ritmo: .5, kmh: 42, resiste: 22 }, { mezzo: 'scorpione', dove: { posto: 'arena', x: 28, z: -8, rot: -1.57 }, umore: 'insegue', ritmo: .5, kmh: 42, resiste: 22 }, { mezzo: 'ruggine', dove: { posto: 'arena', x: -28, z: -8, rot: 1.57 }, umore: 'insegue', ritmo: .5, kmh: 42, resiste: 22 }],
+    passi: [{ tipo: 'sperona', tutti: true }], tempi: [60, 85, 126] },
+  { id: 'fuga', nome: 'Fuga', cosa: 'Ti inseguono: arriva intero alla raffineria', mezzo: 'moto', serve: ['moto', 'arena', 'raffineria'], notte: false, parte: { strada: 'arena', metro: 545, verso: -1 }, via: [STRADA('arena', 545, 100), STRADA('est', 395, 1006), STRADA('raffineria', 4), { posto: 'raffineria', z: 45 }, { posto: 'raffineria', z: 14 }], resiste: 90,
+    avversari: [{ mezzo: 'scorpione', dove: { strada: 'arena', metro: 572, verso: -1, lato: 1 }, umore: 'insegue', ritmo: .8, kmh: 105, resiste: 14 }, { mezzo: 'ruggine', dove: { strada: 'est', metro: 520, lato: -20, rot: .6 }, umore: 'insegue', ritmo: .8, kmh: 100, resiste: 18, quando: 70 }, { mezzo: 'ruggine', dove: { strada: 'est', metro: 860, lato: -16, rot: .6 }, umore: 'insegue', ritmo: .8, kmh: 100, resiste: 18, quando: 70 }],
+    passi: [{ tipo: 'scappa', a: { posto: 'raffineria', z: 28 }, raggio: 13 }], tempi: [90, 116, 165] },
+  { id: 'record', nome: 'Duecentotrenta', cosa: 'Tocca i 230 all\'andata, poi anche al ritorno', mezzo: 'cerasta', serve: ['rettilineo'], notte: false, parte: { strada: 'rettilineo', metro: 15 }, via: [STRADA('rettilineo', 15)],
+    passi: [{ tipo: 'velocita', kmh: 230 }, { tipo: 'vai', a: { strada: 'rettilineo', metro: 1290 }, raggio: 75, fermo: true }, { tipo: 'velocita', kmh: 230, via: [STRADA('rettilineo', 1290, 15)] }], tempi: [56, 72, 100] },
+  { id: 'grande', nome: 'Il giro grande', cosa: 'Gara in quattro: arriva prima degli altri', mezzo: 'ruggine', serve: ['grande'], notte: false, parte: { strada: 'grande', metro: 20, lato: -2 }, via: [STRADA('grande', 20, 3000)],
+    avversari: [{ mezzo: 'ruggine', dove: { strada: 'grande', metro: 34, lato: 2.2 }, umore: 'segue', ritmo: .78, kmh: 118 }, { mezzo: 'scorpione', dove: { strada: 'grande', metro: 34, lato: -2.2 }, umore: 'segue', ritmo: .74, kmh: 112 }, { mezzo: 'ruggine', dove: { strada: 'grande', metro: 20, lato: 2.2 }, umore: 'segue', ritmo: .7, kmh: 106 }],
+    passi: [{ tipo: 'gara', ogni: 260 }], tempi: [120, 155, 216] },
+];
+/** I livelli che si possono fare in questo mondo, nell'ordine */
+export const ciSono = (t, mezzo) => LIVELLI.filter(l => [...(l.serve || []), l.mezzo || l.vicino, ...(l.avversari || []).map(a => a.mezzo)].every(s => !s || mezzo(s) || t.strade.some(q => q.nome === s) || t.posti.some(q => q.id === s)));
+/** Si aprono due alla volta: i primi due subito, poi altri due per ogni livello riuscito -> Set di id */
+export const aperti = (L, salvati) => new Set(L.slice(0, 2 + 2 * L.filter(l => salvati[l.id] && salvati[l.id].dadi > 0).length).map(l => l.id));

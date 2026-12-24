@@ -25,8 +25,15 @@ export function curvaPunti(t, x) { // interpolazione monotona dolce su tabella [
   const m0 = (b[1] - p0[1]) / (b[0] - p0[0] || 1) * h, m1 = (p3[1] - a[1]) / (p3[0] - a[0] || 1) * h, u2 = u * u, u3 = u2 * u;
   return (2 * u3 - 3 * u2 + 1) * a[1] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[1] + (u3 - u2) * m1;
 }
-/** Curva morbida che passa per i punti dati (3D): n tratti fra un punto e l'altro. Per tubi piegati, cavi, corna. */
+/** Curva morbida che passa per i punti dati (3D): n tratti fra un punto e l'altro. Per tubi piegati e cavi. */
 export const morbida = (pt, n = 6) => { const o = []; for (let i = 0; i < pt.length - 1; i++) for (let k = 0; k < n; k++) { const g = j => pt[lim(j, 0, pt.length - 1)], t = k / n, [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)]; o.push([0, 1, 2].map(q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3))); } o.push(pt[pt.length - 1]); return o; };
+
+/** Verso di un vertice di griglia(), lamiera() o foglio() dove la superficie si chiude in un punto o in uno spigolo e i vicini coincidono: la somma delle facce che toccano quel punto dello spazio, o quelle più vicine lungo j. */
+export function chiuso(P, i, j, ni, nj, ch) {
+  const stesso = (a, b) => V.l(V.sub(a, b)) < 1e-9, facce = (I, J) => { let n = [0, 0, 0]; for (const a of [I - 1, I]) for (const b of [J - 1, J]) { const u = ch ? (a + ni) % ni : a; if (u < 0 || u >= ni || b < 0 || b >= nj) continue; n = V.add(n, V.x(V.sub(P[u + 1][b + 1], P[u][b]), V.sub(P[u][b + 1], P[u + 1][b]))); } return n; };
+  for (let k = 0; k <= nj; k++) for (const J of k ? [j - k, j + k] : [j]) { if (J < 0 || J > nj) continue; let n = [0, 0, 0]; for (let I = 0; I < ni + (ch ? 0 : 1); I++) if (stesso(P[I][J], P[i][J])) n = V.add(n, facce(I, J)); if (V.l(n) < 1e-12) n = facce(i, J); if (V.l(n) > 1e-12) return n; }
+  return [0, 1, 0];
+}
 
 export class Modello {
   constructor() { this.luci = []; this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; this.mx = 1; this.verso = 1; this.tr = null; this.r = caso(1234); this.mat([.5, .5, .5], .5, 0, 0, 0); }
@@ -62,7 +69,7 @@ export class Modello {
     const s = op.gira ? -1 : 1, ch = op.chiusa, id = [], col = this.col;
     for (let i = 0; i <= ni; i++) { id.push([]); for (let j = 0; j <= nj; j++) {
       const a = ch ? P[(i - 1 + ni) % ni][j] : P[Math.max(0, i - 1)][j], b = ch ? P[(i + 1) % ni][j] : P[Math.min(ni, i + 1)][j];
-      let n = V.x(V.sub(b, a), V.sub(P[i][Math.min(nj, j + 1)], P[i][Math.max(0, j - 1)])); n = V.n(n); if (s < 0) n = n.map(x => -x);
+      let n = V.x(V.sub(b, a), V.sub(P[i][Math.min(nj, j + 1)], P[i][Math.max(0, j - 1)])); if (V.l(n) < 1e-12) n = chiuso(P, i, j, ni, nj, ch); n = V.n(n); if (s < 0) n = n.map(x => -x);
       if (op.colore) this.col = op.colore(i, j);
       if (op.normale) n = op.normale(P[i][j], n); id[i].push(this.vert(op.alza ? V.add(P[i][j], n, op.alza) : P[i][j], n)); } }
     this.col = col;

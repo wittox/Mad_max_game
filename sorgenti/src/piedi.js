@@ -2,13 +2,13 @@
 import { LIV, specchia } from './fisica.js';
 import { assiDi } from './parametri.js';
 const lim = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, avvolgi = a => Math.atan2(Math.sin(a), Math.cos(a));
-export const PIEDI = { alto: 1.78, raggio: .28, cammina: 1.7, corre: 5.3, scatta: 6.3, salto: 1.0, pesa: 16, pendenza: 50, gradino: .42 }; // metri, m/s, gravità (più forte del vero: i salti non sembrano sulla luna), gradi
+export const PIEDI = { alto: 1.78, raggio: .28, cammina: 1.6, trotta: 4.2, corre: 5.2, scatta: 6.4, salto: 1.0, pesa: 16, pendenza: 50, gradino: .42 }; // metri, m/s, gravità (più forte del vero: i salti non sembrano sulla luna), gradi
 
 /** Mezze misure (larghezza, lunghezza) e altezza di un mezzo, dai suoi blocchi solidi */
-export function ingombro(P) { if (P._ing) return P._ing; const q = (P.gusci || [[[.93, .3, 2.36], [.93, 1.3, -2.42]]]).flat(); return P._ing = { x: Math.max(...q.map(p => Math.abs(p[0])), ...assiDi(P).map(a => a.x + a.largo)), z0: Math.min(...q.map(p => p[2])), z1: Math.max(...q.map(p => p[2])), y: Math.max(...q.map(p => p[1])) }; }
+export function ingombro(P) { if (P._ing) return P._ing; const q = (P.gusci || [[[.93, .3, 2.50], [.93, 1.3, -2.58]]]).flat(); return P._ing = { x: Math.max(...q.map(p => Math.abs(p[0])), ...assiDi(P).map(a => a.x + a.largo)), z0: Math.min(...q.map(p => p[2])), z1: Math.max(...q.map(p => p[2])), y: Math.max(...q.map(p => p[1])) }; }
 
-/** Le ruote come blocchi solidi: gli urti dell'auto non le contano, ma chi cammina non ci deve passare attraverso */
-export function ruoteSolide(P) { return assiDi(P).flatMap(a => [1, -1].map(s => { const o = []; for (let k = 0; k < 8; k++) { const q = (k + .5) / 8 * 6.28318; for (const l of [-1, 1]) o.push([s * a.x + l * a.largo, a.r * (1 + Math.cos(q)), a.z + a.r * Math.sin(q)]); } return o; })); }
+/** Le ruote come blocchi solidi: gli urti dell'auto non le contano, ma chi cammina non ci deve passare attraverso. P.pieni: altri blocchi che valgono solo per chi cammina */
+export function ruoteSolide(P) { return [...(P.pieni || []), ...assiDi(P).flatMap(a => [1, -1].map(s => { const o = []; for (let k = 0; k < 8; k++) { const q = (k + .5) / 8 * 6.28318; for (const l of [-1, 1]) o.push([s * a.x + l * a.largo, a.r * (1 + Math.cos(q)), a.z + a.r * Math.sin(q)]); } return o; }))]; }
 
 export class Piedi {
   constructor(mondo) {
@@ -17,21 +17,26 @@ export class Piedi {
     this._p = new J.RVec3(0, 0, 0); this._v = new J.Vec3(0, 0, 0); this._g = new J.Vec3(0, -PIEDI.pesa, 0); this.c = new J.CharacterVirtual(s, this._p, new J.Quat(0, 0, 0, 1), mondo.sis);
     this.u = new J.ExtendedUpdateSettings(); this.u.mWalkStairsStepUp = new J.Vec3(0, PIEDI.gradino, 0); this._giu = new J.Vec3(0, -.45, 0); this._zero = new J.Vec3(0, 0, 0); this.bf = new J.BodyFilter(); this.sf = new J.ShapeFilter(); this.sup = [0, 1, 0, 0, 0]; this.pos = [0, 0, 0]; this.vel = [0, 0, 0]; this.azzera();
   }
-  azzera() { this.vy = 0; this.vx = 0; this.vz = 0; this.rotta = 0; this.giro = 0; this.aTerra = true; this.tAria = 0; this.tSalto = 9; this.botta = 0; this.dy = 0; this.sulTerreno = true; this.lamiera = false; this.buono = null; this.tBuono = 0; this.tFermo = 0; this.qui = [0, 0]; this.saltato = false; this.prossimo = null; }
+  azzera() { this.vy = 0; this.vx = 0; this.vz = 0; this.rotta = 0; this.giro = 0; this.aTerra = true; this.tAria = 0; this.tSalto = 9; this.botta = 0; this.dy = 0; this.sulTerreno = true; this.lamiera = false; this.buono = null; this.tBuono = 0; this.tFermo = 0; this.qui = [0, 0]; this.saltato = false; this.prossimo = null; this.tDentro = 0; }
   metti(x, y, z, rotta) { this.azzera(); this._p.Set(x, y, z); this.c.SetPosition(this._p); this._v.Set(0, 0, 0); this.c.SetLinearVelocity(this._v); this.rotta = rotta; this.contatti(); this.leggi(); this.buono = [x, y, z]; this.qui = [x, z]; }
   contatti() { const m = this.m, J = this.J; this.c.RefreshContacts(m._bpT, m._olT, this.bf, this.sf, m.jolt.GetTempAllocator()); void J; }
   /** Quanto è incastrato in qualcosa, in metri (0 = libero) */
   dentro() { const L = this.c.GetActiveContacts(); let q = 0; for (let i = 0; i < L.size(); i++) q = Math.max(q, -L.at(i).mDistance); return q; }
+  /** Finito dentro un blocco solido (una rampa piena, un masso): le facce dei pezzi vicini lo tengono fermo e non può uscirne da solo. Lo si posa nel punto libero più vicino, anche sopra */
+  libera() {
+    const [x, , z] = this.pos, t = this.m.t, M0 = (t.meta || 1e9) - 14, R = this.rotta; for (let r = 0; r < 9; r += .8) for (let k = 0; k < (r ? 10 : 1); k++) { const a = R + k * .628, X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r, h = t.altezza(X, Z), f = this.m.raggioTutto(X, h + 5, Z, 0, -6, 0); if (Math.abs(X) > M0 || Math.abs(Z) > M0) continue; const y = Math.max(h, f >= 0 ? h + 5 - 6 * f : h) + .03; if (y > h + 2.4) continue; this.metti(X, y, Z, R); if (this.dentro() < .05) return true; }
+    this.metti(x, t.altezza(x, z) + .1, z, R); return false;
+  }
   leggi() { const p = this.c.GetPosition(), x = p.GetX(), y = p.GetY(), z = p.GetZ(); this.pos = [x, y + this.dy, z]; this.vel = [this.vx, this.vy, this.vz]; if (this.sulTerreno) this.m.superficie(x, z, this.sup); else { this.sup.fill(0); this.sup[3] = 1; } }
 
   /** com: { x: destra (-1..1), y: avanti (-1..1), scatto, salta }; vista: dove guarda la telecamera (rotta nel mondo) */
   passo(dt, com, vista) {
     const m = this.m, J = this.J, c = this.c, t = m.t, a = Math.sin(vista), b = Math.cos(vista); let wx = a * com.y - b * com.x, wz = b * com.y + a * com.x; const l = Math.hypot(wx, wz), M = Math.min(1, l); if (l > 1e-4) { wx /= l; wz /= l; }
-    // quanto forte si va: mezza leva cammina, tutta corre; sabbia e salita rallentano
+    // quanto forte si va: fino a poco più di mezza leva si cammina, poi si passa in fretta alla corsa (a metà strada fra le due nessuno sta comodo), tutta corre; sabbia e salita rallentano
     const s = this.sup, p0 = c.GetPosition(), X = p0.GetX(), Z = p0.GetZ(), n = this.sulTerreno ? m.normale(X, Z) : [0, 1, 0], sale = lim(-(n[0] * wx + n[2] * wz) * 1.25, -.25, .55);
-    let vm = M < .06 ? 0 : M < .55 ? mix(.5, PIEDI.cammina, M / .55) : mix(PIEDI.cammina, com.scatto ? PIEDI.scatta : PIEDI.corre, (M - .55) / .45); vm *= (1 - .20 * (this.sulTerreno ? s[2] : 0)) * (1 - Math.max(0, sale) * .75);
+    let vm = M < .06 ? 0 : M < .5 ? mix(.55, PIEDI.cammina, M / .5) : M < .62 ? PIEDI.cammina : M < .78 ? mix(PIEDI.cammina, PIEDI.trotta, (M - .62) / .16) : mix(PIEDI.trotta, com.scatto ? PIEDI.scatta : PIEDI.corre, (M - .78) / .22); vm *= (1 - .20 * (this.sulTerreno ? s[2] : 0)) * (1 - Math.max(0, sale) * .75);
     const st = c.GetGroundState(), su = st === J.EGroundState_OnGround, gv = c.GetGroundVelocity(), gx = su ? gv.GetX() : 0, gz = su ? gv.GetZ() : 0, prima = this.aTerra;
-    const acc = (su ? (vm > Math.hypot(this.vx, this.vz) ? 13 : 22) : 5) * dt, dx = wx * vm - this.vx, dz = wz * vm - this.vz, d = Math.hypot(dx, dz), k = d > acc ? acc / d : 1; this.vx += dx * k; this.vz += dz * k;
+    const acc = (su ? (vm > Math.hypot(this.vx, this.vz) ? 9 : 14) : 5) * dt, dx = wx * vm - this.vx, dz = wz * vm - this.vz, d = Math.hypot(dx, dz), k = d > acc ? acc / d : 1; this.vx += dx * k; this.vz += dz * k;
     // salto: vale anche un attimo dopo essere usciti da un bordo, o premuto un attimo prima di toccare terra
     this.tAria = su ? 0 : this.tAria + dt; this.tSalto = com.salta && !this.eraSalto ? 0 : this.tSalto + dt; this.eraSalto = !!com.salta; let salta = false;
     if (this.tSalto < .14 && this.tAria < .12 && !this.saltato && st !== J.EGroundState_OnSteepGround) { salta = true; this.saltato = true; this.vy = Math.sqrt(2 * PIEDI.pesa * PIEDI.salto); this.tSalto = 9; } else if (su && this.vy <= .1) { this.vy = gv.GetY(); this.saltato = false; } else this.vy = Math.max(-45, this.vy - PIEDI.pesa * dt);
@@ -45,6 +50,7 @@ export class Piedi {
     const M0 = (t.meta || 1e9) - 12; if (Math.abs(x) > M0 || Math.abs(z) > M0) { x = lim(x, -M0, M0); z = lim(z, -M0, M0); this._p.Set(x, y, z); c.SetPosition(this._p); }
     this.aTerra = poggia || this.tAria < .10; this.botta = !prima && this.aTerra && v0 < -3 ? lim(-v0 / 14, .15, 1) : 0;
     // mai sotto terra, mai bloccato: si torna nell'ultimo punto buono
+    if (this.dentro() > .2) { if ((this.tDentro += dt) > .4) { this.pos = [x, y, z]; this.libera(); return; } } else this.tDentro = 0;
     if (!Number.isFinite(x + y + z) || y < t.altezza(x, z) - 1.6) { const q = this.buono || [0, t.altezza(0, 0) + .1, 0]; this.metti(q[0], Math.max(q[1], t.altezza(q[0], q[2])) + .05, q[2], this.rotta); return; }
     if (Math.hypot(x - this.qui[0], z - this.qui[1]) > .6) { this.qui = [x, z]; this.tFermo = 0; if (poggia && (this.tBuono += 1) > 2) { this.tBuono = 0; this.prossimo && (this.buono = this.prossimo); this.prossimo = [x, y, z]; } } else if (M > .5 && !poggia) this.tFermo += dt; if (this.tFermo > 3) { this.tFermo = 0; const q = this.buono; if (q) this.metti(q[0], q[1] + .05, q[2], this.rotta); return; }
     // ci si gira verso dove si va

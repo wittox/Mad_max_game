@@ -1,7 +1,7 @@
 // Apre il gioco in un browser vero e dà alle prove gli attrezzi comuni. La pagina arriva da un piccolo server locale, come dal sito:
 // aperta dal disco (file://) Chromium ogni tanto perde la memoria della pagina quando la si ricarica.
 import { createRequire } from 'module'; import { createServer } from 'http'; import { readFileSync } from 'fs';
-const { chromium } = createRequire(import.meta.url)('playwright'), FILE = new URL('../../index.html', import.meta.url);
+const { chromium } = createRequire(import.meta.url)('playwright'), FILE = process.env.PAGINA || new URL('../../index.html', import.meta.url); // PAGINA: un'altra versione del gioco, per i confronti
 let sito; const pagina = () => sito ||= new Promise(r => { const h = readFileSync(FILE), s = createServer((q, a) => { if (q.url !== '/') { a.statusCode = 404; return a.end(); } a.setHeader('content-type', 'text/html; charset=utf-8'); a.end(h); }); s.listen(0, '127.0.0.1', () => { s.unref(); r(`http://127.0.0.1:${s.address().port}/`); }); });
 
 export async function apri(nome, larg, alt, { tocco = false, qualita = 0, prima } = {}) {

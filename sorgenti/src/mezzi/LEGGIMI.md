@@ -1,7 +1,7 @@
 # Come è fatto un mezzo
 
-Prima di tutto leggi `src/MONDO.md`: dice da dove viene ogni mezzo, di quali pezzi è fatto e che cosa in questo mondo non esiste (corna, teschi, ossa...).
-I pezzi di recupero già pronti (portiere, lama spazzaneve, bracci di robot, schermi, pannelli) stanno in `src/recupero/`, con il loro `LEGGIMI.md`.
+Prima di tutto leggi `src/MONDO.md`: dice da dove viene ogni mezzo, di quali pezzi è fatto e che cosa in questo mondo non esiste (pezzi di animale, elettronica accesa, robot, luci al neon).
+I pezzi di recupero già pronti (portiere, cofani, fianchi d'autobus, lama spazzaneve, guardrail, argani, taniche, teli) stanno in `src/recupero/carrozzeria.js` e `src/recupero/strada.js`, con il loro `LEGGIMI.md`.
 
 Ogni mezzo è un file `src/mezzi/<id>.js` che esporta un oggetto. Tutto è costruito con il codice, niente file esterni.
 Assi: **+Z avanti, +Y su, +X a sinistra**. Metri, chili, Newton. `y = 0` è il terreno con il mezzo fermo sulle sue ruote.
@@ -9,7 +9,7 @@ Assi: **+Z avanti, +Y su, +X a sinistra**. Metri, chili, Newton. `y = 0` è il t
 ```js
 import { Modello, TIPO, V, lim, mix, sm, curvaPunti, morbida, ruota, versoY } from '../attrezzi.js';
 import { ruotaMezzo, motoreV, sedile } from '../pezzi.js';
-import { portiera, cofano } from '../recupero/carrozzeria.js'; // e strada.js, elettronica.js
+import { portiera, cofano } from '../recupero/carrozzeria.js'; // e strada.js
 export default {
   id: 'toro', nome: 'Toro',
   P: { ...fisica, vedi sotto... },
@@ -80,7 +80,7 @@ Pezzi stirati a ogni fotogramma fra un punto della cassa (`su`, coordinate assol
 ```
 node prove/studio.mjs <id> <cartella> tre dietro fianco muso gioco dentro   # foto + controlli sulla geometria (5 secondi)
 node prove/studio.mjs <id> <cartella> "cam:x,y,z,mx,my,mz,fov" --w 900 --h 600   # da un punto qualsiasi
-   altre opzioni: --su .3 (ruote compresse di .3 m), --incrocia (una su e una giù), --sterzo .5, --fiamme 1, --notte (luna, fari e neon accesi), --tempo 5.4 (un altro istante per neon e schermi), --rovesci (facce al contrario in viola)
+   altre opzioni: --su .3 (ruote compresse di .3 m), --incrocia (una su e una giù), --sterzo .5, --fiamme 1, --notte (luna e fari accesi), --tempo 5.4 (un altro istante per fuoco e fumo), --rovesci (facce al contrario in viola)
 node prove/studio_pilota.mjs <cartella> guida@lato guida@fronte guida@sopra --mezzo <id>   # chi guida, seduto al volante
 node prove/mezzo.mjs <id>                                                   # prova su strada, 3 secondi: tutto deve dire ok
 ```
@@ -88,3 +88,18 @@ node prove/mezzo.mjs <id>                                                   # pr
 Dopo aver cambiato la forma: `node strumenti/genera_ao.mjs <id>` (ombre di contatto), `node strumenti/miniature.mjs <id>` (figurina del garage), `node build.mjs`.
 
 Limiti, per i telefoni: `corpo` al massimo 45.000 triangoli, ogni ruota 6.000 (5.000 con sei ruote).
+
+## La moto
+
+`moto: true` e `P.moto`: due contatti per asse a `x = ±.02` (il resto del gioco vede sempre quattro ruote), in piedi la tiene `equilibrio` in `src/veicolo.js`.
+
+```js
+P.moto: { piega: 50, impenna: 17, coda: 10, mai: 26, cade: 7.5, giu: 1.5, posa: 10 }
+// gradi di piega al massimo, muso su da sola in prima, coda su frenando, oltre quanti gradi il muso viene riportato giù;
+// metri al secondo persi in un colpo che la buttano giù, secondi per terra, inclinazione sul cavalletto (a sinistra)
+manubrio: { perno, inc, corpo() }    // disegnato dritto, coordinate della moto. Gira attorno all'asse di sterzo; dal perno in giù, fra 16 e 30 cm lungo l'asse, la forma passa da ferma a scorrevole con la sospensione: i foderi e il parafango salgono con la ruota, piastre, faro e manopole no
+cavalletto: { perno, corpo(), chiuso: 1.5 }   // facoltativo: disegnato aperto; quando si guida ruota di `chiuso` radianti attorno a X sul perno
+```
+
+Da fuori si leggono: `auto.rollio` (radianti, positivo = piegata a destra), `auto.muso` (muso su rispetto alla strada), `auto.caduta` (secondi per terra, 0 = in piedi), `auto.alza` (`{ t: 0..1 }` mentre si rialza), `auto.nCadute`, `auto.motivo`.
+Prova: `node prove/moto.mjs [minuti] [seme]`.

@@ -12,6 +12,8 @@ export const VOCI = {
   mammut: { scoppi: regolari(16), regimi: [480, 700, 980, 1320, 1680, 2050], tubi: [5.4, 6.3], cupo: 41, coda: 2.3, taglio: [800, .55, 380, .20], aria: 1.3, batte: .6, forte: 1.25, fischio: { tipo: 'turbo', da: 700, a: 3300, v: .034 } },
   scorpione: { scoppi: [[0, 0], [90, 1], [240, 0], [330, 1], [480, 0], [570, 1]], regimi: [950, 1700, 2800, 4200, 5600, 6900], tubi: [1.05, 1.2], cupo: 185, coda: .8, taglio: [3000, .50, 1200, .30], aria: 1.1 },
   cerasta: { regimi: [820, 1400, 2200, 3300, 4600, 6000], tubi: [1.9, 2.25], cupo: 118, taglio: [1900, .55, 800, .22], fischio: { tipo: 'turbina', da: 900, a: 3900, v: .045 }, getto: 1 },
+  // due cilindri grossi sullo stesso perno: tum-tum... pausa. Al minimo zoppica, in alto diventa un raglio secco
+  moto: { scoppi: [[0, 0], [315, 1]], regimi: [900, 1500, 2450, 3700, 5200, 6900], tubi: [.95, 1.18], cupo: 92, coda: 1.45, taglio: [2300, .62, 1050, .30], aria: 1.45, batte: .16, forte: 1.12 },
   ariete: { regimi: [620, 1000, 1600, 2400, 3400, 4800], tubi: [2.9, 3.6], cupo: 76, coda: 1.35, taglio: [1300, .52, 580, .20], aria: 1.1, forte: 1.08, fischio: { tipo: 'compressore', da: 220, a: 2100, v: .026 } },
 };
 export function campioneMotore(giri, carico, seme, voce = {}) {

@@ -66,7 +66,7 @@ export class Tracce { // strisce che seguono le ruote: nere sull'asfalto, solchi
   aggiorna(v) {
     let sporco = false; this.Fz = v.Fz0;
     v.ruote.forEach((o, k) => {
-      const w = this.w[k], t = this.t, scala = o.largo; let f = 0, tipo = 1;
+      if (v.P.moto && k & 1) return; const w = this.w[k], t = this.t, scala = o.largo; let f = 0, tipo = 1;
       if (o.aTerra) { const morb = o.sup[1] * .75 + o.sup[2] + o.sup[3] * .08 + o.sup[4] * .5; tipo = morb > .4 ? 1 : 0; f = tipo ? morb * (.55 + Math.min(.45, o.vScorr * .06)) : Math.max(0, Math.min(1, (o.slip - .95) * .9)) * Math.min(1, o.vScorr / 2) * (.35 + o.carico / this.Fz * .6); }
       const cx = o.cx, cz = o.cz, d = Math.hypot(cx - w.x, cz - w.z); if (d > 4) { w.ultimo = null; if (w.giu && w.i > 0) for (let s = 0; s < 2; s++) this.Q[((k * (TR + 1) + w.i - 1) * 2 + s) * 4 + 2] = 0; } if (d < .24) return;
       const dx = (cx - w.x) / d, dz = (cz - w.z) / d; w.s += d; const prima = !w.ultimo; w.x = cx; w.z = cz; if (f < .02 && !w.giu) { w.ultimo = [cx, cz]; return; }
@@ -103,7 +103,8 @@ export class Effetti {
   polveredi(s) { return [0, 1, 2].map(j => { let c = 0, t = 1e-6; for (let k = 0; k < 5; k++) { c += ORD[k][j] * s[k]; t += s[k]; } return c / t * (.9 + K() * .2); }); }
   aggiorna(dt, v, cam, urti) {
     const R = v.R, vx = v.vel[0], vz = v.vel[2], P = this.p, k = v.kmh, nr = 4 / v.ruote.length;
-    v.ruote.forEach((o, i) => {
+    const moto = !!v.P.moto; v.ruote.forEach((o, i) => {
+      if (moto && i & 1) return; // la moto ha due contatti per ruota: ne basta uno
       if (!o.aTerra) { this.giu[i] = false; return; } const s = o.sup, G = Math.max(.9, Math.min(2.6, o.r / .34)), pol = s[0] * .04 + s[1] * .8 + s[2] * 1.0 + s[3] * .22 + s[4] * .5, sc = Math.min(o.vScorr, 22), cx = o.cx - R[6] * .22 * G, cy = o.cy + .06, cz = o.cz - R[8] * .22 * G, st = o.largo * 1.1;
       // ricaduta da un salto: una nuvola attorno alla ruota
       if (!this.giu[i]) { this.giu[i] = true; if (o.velCompr > 1.3 && pol > .15) for (let n = Math.min(7, o.velCompr * 2.2) * this.q + 1 | 0; n > 0; n--) { const a = K() * 6.28, f = 1.5 + K() * 2.5; P.nuova(o.cx, cy, o.cz, vx * .35 + Math.cos(a) * f, .4 + K() * .9, vz * .35 + Math.sin(a) * f, { tipo: 0, vita: 1.2 + K() * 1.2, r0: .3 * G, r1: (1.5 + K() * 1.4) * G, a: .5 * pol, col: this.polveredi(s), attr: 2.2, spin: K() - .5, grav: -.05 }); } }
@@ -117,6 +118,8 @@ export class Effetti {
       // sassolini lanciati
       if ((s[1] + s[2] * .7 + s[4] * .6) > .5 && sc > 3 && K() < sc * dt * 3.2 * this.q * nr) { const l = K() - .5, f = sc * (.25 + K() * .35); P.nuova(cx, cy, cz, vx * .4 - R[6] * f + R[0] * l * 4, 1.2 + K() * 3.4, vz * .4 - R[8] * f + R[2] * l * 4, { tipo: 4, vita: .9, r0: (.010 + K() * .020) * Math.sqrt(G), r1: .012, a: 1, col: s[4] > .5 ? [.6, .56, .5] : [.34, .25, .18], attr: .2, grav: 9.8, suolo: o.cy + .01 }); }
     });
+    // moto molto piegata sul duro: la pedana gratta e fa scintille
+    if (moto && k > 35 && !v.caduta && Math.abs(v.rollio) > .70 && v.ruote[2].aTerra && v.ruote[2].sup[0] + v.ruote[2].sup[3] > .5 && K() < dt * 26 * this.q) { const l = v.rollio > 0 ? -1 : 1, x = l * .27, y = .32; P.nuova(v.pos[0] + R[0] * x + R[3] * y, v.ruote[2].cy + .03, v.pos[2] + R[2] * x + R[5] * y, vx * .55 + (K() - .5) * 3, .6 + K() * 2, vz * .55 + (K() - .5) * 3, { tipo: 5, vita: .2 + K() * .3, r0: .009, r1: .005, a: 1, col: [1, .52, .16], attr: .3, grav: 9.8 }); }
     // fumo nero dagli scarichi: tanto quando si affonda il pedale, poco a regime
     const dg = Math.max(0, v.gasEff - this.gp); this.gp += (v.gasEff - this.gp) * Math.min(1, dt * 2.2);
     if (!v.spento) for (const f of this.fumi) { f.a += (dg * 26 + v.gasEff * 5 + 1.2) * (f.quanto || 1) * this.q * dt * Math.min(1, 3 / this.fumi.length); while (f.a > 1) { f.a--; const [x, y, z] = f.p, forte = Math.min(1, dg * 1.6 + v.gasEff * .35 + .1); P.nuova(v.pos[0] + R[0] * x + R[3] * y + R[6] * z, v.pos[1] + R[1] * x + R[4] * y + R[7] * z, v.pos[2] + R[2] * x + R[5] * y + R[8] * z, vx * .82 + (K() - .5) * .6, v.vel[1] * .6 + 2.2 + forte * 2.6, vz * .82 + (K() - .5) * .6, { tipo: 0, vita: .7 + K() * .7, r0: f.r || .10, r1: .7 + forte * 1.0, a: .12 + .38 * forte, col: f.col || [.05, .045, .04], attr: 1.6, spin: (K() - .5) * 1.4, grav: -.6 }); } }

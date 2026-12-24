@@ -11,7 +11,7 @@ export default {
   corpo() { const M = new Modello(); ...; return M.fine(); },
   basso: [1.2, 0],                       // fino a questa altezza la sabbia si ammucchia e la ruggine aumenta
   gusci: [ [[x,y,z], ...], ... ],        // blocchi solidi convessi (NON specchiati): muri, tubi grossi, carcasse. Le ruote ci possono salire. 4-16 punti l'uno, al massimo 60 blocchi
-  fuochi: [{ p: [x,y,z], r: .35, l: 1.4 }], // bracieri e torce sempre accesi (facoltativi)
+  fuochi: [{ p: [x,y,z], r: .35, l: 1.4, notte: true }], // fiamme (facoltative). notte: true per quelle che si accendono solo al buio: bidoni di pista, torce, lampade a olio. Senza, ardono sempre: alambicco, forgia, stufe, braciere di segnalazione, bidoni delle cucine. Lo stesso segno va sul loro chiarore (M.luci)
   fari: [],                              // facoltativo, riservato
 };
 ```

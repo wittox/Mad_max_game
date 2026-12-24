@@ -3,24 +3,26 @@ import * as T from 'three';
 import { SOLE } from './terreno.js';
 
 export const U = { // valori comuni agli shader
-  uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 1023.5 }, uZona: { value: null }, uFoschia: { value: 0.00092 }, uTempo: { value: 0 }, uH: { value: null }, uOmbreO: { value: null }, uOmbraDa: { value: 40 }, uInv: { value: new T.Vector2() },
+  uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 2047.5 }, uZona: { value: null }, uFoschia: { value: 0.00092 }, uTempo: { value: 0 }, uH: { value: null }, uOmbreO: { value: null }, uOmbraDa: { value: 40 }, uInv: { value: new T.Vector2() },
   uNotte: { value: 0 }, uTono: { value: 0 }, // 0 giorno, 1 notte: per il cielo e i materiali, e per la resa dei colori
   uFaroP: { value: new T.Vector3(0, -9999, 0) }, uFaroX: { value: new T.Vector3(1, 0, 0) }, uFaroZ: { value: new T.Vector3(0, 0, 1) }, uFaroK: { value: 0 }, // fari del mezzo, o torcia di chi cammina: posto, assi, forza
   uFuochi: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -9999, 0, 0)) }, // i quattro fuochi più vicini a chi gioca: posto e forza (di notte illuminano davvero)
+  uFuochiR: { value: new T.Vector4(1100, 1100, 1100, 1100) }, // fin dove arrivano, al quadrato: 33 m per un bidone, fino a 95 per una torcia di raffineria
   uUomo: { value: new T.Vector3(0, -9999, 0) }, // piedi di chi cammina
   uFermoPos: { value: new T.Vector3(0, -9999, 0) }, uFermoX: { value: new T.Vector3(1, 0, 0) }, uFermoZ: { value: new T.Vector3(0, 0, 1) }, uFermoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo parcheggiato più vicino: anche lui ha l'ombra di contatto
   uAutoPos: { value: new T.Vector3() }, uAutoX: { value: new T.Vector3(1, 0, 0) }, uAutoZ: { value: new T.Vector3(0, 0, 1) }, uAutoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo del giocatore: posto, assi, ingombro dell'ombra di contatto
 };
 
 /** Giorno e notte: colore e forza della luce che fa le ombre, quanto rischiara il cielo, esposizione */
-export const LUCI = [{ col: [1, .74, .47], forza: 5.2, cielo: 1.35, esposizione: .90 }, { col: [.50, .68, 1], forza: 2.3, cielo: 3.4, esposizione: 1.55 }];
+export const LUCI = [{ col: [1, .74, .47], forza: 5.2, cielo: 1.35, esposizione: .90 }, { col: [.50, .68, 1], forza: 2.3, cielo: 6.2, esposizione: 1.55 }];
 
 export const ATMOSFERA = /* glsl */`
 uniform vec3 uSole; uniform float uFoschia, uNotte; uniform highp sampler2D uDatiT; uniform float uMeta;
-uniform vec3 uFaroP, uFaroX, uFaroZ; uniform float uFaroK; uniform vec4 uFuochi[4];
+uniform vec3 uFaroP, uFaroX, uFaroZ; uniform float uFaroK; uniform vec4 uFuochi[4], uFuochiR;
 float fascio(vec3 p) { // quanta luce dei fari arriva nel punto p del mondo
   vec3 v = p - uFaroP; float a = dot(v, uFaroZ); if (uFaroK <= 0. || a < .15) return 0.; float x = dot(v, uFaroX) / a, y = dot(v, cross(uFaroZ, uFaroX)) / a;
-  return uFaroK * exp(-x * x * 5.5 - y * y * 7. - max(y - .03, 0.) * 13.) * exp(-a * .026) * smoothstep(.15, 6., a);
+  y += .045; // i fari guardano un po' in basso
+  return uFaroK * exp(-x * x * 2.7 - y * y * 7. - max(y - .02, 0.) * 15.) * exp(-a * .036) * smoothstep(.15, 5., a);
 }
 vec3 ariaNotte(vec3 d) { // la luna sta dove di giorno sta il sole
   float az = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5, s = clamp(dot(normalize(d), uSole), 0., 1.);
@@ -42,9 +44,9 @@ vec3 cielo(vec3 d) {
 
 // angoli più scuri, prima della resa dei toni: così il sole resta bianco anche in un angolo
 T.ShaderChunk.tonemapping_pars_fragment += `
-uniform vec2 uInv; uniform float uTono;
+uniform vec2 uInv; uniform float uTono; float gCaldo = 0.; // gCaldo: quanto questo punto è illuminato da un fuoco o dai fari (di notte solo lui resta a colori)
 vec3 pellicola(vec3 c) { // la resa dei colori, uguale per tutto: luci verso l'arancio, ombre verso il verde-azzurro, neri pieni
-  float l = dot(c, vec3(.2126, .7152, .0722)); if (uTono > .5) { float caldo = smoothstep(1.25, 2.6, c.r / (c.b + .010)) * smoothstep(.02, .16, c.r); return mix(mix(l * vec3(.52, .84, 1.42), c, .22), c, caldo); }
+  float l = dot(c, vec3(.2126, .7152, .0722)); if (uTono > .5) { float caldo = max(gCaldo, smoothstep(2.6, 4.8, c.r / (c.b + .010)) * smoothstep(.02, .16, c.r)); return mix(mix(l * vec3(.52, .84, 1.42), c, .22), c, caldo); }
   c = mix(c, c * c * (3. - 2. * c), .30); // di notte resta colorato solo il fuoco
   c *= mix(vec3(.90, 1., 1.09), vec3(1.07, 1., .87), smoothstep(.05, .55, l)); float g = dot(c, vec3(.2126, .7152, .0722)); return max(vec3(0.), g + (c - g) * 1.18);
 }`;
@@ -69,9 +71,16 @@ T.ShaderChunk.opaque_fragment += `
 #endif
 `;
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\n directLight.color *= ombraMondo();\n#endif').replace('#if defined( RE_IndirectDiffuse )', `#if defined( USE_FOG ) && defined( RE_Direct )
-if (uFaroK > 0.) { vec3 pF = vMondo + cameraPosition; float kF = fascio(pF); if (kF > .002) { directLight.direction = normalize((viewMatrix * vec4(uFaroP + vec3(0., 3.4, 0.) - pF, 0.)).xyz); directLight.color = vec3(1., .90, .72) * kF; directLight.visible = true;
+if (uFaroK > 0.) { vec3 pF = vMondo + cameraPosition; float kF = fascio(pF); if (kF > .002) { vec3 vK = uFaroP - pF; vK.y += 3. + length(vK) * .34; float piano = dot(geometryNormal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz); directLight.direction = normalize((viewMatrix * vec4(vK, 0.)).xyz); directLight.color = vec3(1., .88, .66) * kF * mix(.34, 1., smoothstep(.25, .85, piano)); directLight.visible = true; // la luce arriva da più in alto del vero: così schiarisce la strada, e le pareti di fronte non diventano giorno
+#ifdef TONE_MAPPING
+  gCaldo = max(gCaldo, smoothstep(.05, 1.4, kF));
+#endif
+
   RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); } }
-if (uNotte > .5) { vec3 pW = vMondo + cameraPosition; for (int i = 0; i < 4; i++) { vec3 vF = uFuochi[i].xyz - pW; float dF = dot(vF, vF); if (uFuochi[i].w > 0. && dF < 1100.) { float s = 1. - dF / 1100.; directLight.direction = normalize((viewMatrix * vec4(vF + vec3(0., .7, 0.), 0.)).xyz); directLight.color = vec3(1., .40, .10) * uFuochi[i].w * s * s / (1. + dF * .16); directLight.visible = true;
+if (uNotte > .5) { vec3 pW = vMondo + cameraPosition; for (int i = 0; i < 4; i++) { vec3 vF = uFuochi[i].xyz - pW; float dF = dot(vF, vF); float R2 = uFuochiR[i]; if (uFuochi[i].w > 0. && dF < R2) { float s = 1. - dF / R2; directLight.direction = normalize((viewMatrix * vec4(vF + vec3(0., .7, 0.), 0.)).xyz); float kB = uFuochi[i].w * s * s / (1. + dF * 176. / R2); directLight.color = vec3(1., .40, .10) * kB; directLight.visible = true;
+#ifdef TONE_MAPPING
+  gCaldo = max(gCaldo, smoothstep(.02, .5, kB));
+#endif
   RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); } } }
 #endif
 #if defined( RE_IndirectDiffuse )`);

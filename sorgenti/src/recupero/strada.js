@@ -10,18 +10,12 @@
 //  guardrail            nastro a due onde, con o senza paletti                        240-380 (100-165), più 44 a paletto
 //  terminaleGuardrail   testa a coda di pesce                                         290 (155)
 //  segnale              cartelli: triangoli, dischi, ottagono, rombo, frecce          130-250 (90-150)
-//  pannelloFrecce       pannello luminoso da cantiere con la freccia che scorre       560 (265)
-//  pannelloMessaggi     pannello a LED dell'autostrada, mezzo morto                   630-800 (260-370)
 //  semaforo             lanterna a tre luci con le visiere                            380 (170)
-//  semaforoCorsia       croce rossa o freccia verde del casello                       220 (100)
-//  lampeggiante         girevole da tetto                                             230 (80)
-//  barraLuci            barra da pattuglia, con settori rotti                         280 (180)
 //  cono, bidoneCantiere, segnalimite                                                  175 (110), 295 (170), 64
 //  newJersey            barriera di cemento scheggiata con i ferri fuori              280-330 (140)
 //  barrieraPlastica     barriera da riempire d'acqua, crepata                         235 (110)
 //  sbarra               sbarra del casello, spezzata                                  200 (85)
 //  lampione             lampione con il braccio dritto                                265 (145)
-//  telecameraStrada     box dell'autovelox, con o senza palo                          300 (175)
 //  lamaNeve             lama spazzaneve dritta o a cuneo, con telaio e martinetti     1540-1790 (900), senza telaio 1290
 //  spargisale           tramoggia, coclea e disco, da mettere dietro un camion        1230 (800)
 //  portaCaveau          porta tonda di un caveau con volante, perni e cerniera        2540-2590 (1270), senza dietro 2340
@@ -31,19 +25,18 @@
 //  scaletta, corrimano                                                                265 (130), 170-280 (80)
 //  cinghia, telo, gancio, verricello, martinetto                                      270-300 (190), 275 (130), 290 (150), 300 (155), 240 (110)
 //  balestra, radiatore, ventola, bombola, marmitta                                    310 (195), 315 (175), 300 (145), 270 (155), 300 (165)
+//  altoparlante         tromba di latta ammaccata                                    325 (185)
 //  tubazione, bobina                                                                  270 con una curva (125), 295 (125)
 import { TIPO, V, lim, mix, sm, morbida, ruota, versoY } from '../attrezzi.js';
 import { caso, rum } from '../rumore.js';
 import { trave, dado, ritaglio } from '../grandi.js';
 
 // ------------------------------------------------------------------ colori e materiali
-const TAU = 6.28318, BIANCO = [.55, .52, .45], ROSSO = [.40, .040, .022], GIALLO = [.62, .36, .035], NERO = [.030, .028, .026], ARANCIO = [.60, .155, .025], BLU = [.028, .095, .25], AMBRA = [1, .46, .05];
+const TAU = 6.28318, BIANCO = [.55, .52, .45], ROSSO = [.40, .040, .022], GIALLO = [.62, .36, .035], NERO = [.030, .028, .026], ARANCIO = [.60, .155, .025], BLU = [.028, .095, .25];
 const zinco = (M, rug = .20, k = 1) => M.mat(V.per([.33, .34, .34], k), .44, .66, rug, TIPO.FERRO), acciaio = (M, rug = .12, k = 1) => M.mat(V.per([.50, .485, .46], k), .30, .92, rug, TIPO.FERRO), ferraccio = (M, k = 1, rug = .72) => M.mat(V.per([.17, .155, .145], k), .55, .75, rug, TIPO.FERRO);
 const plastica = (M, c, ruv = .55) => M.mat(c, ruv, 0, 0, TIPO.GOMMA), buio = M => M.mat([.011, .010, .009], .95, 0, 0, TIPO.GOMMA), lucido = M => M.mat([.66, .65, .62], .22, 1, 0, TIPO.FERRO), vetro = (M, c = [.03, .035, .035]) => M.mat(c, .12, .1, 0, TIPO.GOMMA);
 /** Fase dei tremolii (da 0 a 1), rimpicciolita: nello shader un errore di interpolazione su una fase grande diventa una manciata di puntini accesi a caso */
 const fa = x => (Math.abs(x) % 1) * .008;
-/** Diventa true quando il materiale saprà far girare la luce (guizzo oltre 1.5 = fascio che ruota, la fase è l'angolo): fino ad allora il lampeggiante ha un lato più acceso e trema appena */
-const GIRA = true;
 /** Cambia colore e ruggine del vertice che sta per nascere */
 const tinge = (M, c, rug) => { if (c) M.col = c; if (rug !== undefined) M.mm = [M.mm[0], M.mm[1], rug, M.mm[3]]; };
 
@@ -158,65 +151,11 @@ export function segnale(M, tipo, r = .3, op = {}) {
   });
 }
 
-// ------------------------------------------------------------------ pannelli luminosi, semafori, lampeggianti
-/** Cornice rettangolare: L e H mezze misure, prof = [[rientro, z], ...] da dietro in fuori fino al bordo interno, spigoli vivi. urto(p) sposta i punti */
-function cornicione(M, L, H, prof, op = {}) {
-  const C = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]], B = prof.flatMap((_, k) => k && k < prof.length - 1 ? [k, k] : [k]), m = op.m ?? 1;
-  lam(M, (a, b) => { const k = Math.min(3, Math.floor(a + 1e-6)), t = a - k, [d, z] = prof[b], p = [mix(C[k][0], C[k + 1][0], t) * (L - d), mix(C[k][1], C[k + 1][1], t) * (H - d), z]; return op.urto ? op.urto(p) : p; }, [0, 1, 2, 3].flatMap(k => seq(k, k + 1, m)), B, { nudo: true, orlo: false });
-}
+// ------------------------------------------------------------------ semafori
 /** Lampada tonda da cantiere sul piano z = 0, faccia +Z. stato: 1 accesa, 0 spenta, -1 vetro sparito, con i fili fuori */
 function lampada(M, p, r, col, stato, fase = 0, lati = 8) {
   const q = z => [p[0], p[1], p[2] + z]; plastica(M, [.05, .046, .040], .6); cil(M, q(.05), q(-.025), r, lati, r, 1); if (stato < 0) { buio(M); M.poli(Array.from({ length: 8 }, (_, i) => V.add(q(.03), [Math.cos(i / 8 * TAU) * r, Math.sin(i / 8 * TAU) * r, 0])), [0, 0, 1]); plastica(M, [.30, .03, .02]); M.tubo([q(.03), V.add(q(.09), [.02, -.03, 0]), V.add(q(.07), [.045, -.13, 0])], .006, 3, { aperto: true }); return; }
   if (stato) { M.neon(col, .95, stato < 1 ? .55 : .06, fa(fase)); M.alone(q(.07), q(.07), r * 3.2, col, { forza: .5, guizzo: stato < 1 ? .55 : .06, fase: fa(fase) }); } else vetro(M, V.per(col, .17)); cil(M, q(.05), q(.075), r * .90, lati, r * .58, 1);
-}
-/** Pannello luminoso da cantiere con la freccia che scorre, faccia +Z, origine al centro. op: l 2.2, h 1.1, col vernice, tinta della luce (0 azzurro, .33 verde, .67 ambra, 1 rosa), acceso (false: spento), seme, det */
-export function pannelloFrecce(M, op = {}) {
-  tieni(M, () => {
-    const s = op.seme ?? 1, r = caso(s * 57 + 9), lg = leggero(op), L = (op.l ?? 2.2) / 2, H = (op.h ?? 1.1) / 2, p = .070, b = Math.min(.085, H * .2), col = op.col ?? GIALLO, on = op.acceso !== false, ang = Math.floor(r() * 4), CO = [[1, 1], [-1, 1], [-1, -1], [1, -1]], co = CO[ang], fz = .43 * p, tin = op.tinta ?? .67, luce = tin < .17 ? [.10, .85, 1] : tin < .5 ? [.16, 1, .28] : tin < .84 ? AMBRA : [1, .10, .55];
-    const urto = q => { const d = Math.exp(-((q[0] - co[0] * L) ** 2 + (q[1] - co[1] * H) ** 2) / .16); return q[2] < 0 ? q : [q[0] - co[0] * .035 * d, q[1] - co[1] * .030 * d + .008 * rum(q[0] * 2 + s, 1), q[2] - .060 * d]; };
-    M.vernice(col, .42, .45); cornicione(M, L, H, [[0, -p], [0, p * .78], [b * .20, p], [b * .82, p], [b, fz]], { urto, m: lg ? 1 : 2 });
-    // l'alone sta 11 cm avanti: così da dietro non si vede attraverso il pannello
-    if (on) M.alone([-(L - b) * .75, 0, .11], [(L - b) * .75, 0, .11], (H - b) * 1.5, luce, { forza: .22, guizzo: .12, fase: fa(s * .137) });
-    // lo schermo a puntini, le giunte fra i moduli e un modulo bruciato con i fili fuori
-    const w = L - b, h = H - b; if (on) M.schermo([-w, -h, fz], [2 * w, 0, 0], [0, 2 * h, 0], { scena: 'frecce', tinta: tin, forza: 1, fase: fa(s * .137), alone: 0 }); else { buio(M); M.poli([[-w, -h, fz], [w, -h, fz], [w, h, fz], [-w, h, fz]], [0, 0, 1]); }
-    buio(M); const mx = Math.max(2, Math.round(w / .26)), cx = lim(Math.floor(r() * mx), 0, mx - 1), cy = r() < .5 ? 0 : -1; for (let k = 1; k < mx; k++) nastro(M, [[-w + 2 * w * k / mx, -h, fz + .004], [-w + 2 * w * k / mx, h, fz + .004]], [0, 0, 1], .011); nastro(M, [[-w, 0, fz + .004], [w, 0, fz + .004]], [0, 0, 1], .011);
-    const x0 = -w + 2 * w * cx / mx, x1 = x0 + 2 * w / mx; M.poli([[x0, cy * h, fz + .006], [x1, cy * h, fz + .006], [x1, (cy + 1) * h, fz + .006], [x0, (cy + 1) * h, fz + .006]], [0, 0, 1]); if (!lg) for (const [k, c] of [[.3, [.32, .03, .02]], [.6, [.03, .05, .22]]]) { plastica(M, c); const a = [mix(x0, x1, k), (cy + .8) * h, fz]; M.tubo(morbida([a, V.add(a, [.04 * (k - .4), -.01, .05]), V.add(a, [.16 * (k - .45), -.20 - .1 * k, .035]), V.add(a, [.10 * (k - .5) + .05, -.34 - .2 * k, .05])], 2), .005, 3, { aperto: true }); }
-    // tettuccio, lampade agli angoli
-    M.vernice(col, .50, .5); const x = L - .16; lam(M, (a, t) => [a, H + .004 - .045 * t - .03 * t * Math.max(0, a / x) * (s & 1), p * .9 + .20 * t], [-x, x], [0, 1], { gira: true, sp: .006, retro: M => ferraccio(M) }); for (const q of [-x, x]) for (const g of [1, -1]) M.poli([[q, H, p * .9], [q, H - .045, p * .9 + .19], [q, H - .15, p * .9]].map(a => [a[0] + g * .002, a[1], a[2]]), [g, 0, 0]);
-    const st = [1, 0, .5, -1]; CO.forEach(([a, c], k) => lampada(M, urto([a * (L - .035), c * (H - .035), p * .9]), .092, luce, on ? st[(k + s) % 4] : Math.min(0, st[(k + s) % 4]), k * .23, lg ? 6 : 8));
-    // dietro: fondo, montanti con i fori, cerniere, scatola della batteria e cavi
-    ferraccio(M, 1.3, .6); M.poli([[-L, -H, -p], [L, -H, -p], [L, H, -p], [-L, H, -p]], [0, 0, -1]); zinco(M, .5, .9); for (const a of [-L * .55, L * .55]) { trave(M, [a, -H - .07, -p - .022], [a, H + .05, -p - .022], .06, .045, [0, 0, 1]); for (const c of [-H - .035, -H * .5, H * .5]) foro(M, [a, c, -p - .044], [0, 0, -1], .012, 5); }
-    M.vernice([.10, .11, .11], .5, .5); (lg ? (c, h) => trave(M, V.add(c, [-h[0], 0, 0]), V.add(c, [h[0], 0, 0]), h[2] * 2, h[1] * 2) : (c, h) => M.scatola(c, h, .012))([0, -H * .42, -p - .085], [.21, .14, .085]); buio(M); nastro(M, [[-.211, -H * .42 + .05, -p - .171], [.211, -H * .42 + .05, -p - .171]], [0, 0, -1], .008);
-    plastica(M, [.024, .022, .020]); M.tubo(morbida([[.12, -H * .42 + .13, -p - .08], [.16, -H * .1, -p - .05], [L * .4, H * .35, -p - .06], [L - .06, H - .08, -p + .01]], lg ? 1 : 2), .013, lg ? 3 : 4, { aperto: true }); if (lg) return; plastica(M, [.34, .03, .02]); M.tubo(morbida([[.08, -H * .42 + .13, -p - .08], [.03, H * .05, -p - .05], [.02, H * .5, -p - .005]], 2), .009, 4, { aperto: true });
-    if (!lg) for (const c of [-H * .5, H * .5]) { ferraccio(M, 1.2, .5); cil(M, [-L - .016, c - .07, -p * .4], [-L - .016, c + .07, -p * .4], .017, 6); trave(M, [-L - .004, c - .055, 0], [-L - .004, c + .055, 0], .07, .008, [1, 0, 0]); }
-  });
-}
-/** Lettere finte per il pannello a messaggi: tratti di una matrice 5 x 7 presi a caso, non vogliono dire niente */
-const TRATTI = [[0, 1, 2, 3, 4, 5, 6].map(y => [0, y]), [0, 1, 2, 3, 4, 5, 6].map(y => [4, y]), [1, 2, 3].map(x => [x, 6]), [1, 2, 3].map(x => [x, 3]), [1, 2, 3].map(x => [x, 0]), [1, 2, 3, 4].map(y => [2, y]), [[1, 1], [2, 2], [3, 3], [4, 4]]];
-/** Pannello a LED dell'autostrada, largo l e alto h, faccia +Z, origine al centro: righe di puntini rimasti accesi a caso, moduli morti, un modulo che penzola dai cavi. op: colore della luce (ambra), acceso, col vernice, penzola: false, seme, det */
-export function pannelloMessaggi(M, l = 3, h = .9, op = {}) {
-  tieni(M, () => {
-    const s = op.seme ?? 1, r = caso(s * 83 + 21), lg = leggero(op), L = l / 2, H = h / 2, p = .11, b = .065, w = L - b, q = H - b, nx = Math.max(2, Math.round(2 * w / .5)), ny = Math.max(1, Math.round(2 * q / .42)), W = 2 * w / nx, A = 2 * q / ny, z = p - .035, luce = op.colore || AMBRA, on = op.acceso !== false, pi = Math.max(lg ? .078 : .0385, Math.sqrt(l * h) / (lg ? 21 : 43)), cu = Math.round(W / pi), cv = Math.round(A / pi);
-    M.vernice(op.col || [.105, .115, .115], .45, .5); cornicione(M, L, H, [[0, -p], [0, p * .86], [.014, p], [b, p], [b, z]], { urto: a => a[2] < 0 ? a : [a[0], a[1] + .014 * rum(a[0] * 1.3 + s, 2), a[2] - .05 * Math.exp(-(((a[0] - L * .8) / .5) ** 2)) * Math.max(0, a[1] / H)], m: lg ? 1 : 3 });
-    const pz = op.penzola === false ? -1 : 1 + Math.floor(r() * Math.max(1, nx - 2)), scorre = Math.floor(r() * nx) + nx * (ny - 1), morti = new Set(Array.from({ length: Math.round(nx * ny * .28) }, () => Math.floor(r() * nx * ny))), M_ = { r: caso(s * 7 + 1) }; morti.delete(scorre);
-    for (let j = 0; j < ny; j++) { const largo = [W * 9, -W * 9]; for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, x0 = -w + i * W, y0 = -q + j * A, g = .004, d = .006 * r(), R = [[x0 + g, y0 + g, z + d], [x0 + W - g, y0 + g, z + d], [x0 + W - g, y0 + A - g, z + d], [x0 + g, y0 + A - g, z + d]];
-      if (k === pz) { // il posto vuoto: fondo scuro, telaietto, fili; il modulo pende storto
-        ferraccio(M, .8); const f = z - .10; for (const [a, c] of [[0, 1], [1, 2], [2, 3], [3, 0]]) M.poli([R[a], R[c], [R[c][0], R[c][1], f], [R[a][0], R[a][1], f]], V.sub([x0 + W / 2, y0 + A / 2, z], V.mix(R[a], R[c], .5))); buio(M); M.poli(R.map(v => [v[0], v[1], f]), [0, 0, 1]); zinco(M, .5); trave(M, [x0 + W * .5, y0, z - .06], [x0 + W * .5, y0 + A, z - .06], .03, .02, [0, 0, 1], false);
-        const o = [x0 + W * .47, y0 - A * .34, z + .10]; for (const [a, c] of [[.25, [.30, .03, .02]], [.6, [.025, .023, .02]]].slice(lg ? 1 : 0)) { plastica(M, c); M.tubo(morbida([[x0 + W * a, y0 + A * .6, f], [x0 + W * a + .02, y0 + A * .5, z + .05], [o[0] - W * .1 + W * a * .5, o[1] + A * .30, o[2] - .02]], lg ? 1 : 2), .009, lg ? 3 : 4, { aperto: true }); }
-        M.con(o, ruota(-.20, .28, .34), 1, () => { plastica(M, [.026, .025, .023], .9); trave(M, [-W * .47, 0, 0], [W * .47, 0, 0], .035, A * .92); M.mat([.018, .085, .035], .5, 0, 0, TIPO.GOMMA); M.poli([[-W * .43, -A * .40, -.020], [W * .43, -A * .40, -.020], [W * .43, A * .40, -.020], [-W * .43, A * .40, -.020]], [0, 0, -1]); plastica(M, [.02, .02, .02], .4); for (const [a, c, e] of lg ? [] : [[-.2, .1, .06], [.12, -.15, .05], [.2, .2, .035]]) M.poli([[a * W - e, c * A - e, -.024], [a * W + e, c * A - e, -.024], [a * W + e, c * A + e, -.024], [a * W - e, c * A + e, -.024]], [0, 0, -1]); if (on) { M.neon(luce, .9, .8, fa(.3)); for (let c = 0; c < 5; c++) punto(M, [(c - 2) * pi, A * .1, .021], [1, 0, 0], [0, 1, 0], pi * .34); } });
-        continue;
-      }
-      if (on && k === scorre && !lg) { const uv = [[0, 0], [cu / 26, 0], [cu / 26, cv / 12], [0, cv / 12]]; M.mm = [.6, .9, fa(r()), TIPO.SCHERMO]; const v = R.map((a, c) => { M.col = [uv[c][0] + .3, uv[c][1] + .75, .67]; return M.vert(a, [0, 0, 1]); }); M.tri(v[0], v[1], v[2]); M.tri(v[0], v[2], v[3]); continue; }
-      const c = .020 + .022 * r(); plastica(M, [c, c * .96, c * .9], .55); M.poli(R, [0, 0, 1]); if (!on || morti.has(k)) continue;
-      // tratti di lettere, con qualche puntino bruciato
-      const G = r() < .28 ? .5 : .04, fs = fa(r()), y1 = Math.max(0, Math.floor((cv - 7) / 2)); M.neon(luce, 1, G, fs); let u0 = W * 9, u1 = -W * 9; for (let a = 0; a + 5 <= cu; a += 6) { const segni = new Set(); for (const T of TRATTI) if (M_.r() < .50) for (const [x, y] of T) segni.add(x * 9 + y); for (const v of segni) { const x = Math.floor(v / 9), y = v % 9; if (y + y1 >= cv || M_.r() < .13) continue; const xx = x0 + (a + x + .5 + (cu - Math.floor(cu / 6) * 6) / 2) * W / cu; u0 = Math.min(u0, xx); u1 = Math.max(u1, xx); punto(M, [xx, y0 + (y + y1 + .5) * A / cv, z + d + .003], [1, 0, 0], [0, 1, 0], pi * .36); } }
-      if (u1 > u0) { largo[0] = Math.min(largo[0], u0); largo[1] = Math.max(largo[1], u1); }
-    } if (largo[1] > largo[0]) M.alone([largo[0], -q + (j + .5) * A, p + .04], [largo[1], -q + (j + .5) * A, p + .04], A * .62, luce, { forza: .22, guizzo: .05, fase: fa(j * .4) }); }
-    // dietro: fondo, sportelli con le feritoie, montanti, grondaia sopra
-    ferraccio(M, 1.4, .62); M.poli([[-L, -H, -p], [L, -H, -p], [L, H, -p], [-L, H, -p]], [0, 0, -1]); const ns = Math.max(1, Math.round(l / 1.1)); for (let k = 0; k < ns; k++) { const a = -L + (k + .5) * l / ns, d = l / ns * .42; M.vernice([.13, .14, .14], .55, .5); M.poli([[a - d, -H * .8, -p - .012], [a + d, -H * .8, -p - .012], [a + d, H * .8, -p - .012], [a - d, H * .8, -p - .012]], [0, 0, -1]); buio(M); for (let c = 0; c < (lg ? 0 : 4); c++) nastro(M, [[a - d * .6, H * (.55 - c * .16), -p - .015], [a + d * .6, H * (.55 - c * .16), -p - .015]], [0, 0, -1], .022); }
-    zinco(M, .5, .9); for (const a of [-L * .62, L * .62]) trave(M, [a, -H - .10, -p - .045], [a, H + .10, -p - .045], .08, .07, [0, 0, 1]); ferraccio(M, 1.5, .5); lam(M, (a, t) => [a, H + .012 - .03 * t, p - .02 + .13 * t], [-L, L], [0, 1], { gira: true, sp: .006 }); plastica(M, [.024, .022, .020]); if (!lg) M.tubo(morbida([[L * .3, -H + .06, -p - .01], [L * .34, -H - .10, -p - .05], [L * .5, -H - .16, -p - .03], [L * .58, -H - .30, -p - .06]], 2), .016, 4, { aperto: true });
-  });
 }
 /** Semaforo a tre luci con le visiere, faccia +Z, alto .92, origine al centro. op: acceso 0 rosso, 1 giallo, 2 verde, null spento; col vernice, staffe: false senza attacchi dietro, seme, det */
 export function semaforo(M, op = {}) {
@@ -230,43 +169,6 @@ export function semaforo(M, op = {}) {
       M.vernice(V.per(col, .8), .34, .5); const n = lg ? 5 : 8, corta = !acc && k === rotta; lam(M, (a, t) => [o[0] + Math.cos(a) * .117, y + Math.sin(a) * .117 - (corta ? .02 * t : 0), z + t * mix(.045, .200, sm(-.7, .75, Math.sin(a)))], seq(-.62, Math.PI + .62, n), [0, 1], { sp: .004, orlo: false, retro: M => plastica(M, [.02, .019, .018], .8), salta: corta ? i => i < 2 || (i === 2 && !lg) : undefined });
     }
     if (!lg) { ferraccio(M, 1.3, .5); for (const y of [-.36, .02, .33]) cil(M, [-.158, y - .035, -.045], [-.158, y + .035, -.045], .011, 5); } if (op.staffe !== false) { ferraccio(M, 1.4, .5); for (const y of [-.40, .40]) { trave(M, [0, y, -.07], [0, y, -.20], .07, .02); if (!lg) dado(M, [0, y + .010, -.165], [0, 1, 0], .016, 5); } } if (lg) return; plastica(M, [.024, .022, .020]); M.tubo(morbida([[.05, -.30, -.07], [.06, -.36, -.13], [.03, -.52, -.12], [.06, -.62, -.10]], 1), .011, 4, { aperto: true });
-  });
-}
-/** Semaforo di corsia del casello: croce rossa o freccia verde di LED in una cassetta di .62, faccia +Z, origine al centro. op: verde true/false, acceso: false, col, seme, det */
-export function semaforoCorsia(M, op = {}) {
-  tieni(M, () => {
-    const s = op.seme ?? 1, r = caso(s * 41 + 3), lg = leggero(op), H = .31, p = .07, on = op.acceso !== false, c = op.verde ? [.12, 1, .36] : [1, .035, .02], pi = .046, D = [];
-    M.vernice(op.col || [.16, .165, .16], .42, .5); cornicione(M, H, H, [[0, -p], [0, p * .82], [.012, p], [.045, p], [.055, p * .35]], { urto: a => a[2] < 0 ? a : [a[0], a[1], a[2] - .035 * Math.exp(-((a[0] - H) ** 2 + (a[1] + H) ** 2) / .05)] }); buio(M); const q = H - .055, z = p * .35; M.poli([[-q, -q, z], [q, -q, z], [q, q, z], [-q, q, z]], [0, 0, 1]);
-    if (op.verde) { for (let k = 0; k < 9; k++) for (const x of [-.5, .5]) D.push([x, 4 - k]); for (let k = 1; k < 5; k++) for (const x of [-1, 1]) D.push([x * (k + .1), -4.5 + k], [x * (k + .1), -3.5 + k]); } else for (let k = -4.5; k <= 4.5; k++) for (const x of [-1, 1]) D.push([k, k * x], [k + (k < 0 ? 1 : -1), k * x]); if (lg) D.splice(0, D.length, ...D.filter((_, i) => i % 2 === 0));
-    const g = op.guizzo ?? .15, f = fa(r()); for (const [x, y] of D) { if (r() < .10 || !on) M.mat(V.per(c, .07), .3, 0, 0, TIPO.GOMMA); else M.neon(c, 1, g, f); punto(M, [x * pi, y * pi, z + .004], [1, 0, 0], [0, 1, 0], pi * (lg ? .48 : .34)); } if (on) M.alone([0, 0, .10], [0, 0, .10], .42, c, { forza: .55, guizzo: g, fase: f });
-    M.vernice(op.col || [.16, .165, .16], .5, .5); lam(M, (a, t) => [a, H - .02 - .02 * t + .012 * t * rum(a * 5, s), p * .9 + .20 * t], [-H * .96, 0, H * .96], [0, 1], { gira: true, sp: .006, orlo: !lg, retro: M => plastica(M, NERO) }); for (const x of [-H * .96, H * .96]) for (const g of [1, -1]) { g * x > 0 ? M.vernice(op.col || [.16, .165, .16], .5, .5) : plastica(M, NERO); M.poli([[x, H - .02, p * .9], [x, H - .045, p * .9 + .19], [x, -H * .3, p * .9]].map(a => [a[0] + g * .002, a[1], a[2]]), [g, 0, 0]); }
-    ferraccio(M, 1.3, .6); M.poli([[-H, -H, -p], [H, -H, -p], [H, H, -p], [-H, H, -p]], [0, 0, -1]); zinco(M, .5); trave(M, [0, -H * .9, -p - .02], [0, H + .10, -p - .02], .07, .04, [0, 0, 1]); if (!lg) for (const y of [H + .06, H * .5, -H * .6]) dado(M, [0, y, -p - .04], [0, 0, -1], .014, 5); if (lg) return; plastica(M, [.024, .022, .020]); M.tubo(morbida([[.12, -H * .4, -p], [.14, -H * .7, -p - .06], [.10, -H * 1.4, -p - .03]], 2), .011, 4, { aperto: true });
-  });
-}
-/** Lampeggiante girevole da tetto, origine alla base, alto .17 con r = .075. col: colore della luce; op: r, acceso: false, rotto (un pezzo di calotta manca), cavo: false, seme, det */
-export function lampeggiante(M, col = AMBRA, op = {}) {
-  tieni(M, () => {
-    const s = op.seme ?? 1, r = op.r ?? .075, k = r / .075, lg = leggero(op), n = lg ? 6 : 11, on = op.acceso !== false, a0 = s * 2.4, y = v => v * k, f = fa(s * .37);
-    plastica(M, NERO, .6); giro(M, [[r * 1.12, 0], [r * 1.12, y(.022)], [r * .98, y(.036)], [r * .9, y(.036)]], n, [0, 0, 0], [0, 1, 0]); M.poli(Array.from({ length: n }, (_, k) => [Math.cos(k / n * TAU) * r * 1.12, 0, Math.sin(k / n * TAU) * r * 1.12]), [0, -1, 0]); zinco(M, .3); if (!lg) giro(M, [[r * .99, y(.034)], [r * 1.02, y(.040)], [r * .97, y(.047)]], n, [0, 0, 0], [0, 1, 0]);
-    const P = [[r * .94, y(.046)], [r * .92, y(.115)], [r * .74, y(.150)], [r * .3, y(.166)], [0, y(.168)]], manca = op.rotto ? 2 : 0; if (on) M.neon(col, 1, .14, f); else vetro(M, V.per(col, .16)); const m = M.mm;
-    lam(M, (a, j) => [Math.cos(a) * P[j][0], P[j][1], Math.sin(a) * P[j][0]], seq(0, TAU, n), seq(0, 4, 4), { chiusa: true, nudo: true, orlo: false, gira: true, salta: (i, j) => i < manca && j < 2, tinta: (a, j) => { if (on) M.mm = GIRA ? [2, j < 3 ? 1.3 : .7, a / TAU, m[3]] : [m[0], .13 + 1.1 * Math.max(0, Math.cos(a - a0)) ** 3 * (j < 3 ? 1 : .4), m[2], m[3]]; } });
-    if (op.rotto) { M.mat([.55, .54, .50], .2, 1, .2, TIPO.FERRO); lam(M, (a, t) => [Math.cos(a) * r * .5, y(mix(.05, .13, t)), Math.sin(a) * r * .5], seq(a0 + 1.6, a0 + 4.7, 4), [0, 1], { sp: .002, gira: true, orlo: false }); if (on) M.neon(col, 1.4); else vetro(M, [.3, .28, .24]); cil(M, [0, y(.05), 0], [0, y(.115), 0], r * .16, 5, r * .12, 1); }
-    if (on) M.alone([0, y(.10), 0], [0, y(.10), 0], r * 3.6, col, { forza: .6, guizzo: GIRA ? 2 : .14, fase: f }); if (op.cavo !== false && !lg) { plastica(M, [.024, .022, .020]); M.tubo(morbida([[0, y(.012), -r * 1.05], [.01, y(.008), -r * 1.7], [.04, y(.006), -r * 2.6]], 2), .007, 4, { aperto: true }); }
-  });
-}
-/** Barra delle luci da pattuglia, lunga l lungo X, faccia +Z, origine sotto al centro (appoggia sul tetto), alta .16. op: colori [sinistra, destra] (+X è sinistra), acceso: false, seme, det */
-export function barraLuci(M, l = 1.2, op = {}) {
-  tieni(M, () => {
-    const s = op.seme ?? 1, r = caso(s * 29 + 7), lg = leggero(op), n = 6, w = l / n, [A, B] = op.colori || [[.05, .24, 1], [1, .035, .02]], on = op.acceso !== false, C = (k, d = 0) => [[-.125, .036], [.125, .036], [.135, .062], [.098, .150], [-.098, .150], [-.135, .062]].map(([z, y]) => [z * k, y - d]), rotto = r() < .5 ? 1 : 4, U = [0, 0, -1], Y = [0, 1, 0];
-    zinco(M, .25, .9); trave(M, [-l / 2, .030, 0], [l / 2, .030, 0], .25, .022); plastica(M, NERO, .7); for (const x of [-l * .36, l * .36]) trave(M, [x - .035, .010, 0], [x + .035, .010, 0], .20, .020);
-    for (let k = 0; k < n; k++) {
-      const x = -l / 2 + (k + .5) * w, c = k < n / 2 ? B : A, centro = k === 2 || k === 3, vivo = on && (k + s) % 3 !== 0 && !(lg && k === rotto), f = fa(r()); if (k === rotto && !lg) { // calotta sparita: si vedono la parabola, la lampadina e due schegge
-        M.mat([.55, .54, .50], .2, 1, .3, TIPO.FERRO); for (const z of [1, -1]) lam(M, (a, t) => [x + Math.cos(a) * mix(.022, .062, t), .092 + Math.sin(a) * mix(.018, .046, t), z * mix(.02, .085, t)], seq(0, TAU, lg ? 5 : 7), [0, 1], { chiusa: true, nudo: lg, sp: .002, orlo: false, gira: z > 0, retro: M => zinco(M, .4, .8) }); if (on) M.neon(c, 1.2, .7, f); else vetro(M, [.3, .28, .24]); cil(M, [x, .092, .02], [x, .092, .06], .010, 5, .007, 1);
-        if (on) M.neon(c, .35, .7, f); else vetro(M, V.per(c, .15)); for (const [a, e] of [[-.48, .05], [.42, -.06]]) { const q = [[x + a * w, .040, .124], [x + (a + e * 3) * w, .040, .124], [x + a * w, .11, .112]]; M.poli(q, [0, .3, 1]); M.poli(q.map(p => [p[0], p[1], p[2] - .003]), [0, -.3, -1]); } continue; }
-      if (centro) { M.vernice([.52, .50, .44], .30, .4); ritaglio(M, C(.94, .010), w * .98, [x, 0, 0], U, Y); buio(M); if (!lg) for (let i = 0; i < 3; i++) nastro(M, [[x - w * .38, .066 + i * .020, .126 - i * .0085], [x + w * .38, .066 + i * .020, .126 - i * .0085]], [0, .39, .92], .009); continue; }
-      if (vivo) { M.neon(c, .75, .22, f); M.alone([x - w * .3, .09, .08], [x + w * .3, .09, .08], .26, c, { forza: .55, guizzo: .22, fase: f }); } else vetro(M, V.per(c, .14)); ritaglio(M, C(1), w * .965, [x, 0, 0], U, Y); if (vivo && !lg) { M.neon(c, 1.4, .22, f); nastro(M, [[x - w * .34, .100, .1202], [x + w * .34, .100, .1202]], [0, .39, .92], .030); }
-    }
-    ferraccio(M, 1.4, .4); for (const x of [-l / 2 - .006, l / 2 + .006]) trave(M, [x - .006, .088, 0], [x + .006, .088, 0], .20, .10); if (lg) return; plastica(M, [.024, .022, .020]); M.tubo(morbida([[l * .30, .030, -.12], [l * .32, .02, -.19], [l * .26, .012, -.28]], 2), .009, 4, { aperto: true });
   });
 }
 
@@ -354,22 +256,6 @@ export function lampione(M, h = 7, op = {}) {
     });
   });
 }
-/** Box dell'autovelox su palo, faccia +Z, origine a terra. op: palo (altezza del fondo della cassetta, 1.75; 0 = solo la cassetta, origine sotto al centro), occhio (colore: spia accesa dietro al vetro), seme, det */
-export function telecameraStrada(M, op = {}) {
-  tieni(M, () => {
-    const s = op.seme ?? 1, r = caso(s * 53 + 1), lg = leggero(op), h = op.palo ?? 1.75, col = op.col || [.34, .355, .33];
-    if (h) { zinco(M, .5, .85); cil(M, [0, .02, 0], [0, h, 0], .058, 8, .058, 0); trave(M, [0, 0, 0], [0, .02, 0], .28, .28, [0, 0, 1]); cil(M, [0, -.6, 0], [0, 0, 0], .058, 6, .058, 0); ferraccio(M, 1.3, .6); if (!lg) for (const x of [-.10, .10]) for (const z of [-.10, .10]) dado(M, [x, .02, z], [0, 1, 0], .016, 4); plastica(M, [.024, .022, .02]); if (!lg) M.tubo(morbida([[.03, h + .02, -.10], [.05, h - .15, -.09], [.045, h * .5, -.075], [.05, .12, -.07]], 1), .014, 4, { aperto: true }); }
-    M.con([0, h + .27, 0], ruota(-.03, .06 * (r() - .5), .05 * (r() - .5)), 1, () => {
-      M.vernice(col, .32, .5); ritaglio(M, quadrotto(.20, .26, .035), .46, [0, 0, 0], [1, 0, 0], [0, 1, 0]); M.vernice(col, .42, .5); lam(M, (a, t) => [a, .300 - .026 * t + .016 * (1 - (a / .235) ** 2), -.25 + .60 * t], [-.235, 0, .235], [0, 1], { gira: true, sp: .008, retro: M => ferraccio(M) }); // cappuccio per la pioggia
-      // finestra con cornice: sopra l'obiettivo, sotto il lampo
-      for (const [y, a] of [[.095, .085], [-.105, .060]]) { ferraccio(M, 1.1, .4); M.con([0, y, .23], null, 1, () => cornicione(M, .150, a, [[0, -.004], [0, .018], [.016, .018], [.022, .004]])); vetro(M, [.018, .022, .026]); M.poli([[-.13, y - a + .02, .234], [.13, y - a + .02, .234], [.13, y + a - .02, .234], [-.13, y + a - .02, .234]], [0, 0, 1]); }
-      plastica(M, [.03, .03, .03], .3); cil(M, [-.045, .095, .225], [-.045, .095, .262], .050, lg ? 6 : 8, .044, 0); vetro(M, [.05, .03, .09]); M.poli(Array.from({ length: 8 }, (_, k) => [-.045 + Math.cos(k / 8 * TAU) * .042, .095 + Math.sin(k / 8 * TAU) * .042, .254]), [0, 0, 1]); if (op.occhio) { M.neon(op.occhio, 1.2, .15, fa(.4)); punto(M, [.075, .110, .240], [1, 0, 0], [0, 1, 0], .014); M.alone([.075, .110, .26], [.075, .110, .26], .16, op.occhio, { forza: .8, guizzo: .15, fase: fa(.4) }); } else { vetro(M, [.25, .02, .01]); punto(M, [.075, .110, .240], [1, 0, 0], [0, 1, 0], .012); }
-      M.mat([.60, .58, .54], .3, .3, 0, TIPO.GOMMA); for (let k = 0; k < (lg ? 1 : 3); k++) { const x = -.11 + k * .075; M.poli([[x, -.142, .237], [x + .055, -.142, .237], [x + .055, -.068, .237], [x, -.068, .237]], [0, 0, 1]); }
-      // sportello sul fianco con le cerniere e il lucchetto; fascia gialla e nera in basso
-      M.vernice(V.per(col, .86), .5, .5); if (!lg) trave(M, [.204, -.215, 0], [.204, .215, 0], .010, .36, [0, 0, 1]); ferraccio(M, 1.3, .5); if (!lg) { for (const y of [-.14, .14]) cil(M, [.213, y - .035, -.185], [.213, y + .035, -.185], .010, 5); trave(M, [.214, -.01, .15], [.214, .06, .15], .014, .05, [0, 0, 1]); } for (let k = 0; k < 6; k++) { M.vernice(k % 2 ? NERO : GIALLO, .3, .45); const x = -.165 + k * .055; M.poli([[x, -.252, .2325], [x + .055, -.252, .2325], [x + .055 + (k < 5 ? .03 : 0), -.190, .2325], [x + (k ? .03 : 0), -.190, .2325]], [0, 0, 1]); }
-    });
-  });
-}
 
 // ------------------------------------------------------------------ martinetto, lama spazzaneve, spargisale
 /** Martinetto idraulico fra a (attacco del cilindro) e b (attacco dello stelo lucido). op: r raggio del cilindro (.04), corsa (0..1: quanto è lungo il cilindro, .56), col vernice, tubi: false, asse dei perni [x, y, z] (di traverso), det */
@@ -435,7 +321,7 @@ export function lamaNeve(M, l = 3, op = {}) {
 }
 /** Anelli rettangolari sovrapposti, da sotto a sopra: prof = [[mezza x, mezza z, y], ...]; guarda fuori. Tramogge, cassette. m: tratti per lato, urto(p) */
 function imbuto(M, prof, op = {}) { const C = [[1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]], B = prof.flatMap((_, k) => k && k < prof.length - 1 ? [k, k] : [k]); lam(M, (a, b) => { const k = Math.min(3, Math.floor(a + 1e-6)), t = a - k, [x, z, y] = prof[b], p = [mix(C[k][0], C[k + 1][0], t) * x, y, mix(C[k][1], C[k + 1][1], t) * z]; return op.urto ? op.urto(p) : p; }, [0, 1, 2, 3].flatMap(k => seq(k, k + 1, op.m ?? 1)), B, { nudo: true, orlo: false, tinta: op.tinta }); }
-/** Spargisale da montare dietro un camion: tramoggia, coclea, scivolo e disco che gira. Largo 1.5, profondo 1.0 più il disco (z fino a -.95), alto 1.30; il lato +Z va contro il camion, origine sotto al centro della tramoggia (y = 0 è il fondo del telaio). op: col, angolo del disco, griglia: false, luce (colore: lampeggiante sullo spigolo), led (colore: fila di LED sotto la tavola a strisce), seme, det */
+/** Spargisale da montare dietro un camion: tramoggia, coclea, scivolo e disco che gira. Largo 1.5, profondo 1.0 più il disco (z fino a -.95), alto 1.30; il lato +Z va contro il camion, origine sotto al centro della tramoggia (y = 0 è il fondo del telaio). op: col, angolo del disco, griglia: false, led (colore: fila di LED sotto la tavola a strisce), seme, det */
 export function spargisale(M, op = {}) {
   tieni(M, () => {
     const s = op.seme ?? 1, r = caso(s * 67 + 5), lg = leggero(op), col = op.col || [.52, .15, .025], g = r() < .5 ? 1 : -1;
@@ -458,7 +344,7 @@ export function spargisale(M, op = {}) {
     // tavola catarifrangente a strisce avvitata dietro, tubi dell'olio
     const zt = -.535, tx = k => lim(-.56 + k * .16, -.56, .56); zinco(M, .5, .8); trave(M, [-.57, 1.135, zt], [.57, 1.125, zt], .018, .150); for (let k = -1; k < 7; k++) { M.vernice((k + 9) % 2 ? ROSSO : BIANCO, .3 + .2 * r(), .4); const q = [[tx(k), 1.062], [tx(k + 1), 1.062], [tx(k + 1.9), 1.198], [tx(k + .9), 1.198]].map(([x, y]) => [x, y, zt - .0125]); if (!(lg && k % 3 === 0) && q[2][0] - q[3][0] + q[1][0] - q[0][0] > .02) M.poli(q, [0, 0, -1]); } if (!lg) { ferraccio(M, 1.4, .5); for (const x of [-.52, .52]) dado(M, [x, 1.13, zt - .012], [0, 0, -1], .014, 4); }
     if (op.led) { plastica(M, NERO); trave(M, [-.50, 1.030, zt + .005], [.50, 1.024, zt + .005], .016, .034); for (let k = 0; k < (lg ? 7 : 13); k++) { const x = mix(-.47, .47, k / (lg ? 6 : 12)); if (r() < .2) M.mat(V.per(op.led, .08), .3, 0, 0, TIPO.GOMMA); else M.neon(op.led, 1, .08, fa(.6)); punto(M, [x, 1.027, zt - .0045], [-1, 0, 0], [0, 1, 0], .012); } M.alone([.45, 1.027, zt - .03], [-.45, 1.027, zt - .03], .13, op.led, { forza: .45, guizzo: .08, fase: fa(.6) }); }
-    plastica(M, [.022, .021, .020]); M.tubo(morbida([[-.78, y0 + .13, 0], [-.80, y0 + .28, .20], [-.66, .75, .50], [-.52, .60, .60]], 2), .013, lg ? 3 : 4, { aperto: true }); M.tubo(morbida([[.03, .10, -.62], [.14, .05, -.45], [.26, .20, .10], [.40, .45, .56]], 2), .013, lg ? 3 : 4, { aperto: true }); if (op.luce) M.con([-g * .70, 1.26, -.46], null, 1.1, () => lampeggiante(M, op.luce, { seme: s, det: op.det, cavo: false }));
+    plastica(M, [.022, .021, .020]); M.tubo(morbida([[-.78, y0 + .13, 0], [-.80, y0 + .28, .20], [-.66, .75, .50], [-.52, .60, .60]], 2), .013, lg ? 3 : 4, { aperto: true }); M.tubo(morbida([[.03, .10, -.62], [.14, .05, -.45], [.26, .20, .10], [.40, .45, .56]], 2), .013, lg ? 3 : 4, { aperto: true });
   });
 }
 
@@ -699,5 +585,31 @@ export function bobina(M, r = .3, l = .35, op = {}) {
     for (const g of [1, -1]) { if (legno) M.mat(V.per([.215, .150, .092], .8), .92, 0, 0, TIPO.OSSO); else M.vernice(op.col || [.13, .15, .17], .55, .5); cil(M, [0, 0, g * (h - sp)], [0, 0, g * h], r, n, r, legno ? 0 : 2); if (legno) { const C = Array.from({ length: n }, (_, k) => [Math.cos(k / n * TAU) * r, Math.sin(k / n * TAU) * r]), T = lg ? [0] : [-.48, .04, .55]; for (const z of [h, h - sp]) { let resto = C; [...T, 9].forEach((x, k) => { const [a, b] = spacca(resto, [1, 0], x * r); if (a) { M.col = V.per([.215, .150, .092], .42 + .85 * rd()); M.poli(a.map(p => [p[0], p[1], g * (z - (z === h && k === 1 ? .006 : 0))]), [0, 0, z === h ? g : -g]); } if (b) resto = b; }); } if (!lg) { buio(M); for (const x of T) { const y = Math.sqrt(1 - x * x) * r * .97; nastro(M, [[x * r, -y, g * (h + .002)], [x * r, y, g * (h + .002)]], [0, 0, g], .006); } } } buio(M); M.poli(Array.from({ length: 7 }, (_, k) => [Math.cos(k / 7 * TAU) * r * .13, Math.sin(k / 7 * TAU) * r * .13, g * (h + .004)]), [0, 0, g]); if (!lg) { zinco(M, .5); for (let k = 0; k < 2; k++) { const a = k * 3.14 + s; dado(M, [Math.cos(a) * r * .34, Math.sin(a) * r * .34, g * h], [0, 0, g], .015, 4); } } }
     plastica(M, op.cavo || [.030, .028, .026], .6); const c = M.col; lam(M, (a, j) => { const k = q * (1 + (j % 2 ? .045 : 0) + .05 * rum(a * 1.1 + s, j)) , z = mix(-h + sp, h - sp, j / (m * 2)); return [Math.cos(a) * k, Math.sin(a) * k, z]; }, seq(0, TAU, lg ? 8 : 11), seq(0, m * 2, lg ? m : m * 2), { chiusa: true, nudo: true, orlo: false, tinta: (a, j) => { M.col = V.per(c, j % 2 ? 1.5 : .55); } });
     if (op.capo !== false) { const a = -.5; M.tubo(morbida([[Math.cos(a) * q, Math.sin(a) * q, h * .3], [Math.cos(a) * q + .06, Math.sin(a) * q - .06, h * .34], [q * .9 + .10, -r * .85, h * .5], [q * .9 + .22, -r * .97, h * .9]], 1), .012, lg ? 3 : 4, { aperto: true }); }
+  });
+}
+
+// ------------------------------------------------------------------ la tromba, con i suoi attrezzi
+const elenco = (n, f) => Array.from({ length: n }, (_, k) => f(k)), Z_ = [0, 0, 1];
+/** Tornio con il colore che cambia da un anello all'altro: prof = [[raggio, quota, k], ...], op: da, a (angoli) */
+function tornito(M, c, asse, prof, seg = 10, op = {}) {
+  const R = versoY(asse), col = M.col, n = prof.length - 1, da = op.da ?? 0, a = op.a ?? TAU, w = (i, r, h) => { const g = -mix(da, a, i / seg); return V.add(c, R([Math.cos(g) * r, h, Math.sin(g) * r])); }, D = elenco(n, k => { const dr = prof[k + 1][0] - prof[k][0], dh = prof[k + 1][1] - prof[k][1], l = Math.hypot(dr, dh) || 1; return [dh / l, -dr / l]; }), dolce = (k, j) => { const x = D[k], y = D[j]; if (!y || x[0] * y[0] + x[1] * y[1] < .77) return x; const l = Math.hypot(x[0] + y[0], x[1] + y[1]); return [(x[0] + y[0]) / l, (x[1] + y[1]) / l]; }, nor = (i, [o, s]) => { const g = -mix(da, a, i / seg); return R([Math.cos(g) * o, s, Math.sin(g) * o]); }, T = k => { M.col = V.per(col, prof[k][2] ?? 1); };
+  for (let k = 0; k < n; k++) { const [r0, h0] = prof[k], [r1, h1] = prof[k + 1]; if ((r0 < 1e-4 || r1 < 1e-4) && Math.abs(h1 - h0) < Math.max(r0, r1) * .12 && op.a === undefined) { T(r0 < r1 ? k + 1 : k); M.poli(elenco(seg, i => w(i, Math.max(r0, r1), r0 < r1 ? h1 : h0)), R([0, r0 < r1 ? -1 : 1, 0])); continue; }
+    const A = [], B = []; T(k); for (let i = 0; i <= seg; i++) A.push(M.vert(w(i, r0, h0), nor(i, dolce(k, k - 1)))); T(k + 1); for (let i = 0; i <= seg; i++) B.push(M.vert(w(i, r1, h1), nor(i, dolce(k, k + 1)))); for (let i = 0; i < seg; i++) { if (r0 > 1e-4) M.tri(A[i], A[i + 1], r1 > 1e-4 ? B[i + 1] : B[i]); if (r1 > 1e-4) M.tri(A[i], B[i + 1], B[i]); } } M.col = col;
+}
+/** Scatola: c centro, h mezze misure, rot rotazione, no facce da saltare ('-y+x') */
+function cassa(M, c, h, rot, no = '') { const R = rot || (p => p); for (let a = 0; a < 3; a++) for (const k of [1, -1]) { if (no.includes((k > 0 ? '+' : '-') + 'xyz'[a])) continue; const b = (a + 1) % 3, d = (a + 2) % 3, n = [0, 0, 0]; n[a] = k; M.poli([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const p = [0, 0, 0]; p[a] = k * h[a]; p[b] = u * h[b]; p[d] = v * h[d]; return V.add(R(p), c); }), R(n)); } }
+const filo = (M, P, r, col, n = 3, lati = 3) => { if (col) plastica(M, col, .55); M.tubo(n > 1 ? morbida(P, n) : P, r, lati, { aperto: true }); };
+/** Deforma tutto quello che f disegna: F porta un punto in un altro e le normali seguono */
+function storci(M, F, f) { const t = M.tr; let u = [0, 0, 0]; const P = p => F(u = p), N = n => { const h = .002, o = F(u), d = k => V.sub(F([u[0] + (k === 0 ? h : 0), u[1] + (k === 1 ? h : 0), u[2] + (k === 2 ? h : 0)]), o), a = d(0), b = d(1), c = d(2); return V.n(V.add(V.add(V.per(V.x(b, c), n[0]), V.x(c, a), n[1]), V.x(a, b), n[2])); }; M.tr = t ? { p: p => t.p(P(p)), n: n => t.n(N(n)) } : { p: P, n: N }; const r = f(); M.tr = t; return r; }
+/** Botte: [[punto, spinta, raggio], ...], t torsione */
+const botte = (B, t = 0) => p => { let q = p; if (t) { const c = Math.cos(t * p[1]), s = Math.sin(t * p[1]); q = [p[0] * c + p[2] * s, p[1], p[2] * c - p[0] * s]; } for (const [c, s, r] of B) { const k = V.l(V.sub(p, c)) / r; if (k < 1) q = V.add(q, s, (1 - k * k) ** 2); } return q; };
+/** Altoparlante a tromba, con il bordo ammaccato, l'unità dietro e la staffa. r raggio della bocca. Origine: piede della staffa, +Y su, guarda +Z. op: r (.17), giu (0), col, seme, det */
+export function altoparlante(M, op = {}) {
+  const ok = (op.det ?? 1) > .75, r = op.r ?? .17, n = ok ? 12 : 8, rd = caso(op.seme ?? 291), g = rd() * TAU, cy = r * .92, col = op.col || [.36, .37, .31];
+  tieni(M, () => {
+    M.ferro(.5, [.17, .165, .16]); cassa(M, [0, r * .02, -r * .55], [r * .30, r * .02, r * .15]); for (const x of [-1, 1]) cassa(M, [x * r * .28, cy * .52, -r * .55], [r * .02, cy * .52, r * .11], null, '-y'); if (ok) for (const x of [-1, 1]) dado(M, [x * r * .30, cy, -r * .55], [x, 0, 0], r * .07, 5);
+    M.con([0, cy, 0], ruota(op.giu ?? 0, 0, 0), 1, () => storci(M, botte([[[Math.cos(g) * r, Math.sin(g) * r, r * .35], [-Math.cos(g) * r * .28, -Math.sin(g) * r * .28, -r * .10], r * .75]]), () => {
+      M.vernice(col, .42, .5); tornito(M, [0, 0, 0], Z_, (ok ? [[.20, -.78, .5], [.25, -.42], [.47, -.02], [1.0, .36], [.985, .43]] : [[.20, -.78, .5], [.28, -.35], [.58, .10], [1.0, .38]]).map(([q, z, k]) => [q * r, z * r, k ?? 1]), n); tornito(M, [0, 0, 0], Z_, (ok ? [[.985, .43], [.47, .05, .6], [.21, -.36, .12]] : [[1.0, .38], [.55, .10, .6], [.22, -.35, .15]]).map(([q, z, k]) => [q * r, z * r, k ?? 1]), n); M.vernice(V.per(col, .8), .4, .5); tornito(M, [0, 0, 0], Z_, [[0, .14], [.13, .08], [.15, -.36]].reverse().map(([q, z]) => [q * r, z * r]), ok ? 8 : 5); M.vernice([.055, .058, .060], .4, .5); tornito(M, [0, 0, 0], Z_, [[0, -1.20, .7], [.34, -1.18, .7], [.36, -.88], [.28, -.78], [.18, -.78]].map(([q, z, k]) => [q * r, z * r, k ?? 1]), ok ? 9 : 6);
+    })); filo(M, [[0, cy - r * .2, -r * 1.2], [r * .1, cy * .5, -r * 1.35], [r * .2, cy * .2, -r * 1.1], [r * .15, .005, -r * .8]], Math.max(.004, r * .03), [.028, .028, .028], ok ? 2 : 1, 3);
   });
 }

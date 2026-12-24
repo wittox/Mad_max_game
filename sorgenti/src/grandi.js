@@ -1,6 +1,6 @@
 // Attrezzi per costruire in grande con pochi triangoli: lamiere strappate, travi, reticoli, muri, mucchi, sassi, scritte, blocchi solidi. Li usano i luoghi, gli oggetti e i pezzi di recupero.
 import { ShapeUtils, Vector2 } from 'three';
-import { TIPO, V, lim, mix, sm, morbida, ruota, versoY } from './attrezzi.js';
+import { TIPO, V, lim, mix, sm, morbida, ruota, versoY, chiuso } from './attrezzi.js';
 import { caso, rum } from './rumore.js';
 
 export const GRIGIO = [.25, .345, .355], CREMA = [.50, .43, .31], ROSSO = [.38, .070, .030], GIALLO = [.52, .30, .055], LEGNO = [.17, .105, .062], ROCCIA = [.265, .142, .082], RAME = [.12, .235, .175];
@@ -11,7 +11,7 @@ export const cemento = (M, c = [.30, .265, .225]) => M.mat(c, .92, 0, 0, TIPO.OS
 export function foglio(M, f, ni, nj, op = {}) {
   const P = [], N = [], H = [], C = [], T = [], ch = op.chiusa, s = op.gira ? -1 : 1, sp = op.sp ?? .02, nn = ch ? ni : ni + 1, K = (i, j) => (ch ? (i + ni) % ni : lim(i, 0, ni)) * (nj + 1) + lim(j, 0, nj), nuovi = new Map();
   for (let i = 0; i < nn; i++) for (let j = 0; j <= nj; j++) { const p = f(i, j); P.push(p); H.push(op.buco ? op.buco(i, j, p) : 1); C.push(op.colore ? op.colore(i, j, p) : null); }
-  for (let i = 0; i < nn; i++) for (let j = 0; j <= nj; j++) N.push(V.per(V.n(V.x(V.sub(P[K(i + 1, j)], P[K(i - 1, j)]), V.sub(P[K(i, j + 1)], P[K(i, j - 1)]))), s));
+  for (let i = 0; i < nn; i++) for (let j = 0; j <= nj; j++) { let n = V.x(V.sub(P[K(i + 1, j)], P[K(i - 1, j)]), V.sub(P[K(i, j + 1)], P[K(i, j - 1)])); if (V.l(n) < 1e-12) n = chiuso(Array.from({ length: ni + 1 }, (_, a) => Array.from({ length: nj + 1 }, (_, b) => P[K(a, b)])), i, j, ni, nj, ch); N.push(V.per(V.n(n), s)); }
   const taglio = (a, b) => { const k = Math.min(a, b) * 1e5 + Math.max(a, b); let q = nuovi.get(k); if (q === undefined) { const t = H[a] / (H[a] - H[b]); q = P.length; P.push(V.mix(P[a], P[b], t)); N.push(V.n(V.mix(N[a], N[b], t))); C.push(C[a] && V.mix(C[a], C[b], t)); nuovi.set(k, q); } return q; };
   const tri = (a, b, c) => { const q = []; for (const [x, y] of [[a, b], [b, c], [c, a]]) { if (H[x] > 0) q.push(x); if (H[x] > 0 !== H[y] > 0) q.push(taglio(x, y)); } for (let k = 2; k < q.length; k++) T.push([q[0], q[k - 1], q[k]]); };
   for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const a = K(i, j), b = K(i + 1, j), c = K(i + 1, j + 1), d = K(i, j + 1), q = (i + j) % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]; for (const [x, y, z] of q) s > 0 ? tri(x, y, z) : tri(x, z, y); }

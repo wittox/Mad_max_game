@@ -1,0 +1,116 @@
+// Forme del Calabrone: ruote a raggi, bicilindrico, serbatoio, sella, canne, catena, forcella. Misure nel riferimento della moto (y = 0 terreno, +Z avanti, +X a sinistra).
+// Le usa solo moto.js. Materiali e mestiere (curvatubi, saldature, vernice a isole) sono quelli dello Scorpione: la stessa gente, gli stessi attrezzi.
+import { Modello, TIPO, V, lim, mix, sm, morbida, ruota, versoY, curvaPunti } from '../attrezzi.js';
+import { caso, rum } from '../rumore.js';
+import { foglio } from '../grandi.js';
+import { numero } from '../recupero/carrozzeria.js';
+import { telo } from '../recupero/strada.js';
+import { quadrante, sirena } from './_stambecco_forma.js';
+import { GRAFITE, BRUNO, CUOIO, TELA, grafite, ferro, sabbiato, lucido, ottone, grasso, gomma, macchie, dipingi, nudo, isole, sagoma, piega, fitta, piatto, lamiera, tornito, dado, rivetto, fascia, striscia, saldato, cordone, orecchie, fazzoletto, flessibile, faretto, fianco, solido } from './_scorpione_forma.js';
+
+const GIRO = 6.28318, X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], s_ = (a, b, n) => Array.from({ length: n + 1 }, (_, k) => mix(a, b, k / n));
+/** Il blu della pattuglia e il crema delle sue portiere, dopo quarant'anni di sole */
+export const BLU = [.026, .058, .118], PANNA = [.21, .185, .145], ROSSO = [.135, .022, .014];
+export const RA = .345, ZA = .80, ZP = -.76, INC = .44, PERNO = [0, .93, .47];
+/** Porta nel riferimento dello sterzo: Y lungo l'asse, Z in avanti */
+export const STERZO = ruota(-INC, 0, 0);
+const olio = (y0, y1) => (p, c, r) => { const s = sm(y1, y0, p[1] + .05 * macchie(p, 9, 4)); return [V.mix(V.mix(c, BRUNO, .35 * sm(-.1, .5, macchie(p, 6, 2))), [.018, .015, .012], .72 * s), r * (1 - .7 * s)]; };
+
+// ------------------------------------------------------------------ ruote
+/** Ruota a raggi, centrata, asse X. o: r, b mezza larghezza, rc cerchio, n file di tasselli, h altezza dei tasselli, post: ruota dietro (corona a sinistra, tamburo a destra), seme */
+export function ruotaRaggi(o) {
+  const M = new Modello(), { r, b, rc, n, h } = o, rb = r - h, d = rb - rc, rd = caso(o.seme || 5), P = (x, a, q) => [x, Math.cos(a) * q, Math.sin(a) * q];
+  const prof = [[rc * .985, -.60], [rc + .10 * d, -.78], [rc + .38 * d, -.95], [rc + .62 * d, -.96], [rc + .80 * d, -.84], [rc + .94 * d, -.56], [rb, -.24]], G = [...prof, ...prof.map(([q, x]) => [q, -x]).reverse()];
+  gomma(M, .021); M.tornio(G.map(([q, x]) => [q, x * b]), 40, [0, 0, 0], X); M.gomma(.032, .75); for (const s of [1, -1]) { const q = rc + .5 * d, l = [[q + .008, .955 * b], [q + .005, .99 * b], [q - .005, .99 * b], [q - .008, .955 * b]]; M.tornio(s > 0 ? l : l.map(([a, x]) => [a, -x]).reverse(), 32, [0, 0, 0], X); }
+  const pelle = x => { const a = Math.min(.95, Math.abs(x)); for (let k = prof.length - 1; k > 2; k--) { const [r1, x1] = prof[k], [r0, x0] = prof[k - 1]; if (a <= -x0) return mix(r1, r0, lim((a + x1) / (x1 - x0), 0, 1)); } return prof[3][0]; };
+  const tassello = (x0, x1, a, w, alto, sk = 0, st = .82) => {
+    const c = [[x0, a - w], [x0, a + w], [x1, a + w + sk], [x1, a - w + sk]], mx = (x0 + x1) / 2, ma = a + sk / 2, giu = c.map(([x, g]) => P(x * b, g, pelle(x) - .003)), su = c.map(([x, g]) => { const u = mx + (x - mx) * st, k = Math.abs(u); return P((u + Math.sign(u) * .04 * sm(.4, .9, k)) * b, ma + (g - ma) * st, pelle(u) + alto); }), nr = V.n([Math.sign(mx) * 1.5 * sm(.3, .95, Math.abs(mx)), Math.cos(ma), Math.sin(ma)]); M.poli(su, nr);
+    const cg = V.per(giu.reduce((q, p) => V.add(q, p), [0, 0, 0]), .25); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, m = V.sub(V.mix(giu[i], giu[j], .5), cg); M.poli([giu[i], giu[j], su[j], su[i]], V.add(m, nr, .2 * V.l(m))); } };
+  const da = GIRO / n; for (let k = 0; k < n; k++) { const a = k * da + (rd() - .5) * da * .05, z = () => h * (rd() < .10 ? .72 : .97 + .03 * rd()); M.gomma(.027 + .010 * rd(), .88);
+    if (o.post) for (const s of [1, -1]) { const q = a + (s > 0 ? 0 : da * .5), w = da * .27; tassello(s * .04, s * .44, q, w, z(), da * .16); tassello(s * .52, s * .92, q + da * .42, w * 1.05, z() * .92, da * .10); }
+    else { if (k % 2) { tassello(-.27, .27, a, da * .25, z()); } else for (const s of [1, -1]) tassello(s * .08, s * .42, a, da * .27, z(), da * .08); for (const s of [1, -1]) tassello(s * .50, s * .92, a + da * (k % 2 ? .0 : .46), da * .24, z() * .9, 0); } }
+  // cerchio stretto, raggi incrociati, mozzo
+  dipingi(M, nudo, () => { ferro(M, .30, .85); const w = b * .62, L = [[rc + .008, w], [rc - .002, w * 1.05], [rc - .016, w * .62], [rc - .022, w * .30], [rc - .022, -w * .30], [rc - .016, -w * .62], [rc - .002, -w * 1.05], [rc + .008, -w]]; M.tornio(L, 36, [0, 0, 0], X); });
+  const lm = o.post ? .052 : .046, nr = 32; ferro(M, .22, 1.5); for (let k = 0; k < nr; k++) { const s = k % 2 ? 1 : -1, a = k / nr * GIRO, c = (k >> 1) % 2 ? .62 : -.62; M.tubo([P(s * lm * .82, a + c, .046), P(s * b * .10, a, rc - .020)], .0027, 3, { aperto: true }); }
+  dipingi(M, olio(-9, -8), () => { sabbiato(M, .22, .75); tornito(M, [[.0004, -lm - .012], [.018, -lm - .012], [.020, -lm], [.052, -lm + .002], [.052, -lm + .010], [.028, -lm + .018], [.026, lm - .018], [.052, lm - .010], [.052, lm - .002], [.020, lm], [.018, lm + .012], [.0004, lm + .012]], 14, [0, 0, 0], X); });
+  if (o.post) { ferro(M, .25, .9); const R1 = .104, C = Array.from({ length: 68 }, (_, i) => { const a = i / 68 * GIRO, q = i % 2 ? R1 : R1 + (i % 4 ? .0075 : -.004); return [Math.cos(a) * q, Math.sin(a) * q]; }), B = Array.from({ length: 5 }, (_, k) => Array.from({ length: 7 }, (_, i) => { const t = k * GIRO / 5, e = i / 7 * GIRO; return [Math.cos(t) * .066 + Math.cos(e) * .019, Math.sin(t) * .066 + Math.sin(e) * .019]; })); M.piastra(C, .006, [.084, 0, 0], Y, Z, { buchi: B, smusso: 0 }); sabbiato(M, .2, .8); tornito(M, [[.040, lm], [.040, .081]], 10, [0, 0, 0], X); }
+  const t = o.post ? -.087 : -.060, q = o.post ? .088 : .092; dipingi(M, nudo, () => { grafite(M, .25, 1.3); tornito(M, [[.0004, t], [q * .55, t], [q * .92, t + .006], [q, t + .014], [q, t + .040], [q * .95, t + .044], [.03, t + .046]], 20, [0, 0, 0], X); }); sabbiato(M, .15); for (let k = 0; k < 5; k++) dado(M, P(t + .002, k * GIRO / 5, q * .62), [-1, 0, 0], .008);
+  return M.fine();
+}
+
+// ------------------------------------------------------------------ motore
+const CK = [0, .36, .11], VI = .45, stadio = (a, ra, b, rb, n = 9) => { const g = Math.atan2(b[1] - a[1], b[0] - a[0]), k = Math.acos((ra - rb) / Math.hypot(b[0] - a[0], b[1] - a[1])), o = []; for (let i = 0; i <= n; i++) { const t = g + k + (GIRO - 2 * k) * i / n; o.push([a[0] + Math.cos(t) * ra, a[1] + Math.sin(t) * ra]); } for (let i = 0; i <= n; i++) { const t = g - k + 2 * k * i / n; o.push([b[0] + Math.cos(t) * rb, b[1] + Math.sin(t) * rb]); } return o; };
+/** Punto del cilindro g (1 davanti, -1 dietro): a = quota lungo la canna, x di lato, w avanti rispetto all'asse del cilindro */
+export const cil = (g, a, x = 0, w = 0) => { const s = Math.sin(VI) * g, c = Math.cos(VI); return [x, CK[1] + a * c - w * s, CK[2] + a * s + w * c]; };
+export function bicilindrico(M) {
+  dipingi(M, olio(.24, .44), () => {
+    sabbiato(M, .22, .80); M.tornio([[.0004, -.098], [.085, -.098], [.112, -.088], [.126, -.064], [.128, .064], [.112, .088], [.085, .098], [.0004, .098]], 22, CK, X); M.tornio([[.0004, -.090], [.070, -.090], [.090, -.076], [.092, .076], [.070, .090], [.0004, .090]], 16, [0, .385, -.135], X); M.scatola([0, .345, -.02], [.080, .095, .15], .02); ferro(M, .3, 1); M.scatola([0, .235, .07], [.070, .035, .13], .015); for (const z of [-.02, .03, .08, .13, .18]) piatto(M, [-.066, .197, z], [.066, .197, z], .004, .010);
+    // carter della primaria a sinistra, distribuzione a destra
+    sabbiato(M, .12, 1.15); fianco(M, stadio([.362, .125], .100, [.385, -.125], .078), .108, .034); fianco(M, stadio([.36, .115], .062, [.47, .115], .046, 7), -.104, .022); lucido(M, .55); tornito(M, [[.040, .122], [.040, .128], [.034, .132], [.0004, .132]], 16, [0, .362, .125], X);
+  });
+  sabbiato(M, .12, 1.2); for (let k = 0; k < 11; k++) { const C = stadio([.362, .125], .088, [.385, -.125], .066, 6), p = C[Math.round(k / 11 * C.length) % C.length]; dado(M, [.124, ...p], X, .0062); } ottone(M); tornito(M, [[.024, 0], [.024, .008], [.018, .012], [.0004, .012]], 10, [-.114, .36, .115], [-1, 0, 0]);
+  for (const g of [1, -1]) { const d = V.sub(cil(g, 1), cil(g, 0)), O = cil(g, 0);
+    dipingi(M, (p, c, r) => [V.mix(V.mix(c, BRUNO, .5 * sm(-.2, .4, macchie(p, 8, g))), [.02, .017, .014], .55 * sm(.46, .38, p[1])), r], () => { ferro(M, .22, .95); const p = [[.074, .10], [.074, .128]]; for (let k = 0; k < 8; k++) { const h = .130 + k * .0186, q = .094 + .002 * (k % 3); p.push([.068, h], [q, h + .001], [q, h + .0060], [.068, h + .0070]); } p.push([.080, .281]); tornito(M, p, 14, O, d); sabbiato(M, .12, 1.0); const t = [[.078, .280], [.090, .281]]; for (let k = 0; k < 4; k++) { const h = .285 + k * .0170; t.push([.074, h], [.104, h + .001], [.104, h + .0066], [.074, h + .0080]); } t.push([.080, .354], [.0004, .355]); tornito(M, t, 14, O, d, .5); });
+    // coperchio delle valvole tenuto lucido da chi ci tiene, con i suoi dadi; aste delle valvole a destra
+    const R = ruota(VI * g, 0, 0); lucido(M, .50); M.scatola(cil(g, .372), [.064, .020, .066], .013, R); sabbiato(M, .1, 1.1); M.scatola(cil(g, .355), [.076, .007, .078], .003, R); ottone(M); for (const w of [-.032, .032]) dado(M, cil(g, .391, 0, w), d, .011);
+    lucido(M, .45); for (const w of [-.012, .022]) M.tubo([cil(g, .10, -.094, w * .6), cil(g, .300, -.088, w)], .0065, 6, { aperto: true }); M.gomma(.03, .6); M.tubo(morbida([cil(g, .33, .075, .03 * g), cil(g, .37, .108, .02 * g), cil(g, .42, .06, -.05 * g), [.02, .79, .11 + .02 * g]], 3), .0055, 5, { aperto: true }); lucido(M, .5); M.tubo([cil(g, .322, .085, .03 * g), cil(g, .322, .116, .03 * g)], .008, 6); }
+  // due carburatori fra i cilindri, con le trombette e le retine
+  [[1, [.080, .610, .150], [.182, .622, .245]], [-1, [.080, .575, .085], [.186, .560, .165]]].forEach(([g, a, m]) => { const d = V.n(V.sub(m, a)), L = V.l(V.sub(m, a)); M.gomma(.025, .6); M.tubo([cil(g, .30, .04, -.05 * g), a, V.add(a, d, .02)], .020, 7, { aperto: true }); dipingi(M, olio(.50, .57), () => { sabbiato(M, .12, 1.15); tornito(M, [[.0004, .012], [.026, .012], [.026, .022], [.022, .024], [.022, .058], [.028, .060], [.028, .066]], 10, a, d); M.tubo([V.add(V.add(a, d, .040), Y, -.052), V.add(V.add(a, d, .040), Y, .050)], .0165, 8); }); ottone(M); dado(M, V.add(V.add(a, d, .040), Y, -.052), [0, -1, 0], .010); dado(M, V.add(V.add(a, d, .040), Y, .050), Y, .012);
+    lucido(M, .62); tornito(M, [[.022, .066], [.022, L * .72], [.028, L * .88], [.0375, L * .985], [.040, L], [.037, L * .992], [.026, L * .88], [.019, L * .70]], 13, a, d); M.gomma(.010, .9); tornito(M, [[.0225, L * .80], [.0004, L * .80]], 10, a, d); });
+  // pedivella ripiegata, leva del cambio
+  ferro(M, .15, 1.6); M.tubo(piega([[.095, .455, -.165], [.142, .455, -.165], [.150, .575, -.262]], .02, 2), .0085, 6); M.tubo([[.142, .572, -.260], [.215, .575, -.262]], .0065, 6); gomma(M); M.tubo([[.158, .5725, -.261], [.212, .575, -.262]], .0125, 7); ferro(M, .15, 1.6); M.tubo([[.10, .335, -.06], [.150, .335, -.06], [.158, .392, .048], [.205, .394, .050]], .0065, 5); gomma(M); M.tubo([[.172, .393, .049], [.212, .394, .050]], .011, 6);
+}
+
+// ------------------------------------------------------------------ scarichi
+/** Le due canne, a destra: inizio, direzione, lunghezza. Le bocche sono la fine dell'asse */
+export const DC = V.n([-.055, .50, -.86]), CANNE = [[[-.232, .660, -.455], .640], [[-.222, .722, -.400], .770]], BOCCHE = CANNE.map(([a, l]) => V.add(a, DC, l));
+export function scarichi(M) {
+  const via = [[cil(1, .315, -.086, .01), [-.134, .642, .270], [-.158, .570, .290], [-.160, .440, .245], [-.160, .392, .10], [-.164, .430, -.07], [-.190, .555, -.27]], [cil(-1, .315, -.086, 0), [-.134, .650, -.040], [-.154, .610, -.105], [-.172, .625, -.225]]];
+  CANNE.forEach(([a, l], k) => { const P = morbida([...via[k], V.add(a, DC, -.03), V.add(a, DC, .05)], 3), R = versoY(DC), n = P.length - 1;
+    dipingi(M, (p, c, r) => { const q = rum(p[0] * 9 + p[2] * 14, p[1] * 12); return [V.mix(c, q > 0 ? [.075, .050, .060] : [.105, .058, .030], .65 * Math.abs(q) + .2), r]; }, () => { M.ferro(.12, [.115, .078, .055], .42); M.tubo(P, .0235, 9, { aperto: true }); sabbiato(M, .15); tornito(M, [[.024, 0], [.034, .001], [.034, .012], [.024, .013]], 10, via[k][0], V.sub(P[1], P[0])); }); for (const t of [.42, .74]) { const i = Math.round(n * t), q = V.n(V.sub(P[i + 1], P[i])); ferro(M, .15, 1.6); tornito(M, [[.0235, -.009], [.0275, -.008], [.0275, .008], [.0235, .009]], 10, P[i], q); }
+    M.stoffa([.105, .085, .058], .95); fascia(M, V.add(a, DC, .015), V.add(a, DC, .150), .0245, 7, 9); ferro(M, .2, 1.4); for (const h of [.012, .155]) tornito(M, [[.028, -.005], [.0325, -.004], [.0325, .004], [.028, .005]], 9, V.add(a, DC, h), DC);
+    // la canna: tratto lucido, poi brunito, cima nera tagliata a becco
+    const r0 = .0245, r1 = .031, r2 = .036, l1 = l - .10; lucido(M, .50); tornito(M, [[r0, .160], [r1, .205], [mix(r1, r2, .5), mix(.205, l1, .5)]], 14, a, DC); dipingi(M, p => { const h = lim(V.p(V.sub(p, a), DC) / l, 0, 1), q = rum(p[1] * 13 + k, p[2] * 17); return [V.mix(V.mix([.20, .125, .050], [.060, .040, .055], sm(.50, .66, h + .04 * q)), [.018, .015, .014], sm(.66, .86, h + .05 * q)), .10]; }, () => { M.ferro(.1, [.12, .07, .05], .34); const q = s_(.5, 1, 5).map(t => [mix(r1, r2, t), mix(.205, l1, t)]); M.tornio(q, 14, a, DC); });
+    const giro = (r, h, m) => i => { const g = -i / 14 * GIRO, o = R([Math.cos(g) * r, 0, Math.sin(g) * r]); return V.add(V.add(V.add(a, DC, h), o), DC, m * lim(-o[0] / r, -1, 1)); }, A = [giro(r2, l1, 0), giro(r2 * 1.02, l - .012, .022), giro(r2 * .90, l - .010, .022), giro(r2 * .86, l - .16, 0)]; M.caldo([.060, .042, .034], .55); M.griglia((i, j) => A[j](i), 14, 1, { chiusa: true }); M.griglia((i, j) => A[1 + j](i), 14, 1, { chiusa: true }); M.caldo([.030, .022, .018], .9); M.griglia((i, j) => A[2 + j](i), 14, 1, { chiusa: true }); M.poli(Array.from({ length: 14 }, (_, i) => A[3](i)), DC); });
+  // collari che tengono insieme le due canne, e la staffa al telaio
+  ferro(M, .2, 1.2); for (const h of [.27, .52]) { const a = V.add(CANNE[0][0], DC, h), b = V.add(CANNE[1][0], DC, h + V.p(V.sub(CANNE[0][0], CANNE[1][0]), DC)); for (const g of [1, -1]) piatto(M, V.add(V.add(a, X, g * .036), V.sub(a, b), .45), V.add(V.add(b, X, g * .036), V.sub(b, a), .45), .003, .011, DC); for (const p of [a, b]) tornito(M, [[.033, -.011], [.0385, -.010], [.0385, .010], [.033, .011]], 12, p, DC); dado(M, V.add(V.mix(a, b, .5), X, -.040), [-1, 0, 0], .009); M.tubo([V.add(V.mix(a, b, .5), X, .03), h < .4 ? [-.105, .815, -.55] : [-.10, .858, -.80]], .0085, 6); }
+  // scudo di lamiera forata fra la canna alta e la gamba
+  const D = CANNE[1], O = V.add(D[0], DC, .25), W = V.n(V.x(DC, [-1, 0, 0])); dipingi(M, nudo, () => { sabbiato(M, .14, .62); lamiera(M, (u, v) => { const g = mix(-1.05, .95, v), q = .046 + .002 * rum(u * 5, v * 4); return V.add(V.add(V.add(O, DC, mix(-.08, .13, u)), W, Math.sin(g) * q), [-1, 0, 0], Math.cos(g) * q); }, 13, 7, .003, { gira: false, buco: (i, j) => j === 3 && i % 4 !== 0 && i < 12, dentro: () => ferro(M, .3, .7) }); });
+}
+
+// ------------------------------------------------------------------ serbatoio e sella
+const T_ = { W: [[0, .045], [.07, .098], [.22, .146], [.42, .162], [.65, .142], [.85, .108], [1, .080]], s: [[0, .945], [.07, .985], [.25, 1.028], [.45, 1.032], [.7, .990], [.9, .915], [1, .872]], g: [[0, .900], [.07, .845], [.22, .806], [.5, .795], [.8, .796], [1, .800]] }, ZT = [.385, -.085], EX = .74;
+const BOT = [[.115, .955, .24, .050, .20], [-.13, .90, .10, .045, .17], [.11, .87, .02, .035, .14], [-.07, 1.01, .28, .040, .10]];
+/** Pelle del serbatoio: t 0 davanti, 1 dietro; a angolo della sezione. h spinge fuori */
+export const serba = (t, a, h = 0) => { const W = curvaPunti(T_.W, t) + h, ys = curvaPunti(T_.s, t) + h, yg = curvaPunti(T_.g, t) - h, yc = mix(yg, ys, .40), c = Math.cos(a), s = Math.sin(a), z = mix(ZT[0] + h, ZT[1] - h, t), y = yc + (s > 0 ? ys - yc : yc - yg) * Math.sign(s) * Math.abs(s) ** EX; let x = W * Math.sign(c) * Math.abs(c) ** EX, k = 1; for (const [bx, by, bz, r, f] of BOT) k -= f * Math.exp(-(((x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2) / (r * r))); return [x * k, mix(yc, y, .4 + .6 * k), z]; };
+const suFianco = (g, y, z, h = .002) => { const t = (ZT[0] - z) / (ZT[0] - ZT[1]); let a0 = -1.5, a1 = 1.5; for (let k = 0; k < 22; k++) { const m = (a0 + a1) / 2; if (serba(t, m, h)[1] < y) a0 = m; else a1 = m; } const p = serba(t, g > 0 ? a0 : Math.PI - a0, h); return p; };
+export function serbatoio(M) {
+  // dove il blu ha resistito: sui fianchi in basso e dietro, sotto le ginocchia no
+  const dove = p => .16 * sm(.97, .86, p[1]) - .10 * sm(1.0, 1.03, p[1]) - .22 * Math.exp(-(((p[2] + .01) / .06) ** 2)) + .06, tondo = p => sm(1.06, .97, Math.hypot((p[2] - .184) / .086, (p[1] - .897) / .060) + .05 * rum(p[2] * 24, p[1] * 24)) * sm(.05, .08, Math.abs(p[0])), panna = p => Math.max(tondo(p), sm(.004, -.002, Math.abs(p[1] - (.822 + .05 * Math.abs(p[2] - .15))) - .009) * sm(.36, .33, p[2]));
+  dipingi(M, (p, c, r) => { const n = macchie(p, 5.5, 3) + dove(p) + .30 * tondo(p), v = sm(-.12, .02, n), k = panna(p), col = V.per(V.mix(BLU, PANNA, k * .9), .82 + .5 * (macchie(p, 13, 6) + .2)), f = V.mix(V.mix([.095, .088, .080], BRUNO, sm(-.2, .4, macchie(p, 4, 21))), [.15, .14, .125], .5 * sm(.95, 1.02, p[1])); return [V.mix(f, col, v), mix(.10, .04, v) + .24 * Math.exp(-(((n + .06) / .05) ** 2))]; }, () => { M.vernice(GRAFITE, .2, .44); M.griglia((i, j) => serba(i / 28, -Math.PI / 2 - j / 34 * GIRO), 28, 34, { gira: true }); M.poli(Array.from({ length: 20 }, (_, k) => serba(0, k / 20 * GIRO)), Z); M.poli(Array.from({ length: 20 }, (_, k) => serba(1, k / 20 * GIRO)), [0, .2, -1]); });
+  // giunto saldato in basso, numero di flotta a mano sui due fianchi
+  sabbiato(M, .3, .7); for (const g of [0, Math.PI]) M.tubo(s_(.05, .97, 12).map(t => serba(t, g - (g ? -1 : 1) * .62, .001)), .0042, 4, { aperto: true });
+  for (const g of [1, -1]) numero(M, (u, w) => suFianco(g, .897 - w, .188 - g * u, .0015), '14', 0, 0, .080, [g, .18, 0], [.022, .020, .019]);
+  // tappo d'ottone, cinghia di cuoio con la fibbia, rubinetto
+  const c = serba(.33, Math.PI / 2, -.004); ottone(M); tornito(M, [[.036, 0], [.036, .010], [.030, .014], [.030, .030], [.026, .034], [.0004, .035]], 14, c, [0, 1, .02]); for (const g of [1, -1]) M.scatola(V.add(c, [g * .018, .037, 0]), [.012, .006, .004], .002);
+  M.stoffa(CUOIO, .62); const Q = s_(.50, .985, 9).map(t => serba(t, Math.PI / 2, .002)); striscia(M, Q, .040, Q.map((p, k) => V.n([0, 1, -.15 - .05 * k])), .004); const K = s_(-.35, Math.PI + .35, 18).map(a => serba(.76, a, .002)); striscia(M, K, .030, K.map((p, k) => { const a = mix(-.35, Math.PI + .35, k / 18); return V.n([Math.cos(a), Math.sin(a), 0]); }), .004); ottone(M); { const p = serba(.76, 1.02, .008); M.con(p, versoY([Math.cos(1.02), Math.sin(1.02), 0]), 1, () => M.tubo([[-.018, 0, -.021], [.018, 0, -.021], [.018, 0, .021], [-.018, 0, .021], [-.018, 0, -.021]], .0032, 4, { aperto: true })); dado(M, [.055, .792, -.02], [0, -1, 0], .012); M.gomma(.02, .5); M.tubo(morbida([[.055, .784, -.02], [.075, .73, .0], [.085, .67, .06], [.080, .645, .10]], 4), .005, 5, { aperto: true }); }
+}
+/** Sella: imbottitura a canali cucita, tagliata dal sedile di un autobus; il fianco è ancora la sua finta pelle verde, il sopra è cuoio nuovo */
+export function sella(M) {
+  const cima = [[-.66, .905], [-.58, .888], [-.44, .853], [-.30, .841], [-.20, .840], [-.10, .858], [-.055, .872]], W = [[-.66, .096], [-.60, .118], [-.42, .134], [-.28, .134], [-.16, .104], [-.055, .070]], N = 44, L = 12;
+  const S = (z, a) => { const w = curvaPunti(W, z), y = curvaPunti(cima, z), e = Math.min(1, Math.sqrt(Math.max(0, 1 - Math.max(0, Math.abs(z + .3575) - .270) ** 2 / .0327 ** 2)) + .12), s = Math.sin(a), c = Math.cos(a), can = .0065 * Math.abs(Math.sin((z + .055) / .0435 * 3.14159)) ** .5 * sm(.25, .75, s); return [w * e * Math.sign(c) * Math.abs(c) ** .55, y - .044 + (s > 0 ? .040 * Math.sign(s) * Math.abs(s) ** .62 * e + can - .010 * (1 - Math.abs(c) ** 2) * sm(-.55, -.3, z) * 1 : .034 * s), z + .004 * rum(a * 3, z * 11)]; };
+  const st = M.p.length / 3; M.stoffa(CUOIO, .60); M.griglia((i, j) => S(mix(-.055, -.66, i / N), mix(Math.PI + .55, -.55, j / L)), N, L, { gira: true });
+  for (let i = st; i < M.p.length / 3; i++) { const p = [M.p[i * 3], M.p[i * 3 + 1], M.p[i * 3 + 2]], h = p[1] - curvaPunti(cima, p[2]), n = macchie(p, 8, 4), v = h < -.040, c = v ? V.mix([.030, .062, .054], CUOIO, sm(-.05, .3, n)) : V.mix(CUOIO, [.135, .082, .048], sm(-.1, .45, n + .25 * Math.exp(-(((p[2] + .25) / .13) ** 2 + (p[0] / .09) ** 2)))); M.c[i * 3] = c[0]; M.c[i * 3 + 1] = c[1]; M.c[i * 3 + 2] = c[2]; }
+  M.stoffa([.26, .215, .14], .9); for (const g of [1, -1]) for (let k = 0; k < 24; k++) { const z = mix(-.10, -.62, k / 23), a = g > 0 ? .30 : Math.PI - .30, p = S(z, a), q = S(z - .013, a), n = V.n([g * .75, .66, 0]); M.poli([V.add(p, n, .003), V.add(q, n, .003), V.add(V.add(q, n, .003), [g * .002, -.0045, 0]), V.add(V.add(p, n, .003), [g * .002, -.0045, 0])], n); }
+  ferro(M, .3, 1); lamiera(M, (u, v) => { const z = mix(-.07, -.655, v); return [mix(-1, 1, u) * (curvaPunti(W, z) - .012), curvaPunti(cima, z) - .078, z]; }, 2, 6, .003, { gira: true, dentro: () => ferro(M, .35, .8) });
+}
+
+// ------------------------------------------------------------------ catena
+const link = (M, P, x, s) => { for (let k = 0; k + 1 < P.length; k++) { const a = P[k], b = P[k + 1], g = k % 2 ? .0070 : .0048; piatto(M, V.add(a, [x, 0, 0]), V.add(b, [x, 0, 0]), g, k % 2 ? .0062 : .0052); } };
+export function catena(M) {
+  const x = .1065, A = [0, .392, -.232], B = [0, .345, ZP], ra = .034, rb = .108, L = Math.hypot(A[2] - B[2], A[1] - B[1]), t = Math.atan2(B[1] - A[1], B[2] - A[2]), e = Math.asin((rb - ra) / L), P = [], p = (c, r, g) => [0, c[1] + Math.sin(g) * r, c[2] + Math.cos(g) * r], g0 = t - Math.PI / 2 - e, g1 = t + Math.PI / 2 + e, dritto = (a, b, n) => { for (let k = 0; k < n; k++) P.push(V.mix(a, b, k / n)); };
+  dritto(p(A, ra, g0), p(B, rb, g0), 18); for (let k = 0; k < 11; k++) P.push(p(B, rb, g0 + (g1 - g0) * k / 11)); { const a = p(B, rb, g1), b = p(A, ra, g1); for (let k = 0; k <= 18; k++) P.push(V.add(V.mix(a, b, k / 18), Y, -.010 * Math.sin(k / 18 * 3.14159) * (a[1] < b[1] ? 1 : 0))); } grasso(M); link(M, P, x);
+  // paracatena: un listello di lamiera tagliato da un guardrail
+  dipingi(M, nudo, () => { sabbiato(M, .3, .8); lamiera(M, (u, v) => [mix(.098, .126, u), mix(.468, .508, v) - .010 * Math.abs(u - .5), mix(-.27, -.70, v)], 2, 6, .003, { gira: true, dentro: () => ferro(M, .3) }); });
+}
+export { Modello, TIPO, V, mix, sm, morbida, ruota, versoY, rum, foglio, telo, quadrante, sirena, GRAFITE, BRUNO, CUOIO, TELA, grafite, ferro, sabbiato, lucido, ottone, gomma, macchie, dipingi, nudo, isole, sagoma, piega, fitta, piatto, lamiera, tornito, dado, rivetto, fascia, striscia, cordone, orecchie, fazzoletto, flessibile, faretto, fianco, solido, X, Y, Z, GIRO, s_ };

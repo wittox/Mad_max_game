@@ -25,9 +25,9 @@ Chi l'ha costruito aveva sotto mano quello che c'era lì. Per questo mezzo e pos
 | `toro` | Spazzaneve | il distributore | area di servizio e deposito dell'azienda che teneva pulita l'autostrada | l'autocarro spazzaneve, dove la neve non è mai caduta: adesso la lama spinge via relitti e chi sta davanti |
 | `ariete` | Ariete | il portale nella gola | il casello dell'autostrada, diventato un portone fortificato | il furgone portavalori che ritirava i soldi del casello: i soldi non servono più, la corazza sì. Dietro lo chiude la porta tonda di un caveau; davanti un maglio battipalo, usato come ariete |
 | `stambecco` | Trampoli | la vetta | un ripetitore in cima alla montagna, adesso posto di vedetta | l'auto della vedetta: un'utilitaria su ponti da trattore per arrivare lassù. La parabola, coperta di pezzi di specchio, manda lampi di sole a chi sta lontano e fa bollire l'acqua |
-| `scorpione` | Scorpione | la nave in secca | un mercantile con le sue gru di bordo | un buggy di tubi con un braccio idraulico da rottami al posto della coda: strappa i pezzi dai relitti e se li carica |
+| `scorpione` | Scorpione | la nave in secca | un mercantile con le sue gru di bordo | un buggy di tubi con una gruetta idraulica da rottami dietro il motore: strappa i pezzi dai relitti e se li carica. In viaggio il braccio è ripiegato in avanti e il polipo sta coricato sulla gomma di scorta, legato al tetto |
 | `mammut` | Mammut | la cava | una miniera a cielo aperto | il camion della miniera. La sua cabina era schiacciata: gli hanno saldato sopra quella di un autobus. Davanti, tre tazze della scavatrice |
-| `cerasta` | Scheggia | l'aereo nel sale | un aereo di linea caduto quando il mare si stava asciugando | un'auto da record fatta di fusoliera, con la turbina che manca all'ala |
+| `cerasta` | Scheggia | l'aereo nel sale | un aereo di linea caduto quando il mare si stava asciugando | un'auto da record fatta di fusoliera, con la turbina che manca all'ala e il pezzo di deriva che manca al relitto, con le sue fasce blu. Il naso è il cono di un serbatoio d'ala |
 
 Gli id restano quelli vecchi: servono ai salvataggi. A schermo si vede solo il nome.
 
@@ -77,10 +77,10 @@ Studiato sui fotogrammi di Mad Max: si prende il modo di fare, mai un mezzo o un
 - **Carichi legati** con corde, catene e cinghie: gomme di scorta, taniche, bidoni, teli arrotolati, fascine di legna, casse, attrezzi.
 - **Ruote troppo grandi, assetti troppo alti, forme vecchie**: parafanghi curvi, calandre alte, cabine tonde. Ogni esagerazione ha un motivo e si potrebbe costruire.
 - **Fatto a mano da chi ci tiene**: saldature grosse, cuciture di fil di ferro, un volante fasciato di cuoio, ciondoli di dadi e pistoni, tacche contate. Bello, non solo rotto.
-- **Ogni mezzo si riconosce da 100 metri per un pezzo solo, grande e vero**: la lama spazzaneve, la porta del caveau, la parabola di specchi, il braccio idraulico, le tazze della scavatrice, la deriva dell'aereo.
+- **Ogni mezzo si riconosce da 100 metri per un pezzo solo, grande e vero**: la lama spazzaneve, la porta del caveau, la parabola di specchi, il braccio della gru, le tazze della scavatrice, la deriva dell'aereo.
 - **Chi gioca vede il mezzo da dietro quasi sempre**: quel pezzo, gli scarichi e i carichi più belli devono vedersi da lì.
-- Niente coppie di cose lunghe e curve che spuntano verso l'alto o in avanti: anche se sono tubi, sembrano corna.
-- Asimmetria: le riparazioni non vengono mai in coppia. Meglio cinque pezzi grandi che si leggono che trenta pezzetti.
+- Niente coppie di cose lunghe e curve che spuntano verso l'alto o in avanti: anche se sono tubi, da lontano sembrano altro.
+- Asimmetria: le riparazioni non vengono mai in coppia, e nemmeno gli scarichi: un fascio da un lato, un paio di canne spaiate dall'altro (lo Spazzaneve fa così). Meglio cinque pezzi grandi che si leggono che trenta pezzetti.
 - Le punte solo dove qualcuno proverebbe a salire o ad affiancarsi: balestre affilate, tondini, pezzi di cancello. Poche, storte, usate.
 - **Colori del mondo**: sabbia arancio, cielo verde-azzurro, ferro nero. Accenti rari: il fuoco, uno straccio rosso, l'ottone.
 

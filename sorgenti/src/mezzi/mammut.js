@@ -215,7 +215,7 @@ function interni(M) {
     M.con([.52, .505, -.29], null, 1, () => sedileDi(M, 'autocarro', { det: .5, seme: 2 }));
     // quadro strumenti con la sua palpebra, su due staffe
     const gx = .52, py = .94, pz = .34; M.stoffa([.050, .034, .022], .75); M.griglia((i, j) => { const a = i / 12 * 3.1416, k = [.93, 1, .84, .62][j]; return [gx + Math.cos(a) * .275 * (.6 + .4 * k), py - .10 + Math.max(0, Math.sin(a)) ** .55 * .215 * k, pz + [-.04, -.06, .10, .22][j]]; }, 12, 3, { gira: true }); M.poli([[gx - .24, py - .10, pz - .03], [gx + .24, py - .10, pz - .03], [gx + .18, py - .10, pz + .22], [gx - .18, py - .10, pz + .22]], [0, -1, 0]); sabbiato(M, .7); for (const x of [-.16, .16]) trave(M, [[gx + x, py - .10, pz + .10], [gx + x, .70, .56]], X, .035, .012, .003);
-    M.con([gx, py, pz], q => ruota(.45, 0, 0)(ruota(0, Math.PI, 0)(q)), 1, () => { M.gomma(.028, .6); M.scatola([0, 0, -.030], [.196, .102, .026], .006); }); grafite(M, 1.6); M.tubo([[gx, .72, .13], [gx, .12, .50]], .035, 8, { aperto: true });
+    M.con([gx, py, pz], q => ruota(.45, 0, 0)(ruota(0, Math.PI, 0)(q)), 1, () => { M.gomma(.028, .6); M.scatola([0, 0, -.030], [.196, .102, .026], .006); }); grafite(M, 1.6); M.tubo([[gx, .86, .13], [gx, .12, .50]], .035, 8, { aperto: true });
     // tre manometri su un piatto di ferro: aria dei freni, olio dei martinetti, argano
     grafite(M, 1.4, .3); trave(M, [[-.30, .90, .50], [.16, .90, .50]], Y, .20, .018, .004); for (const x of [-.24, .10]) trave(M, [[x, .82, .51], [x, .66, .56]], X, .035, .012, .003); for (const [x, r, a] of [[-.21, .062, .7], [-.055, .074, 2.0], [.10, .055, 1.2]]) { manometro(M, [x, .905, .470], [0, .12, -1], r, a); M.mat([.24, .16, .06], .4, .9, .1, TIPO.FERRO); M.tubo([[x, .87, .52], [x + .02, .74, .58]], .009, 4, { aperto: true }); }
     // leve con i pomelli di due macchine diverse, pedali
@@ -230,10 +230,12 @@ function interni(M) {
 // ------------------------------------------------------------------ fianchi fra le ruote: serbatoio, cassetta degli attrezzi con la portiera di taxi, cilindri del ribaltabile
 function fianchi(M) {
   bruciato(M, { resta: .34, seme: 12 }, () => { vernice(M, 'autocarro', { ruggine: .45 }); M.tornio([[.0003, -.62], [.36, -.62], [.45, -.58], [.48, -.50], [.48, 0], [.48, .50], [.45, .58], [.36, .62], [.0003, .62]], 20, [1.72, 1.48, .03], Z); M.vernice(VERDE, .5, .5); M.scatola([-1.80, 1.40, .03], [.40, .36, .60], .03); M.destra(() => M.con([2.205, 1.08, .03], null, 1, () => portiera(M, 'taxi', { cornice: 0, nudo: true, det: .6, seme: 2, l: 1.12, h: .62 }))); });
-  sabbiato(M, .9, .3); for (const z of [-.34, .40]) { M.tornio([[.485, -.045], [.497, -.04], [.497, .04], [.485, .045]], 20, [1.72, 1.48, z], Z); trave(M, [[1.62, 1.98, z], [1.20, 2.26, z]], Z, .09, .03, .006); } lucido(M, .7); M.tornio([[.075, 0], [.075, .06], [.05, .08], [.0003, .08]], 10, [1.86, 1.93, .03], V.n([.3, 1, 0]));
+  sabbiato(M, .9, .3); for (const z of [-.34, .40]) { M.tornio([[.485, -.045], [.497, -.04], [.497, .04], [.485, .045]], 20, [1.72, 1.48, z], Z); trave(M, [[1.62, 1.98, z], [1.22, 2.20, z], [.80, 2.20, z]], Z, .09, .03, .006); } lucido(M, .7); M.tornio([[.075, 0], [.075, .06], [.05, .08], [.0003, .08]], 10, [1.86, 1.93, .03], V.n([.3, 1, 0]));
   // sopra la cassetta: catena da traino in un secchio, telo, taniche
   M.con([-1.92, 1.92, .03], null, 1, () => telo(M, 1.10, .15, { col: [.10, .080, .055], det: .5 })); for (const z of [.30, -.14]) M.con([-1.52, 1.77, z], ruota(0, 1.5708, 0), 1, () => tanica(M, z > 0 ? [.13, .032, .022] : [.075, .068, .055], .35));
-  M.due(() => { grafite(M, 1.5, .3); M.tubo([[1.06, 1.50, .42], [1.06, 2.25, -.05]], .13, 12); lucido(M, .8); M.tubo([[1.06, 2.20, -.02], [1.06, 2.70, -.33]], .085, 10); });
+  // come stanno su: le reggie del serbatoio e la cassetta sono imbullonate alla costola del longherone, i martinetti stanno su un perno saldato lì
+  scura(M, 1.1, .3); for (const z of [-.34, .40]) { dado(M, [.90, 2.213, z], Y, .024); trave(M, [[-.80, 1.55, z], [-.80, .985, z], [-2.12, .985, z]], Z, .09, .05, .008, { tappi: false }); }
+  M.due(() => { grafite(M, 1.5, .3); M.tubo([[1.06, 1.50, .42], [1.06, 2.25, -.05]], .13, 12); lucido(M, .8); M.tubo([[1.06, 2.20, -.02], [1.06, 2.70, -.33]], .085, 10);  sabbiato(M, .9); M.tubo([[.80, 1.53, .40], [1.10, 1.53, .40]], .052, 7, { aperto: true }); });
 }
 
 // ------------------------------------------------------------------ coda: traversa con due stop tondi in gabbia, montanti agli spigoli
@@ -278,6 +280,8 @@ export default {
     cambio: { rapporti: [2.9, 1.95, 1.45, 1.18, 1], retro: -3.0, finale: 10.8, rendimento: .57, tempoCambiata: .75, attesaMinima: 1.0, salita: [1300, 1950], scalata: [800, 1250], convertitore: { capacita: .75, moltiplica: 1.6, blocco: 14 }, differenziale: { precarico: 4500, rigidezza: 3200, massimo: 45000 } },
     freni: { stazionamento: 40000, accompagna: 14000 }, sterzo: { angoloMax: 30, margine: 1.12, andata: 2.4, andataVeloce: 1.7, ritorno: 3.6, autoallineamento: .5 },
     aiuto: { imbardata: 270000, tagliaGas: .62, slipMax: 2.6, massimo: 340000 },
+    // i paraspruzzi dietro le ruote: solidi solo per chi cammina, in guida sono gomma che si piega
+    pieni: [1, -1].map(s => [1.50, 2.32].flatMap(x => [1.40, 2.55].flatMap(y => [-3.57, -3.45].map(z => [s * x, y, z])))),
     // sotto la pancia, i fianchi fra le ruote, le tazze davanti, tutto quello che sta sopra le ruote con la cabina, la ruota di scorta
     gusci: [
       [[.70, 1.45, .95], [.70, 1.45, -1.0], [.70, 1.98, 3.45], [.70, 2.0, -3.45], [.88, 2.5, 3.45], [.88, 2.8, -3.45], [.88, 2.3, .95]],
@@ -299,9 +303,9 @@ export default {
     { t: 'braccio', asse: 0, su: [.72, 1.62, .55], giu: [-.92, -.10, -.18], r: .075, col: FERRO, scatolato: 1.7 },
     { t: 'braccio', asse: 1, su: [.74, 1.62, -.55], giu: [-.64, -.12, .20], r: .085, col: FERRO, scatolato: 1.7 },
   ],
-  volante: { p: V.add(GUIDA, [0, -.585, .35]), inc: 1.0, s: 1.35 }, strumenti: { p: V.add(GUIDA, [0, -.42, .64]), inc: .45, s: 1.24, max: 120, giri: 2.5 }, tergi: { x: [CAB.o[0] + .44, CAB.o[0] - .44], y: CAB.o[1] + .79, r: .72, z: 3.3 },
+  volante: { p: V.add(GUIDA, [0, -.44, .35]), inc: 1.05, s: 1.2 }, strumenti: { p: V.add(GUIDA, [0, -.42, .64]), inc: .45, s: 1.24, max: 120, giri: 2.5 }, tergi: { x: [CAB.o[0] + .44, CAB.o[0] - .44], y: CAB.o[1] + .79, r: .72, z: 3.3 },
   cintura: CAB.o[1] + .82, basso: [1.9, .7],
-  vista: { dist: 14, alt: 6.6, mira: 2.5, dentro: GUIDA, inc: .07, siede: { piedi: [GUIDA[1] - .98, GUIDA[2] + .60], schiena: .10 } },
+  vista: { dist: 14, alt: 6.6, mira: 2.5, dentro: GUIDA, inc: .07, siede: { piedi: [GUIDA[1] - 1.08, GUIDA[2] + .68], schiena: .10 } },
   ombra: [1.35, 3.0, 1.2, .82],
   scorte: [{ p: SCORTA.p, rot: [SCORTA.pende, Math.PI / 2, 0], asse: 1, s: 1 }],
   fumo: [{ p: piu(CAMINO.sx, Y, .10), col: [.035, .032, .03], quanto: 1.6, r: .26 }, { p: piu(CAMINO.dx, Y, .10), col: [.035, .032, .03], quanto: 1.6, r: .26 }],

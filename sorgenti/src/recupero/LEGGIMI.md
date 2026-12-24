@@ -3,10 +3,9 @@
 Pezzi già pronti, presi dai donatori e dai posti descritti in `src/MONDO.md`. Li usano mezzi, luoghi e oggetti: per questo la stessa portiera di taxi si ritrova in giro per tutto il deserto.
 
 - `carrozzeria.js`: portiere, cofani, musi, code, sedili, pezzi d'autobus, relitti interi
-- `strada.js`: guardrail, cartelli, pannelli luminosi, semafori, lama spazzaneve, porta del caveau, officina
-- `elettronica.js`: bracci di robot, cavi, schermi, batterie, antenne, telecamere, insegne al neon
+- `strada.js`: guardrail, cartelli, semafori, lama spazzaneve, porta del caveau, officina
 
-> **Attenzione:** in questo mondo l'elettronica è morta (vedi `src/MONDO.md`). LED, neon e schermi escono spenti da soli. Non usare `braccioRobot`, `insegna`, `cartelloneLed`, `pannelloMessaggi`, `lidar`, `occhio`, `telecamera`, `tastierino`, `barraLed`, `pannelloSolare`, `armadio`, `inverter`, `moduloElettrica`, `colonnina`, `bancomat` né il donatore `elettrica`: non c'entrano. Buoni: tutta la carrozzeria, le lame, i guardrail, i cartelli, la porta del caveau, l'officina, `parabola`, `batterie`, `altoparlante`, `antennaFrusta`, `isolatore`, `gancio`, `cesoia`.
+> **Attenzione:** in questo mondo l'elettronica è morta (vedi `src/MONDO.md`): i LED, dove un pezzo li aveva, escono spenti da soli, come vetrini scuri. Non usare `barraLed` né il donatore `elettrica`: non c'entrano. Schermi, robot, telecamere e insegne al neon sono stati tolti dal magazzino.
 
 Per vederli tutti: `node prove/studio.mjs catalogo <cartella> "cam:x,y,z,mx,my,mz,fov" --file prove/catalogo_<nome>.js --pezzo <pagina>` (le pagine sono i nomi esportati da quel file).
 I pezzi costano triangoli: un mezzo ne ha 45.000 in tutto, un oggetto lungo la strada 3.000. `det: .5` li alleggerisce. Gli aloni delle luci non seguono la scala di `con()`.
@@ -57,12 +56,7 @@ I pezzi costano triangoli: un mezzo ne ha 45.000 in tutto, un oggetto lungo la s
 - `guardrail(M, l, op)`: nastro a due onde lungo `l` lungo Z, alto .31, spesso .08; origine al centro, faccia +X. `pali` (false; `true` = centro a .60 da terra, oppure la quota; uno ogni 1,9 m circa, x da -.15 a -.03, scendono .32 sotto terra), `piega` (0: radianti in tutto, le estremità girano verso -X, per avvolgere un muso), `storto` (.5: 0 dritto, 1 sfasciato), `taglio` (false: estremità tagliate alla fiamma). 240 (1,2 m) - 380 (da 3 m in su), +44 a paletto; leggero 100-165.
 - `terminaleGuardrail(M, op)`: testa a coda di pesce; origine sulla giunta, va verso +Z per .62, faccia +X. In fondo al nastro: `M.con([0,0,l/2], null, 1, ...)`; all'altro capo `M.con([0,0,-l/2], ruota(Math.PI,0,0), 1, ...)`. 290; leggero 155.
 - `segnale(M, tipo, r, op)`: cartello di lamiera con pieghe vere, faccia +Z, origine al centro, spesso .012, guide dietro fino a z -.036. `tipo`: 'pericolo' | 'divieto' | 'obbligo' | 'precedenza' | 'stop' | 'curva' | 'freccia' | 'rombo'. `r` (.3) raggio; per 'curva' e 'freccia' è metà larghezza. `storto` (.5; 0 piatto), `staffe` (true), `palo` (0; quota del centro da terra: disegna il palo dietro, fino a .3 sotto terra), `col` (cambia il primo colore), `rug` (.30-.44 a caso). 130 (curva) - 250 (dischi); leggero 90-150.
-- `pannelloFrecce(M, op)`: pannello luminoso da cantiere con la freccia che scorre verso la destra di chi guarda; faccia +Z, origine al centro; da z -.07 (scatola della batteria a -.24) a +.07, tettuccio a +.26, lampade tonde che sporgono di .06 dai quattro angoli. `l` 2.2, `h` 1.1, `tinta` .67 (0 azzurro, .33 verde, .67 ambra, 1 rosa), `acceso` true, `col` vernice (giallo). 560; leggero 265; 3 aloni.
-- `pannelloMessaggi(M, l, h, op)`: pannello a LED dell'autostrada con lettere finte, moduli morti e uno che penzola (.25 sotto il bordo); faccia +Z, origine al centro; `l` 3, `h` .9; da z -.19 (montanti) a +.29. `colore` della luce (ambra), `acceso` true, `penzola` true, `col` della cassa. 350 (1,2 x .5) - 630-800 (3 x .9) - 1000 (6 x 1,8); leggero 260-370; 1 alone per riga.
 - `semaforo(M, op)`: lanterna a tre luci con visiere, .30 x .92; faccia +Z, origine al centro; visiere a z +.28, staffe a y ±.40 fino a z -.20. `acceso` 0 rosso | 1 giallo | 2 verde | null spento (normale 0), `col` (verde scuro), `staffe` true, `guizzo` .12. 383; leggero 170; 1 alone.
-- `semaforoCorsia(M, op)`: cassetta di .62 con croce rossa o freccia verde di LED; faccia +Z, origine al centro; da z -.14 a +.26. `verde` false, `acceso` true, `guizzo` .15, `col`. 223; leggero 100; 1 alone.
-- `lampeggiante(M, colore, op)`: girevole da tetto; origine alla base, alto .17. `colore` (ambra), `r` .075, `acceso` true, `rotto` false (manca un pezzo di calotta), `cavo` true (esce verso -Z). 228; leggero 82; 1 alone.
-- `barraLuci(M, l, op)`: barra da pattuglia lunga `l` (1.2) lungo X; origine sotto al centro, alta .15, profonda .27, uguale davanti e dietro, con settori spenti e uno senza calotta. `colori` [sinistra = +X, destra = -X] (normale blu e rosso), `acceso` true. 281; leggero 180; fino a 3 aloni.
 - `cono(M, op)`: cono da cantiere alto .70, base .38, origine a terra. `schiaccia` .35 (1 = piegato). Coricato: `M.con([x,.19,z], ruota(0,g,1.38), 1, ...)`. 174; leggero 108.
 - `bidoneCantiere(M, op)`: bidone a fasce alto 1.0, diametro .63, origine a terra. `ammacca` .45, `luce` null (un colore: lampada tonda in cima verso +Z, arriva a 1.23, 1 alone). 295 (+60 con la luce); leggero 169.
 - `newJersey(M, l, op)`: barriera di cemento lunga `l` lungo Z, alta .81, larga .60, origine a terra al centro; ferri scoperti in cima e ganci che sporgono .08 ai capi. `strisce` false (blocchi bianchi e rossi sbiaditi). 210 (1 m) - 330; leggero 140.
@@ -70,7 +64,6 @@ I pezzi costano triangoli: un mezzo ne ha 45.000 in tutto, un oggetto lungo la s
 - `segnalimite(M, op)`: paletto bianco con fascia nera, alto 1.05, faccia +Z (catarifrangente ambra), dietro bianco; origine a terra, scende .25. `storto` .10 radianti, `col` del catarifrangente. 64.
 - `sbarra(M, l, op)`: sbarra del casello: perno nell'origine, va verso +Z per `l` (3), alta .11, facce a strisce +X e -X, punta spezzata; piastre da z -.14 a +.22. `penzola` 0 (.9 = l'ultimo terzo pende rotto), `led` null (un colore: puntini sulle due facce, 2 aloni), `perno` true. 198 (+64 con i LED); leggero 86.
 - `lampione(M, h, op)`: lampione alto `h` (7) con braccio dritto verso +Z; origine a terra, plinto fino a y -1.2. `braccio` 1.5, `acceso` null (un colore), `storto` 0 (radianti, pende verso -X), `base` true (false se va su un mezzo). Sotto i 4 m si assottiglia da solo. 266; leggero 144; 1 alone se acceso.
-- `telecameraStrada(M, op)`: box dell'autovelox su palo, faccia +Z, origine a terra, alto 2.33. `palo` 1.75 (quota del fondo della cassetta; `0` = solo la cassetta .40 x .52 x .46 appoggiata su y = 0), `occhio` null (un colore: spia accesa dietro al vetro), `col`. 302; leggero 174; 1 alone se acceso.
 - `martinetto(M, a, b, op)`: martinetto idraulico dal punto `a` (cilindro) al punto `b` (stelo lucido). `r` .04, `corsa` .56 (quanto è lungo il cilindro), `col` (giallo), `tubi` true, `asse` dei perni ([0,1,0]; [1,0,0] se il martinetto è verticale). 240; leggero 110.
 - `lamaNeve(M, l, op)`: lama spazzaneve lunga `l` lungo X (3; bene da 2.4 a 3.4), alta .85 (1.35 con le bandierine); faccia +Z, origine al centro in basso, sotto la gomma. La lama sta fra z -.10 e +.19; dietro costole, longheroni, perno, due martinetti e telaio di spinta: traversa a y .355 z -.95, piastre di attacco a x ±.40 con i perni a y .375 z -1.07 (arriva a z -1.12). `v` 0 (.35 = cuneo a V: gli angoli arretrano di `v` per ogni metro dal centro), `strisce` 'rosse' | 'gialle' | null, `col` (arancio: dietro, e davanti senza strisce), `consumo` .5 (quanta vernice manca dal basso), `rug` .06 (sui mezzi, vicino a terra, il materiale ne aggiunge già parecchia), `attacco` true, `bandiere` true, `luce` null (un colore: due file di LED sugli angoli in alto, 2 aloni). 1540-1790, senza telaio 1290; leggero 900.
 - `spargisale(M, op)`: tramoggia con sale, coclea a vista, scivolo e disco con le palette; largo 1.5, alto 1.30, da z -.88 (disco) a +.66; origine sotto al centro della tramoggia. Il lato +Z va contro il camion (montanti a x ±.60 z .46, ganci a y 1.06 z .55-.66) e il disco guarda la strada: dietro un mezzo si monta senza girarlo. `luce` null (un colore: lampeggiante sullo spigolo), `led` null (un colore: fila di LED sotto la tavola a strisce), `angolo` del disco, `griglia` true, `col` (arancio). 1232 (+228 luce, +40 led); leggero 800.
@@ -94,72 +87,4 @@ I pezzi costano triangoli: un mezzo ne ha 45.000 in tutto, un oggetto lungo la s
 - `marmitta(M, l, op)`: marmitta ovale, asse Z: entrata a +Z, uscita a -Z, ganci in alto (+Y), origine al centro. `larga` .21, `alta` .13, `r` .028 dei tubi, `calda` false (true: la bocca diventa rovente col gas). 298; leggero 166.
 - `tubazione(M, punti, r, op)`: tubo raggio `r` (.05) con curve e flange imbullonate lungo i punti. `flange` true (capi e metà dei tratti lunghi) | 'capi' | false, `curva` 2.6 (raggio delle curve in multipli di r), `col` (giallo). 268 con una curva, 316 con due; leggero 124.
 - `bobina(M, r, l, op)`: bobina di cavo, asse Z, flange raggio `r` (.3), lunga `l` (.35), origine al centro. `legno` false (true: flange di tavole), `cavo` colore, `piena` .62, `capo` true (la punta che pende a +X), `col`. 294; leggero 124.
-
-## Elettronica (`src/recupero/elettronica.js`)
-
-`import { LUCI, braccioRobot, parabola, ... } from '../recupero/elettronica.js';` e poi `M.con([x, y, z], ruota(rx, ry, rz), scala, () => pezzo(M, ..., op))`. Metri, radianti. Per il lato destro: `M.destra(() => ...)`.
-
-**Regole uguali per tutti.**
-- I pezzi **da parete** hanno l'origine al centro del dorso e guardano +Z (contro un fianco sinistro: `ruota(0, Math.PI / 2, 0)`).
-- I pezzi **in piedi** hanno l'origine al centro della base, +Y su, e guardano +Z.
-- Opzioni comuni: `det` 1 pieno / .5 leggero (luoghi, cose lontane). `seme` cambia ammaccature, colori e luci morte; non vale per torcia e gancio.
-- Dove c'è, `col` è la vernice `[r, g, b]` e `luce` il colore della luce (usa `LUCI.xxx`).
-- `scena`: `'onda' | 'radar' | 'livelli' | 'frecce' | 'rotto'`. `tinta`: `'azzurro' | 'verde' | 'ambra' | 'rosa'`.
-- Ogni pezzo rimette il materiale com'era e fa al massimo 3 aloni, che seguono la scala.
-- `cavi: false` (o `cavo: false`) toglie i cavi che pendono, quando li collegate voi con `guaina` e `fascio`.
-- I numeri finali sono i triangoli con det 1 / det .5.
-
-**Robot e attrezzi**
-- `LUCI` – colori in RGB lineare: `azzurro, rosa, ambra, verde, rosso, viola, bianco`.
-- `braccioRobot(M, op)` – braccio da fabbrica a sei assi. Origine: centro della base a terra, +Y su, davanti = +Z. Flangia a 1,95 m quando è disteso, 1,3 m nella posa normale; base .62 x .62 m. `pose: [giro base, spalla, gomito, giro avambraccio, polso, giro flangia]` (normale `[.30, -.40, 1.75, 0, .65, 0]`; tutti zero = dritto in piedi; spalla, gomito e polso positivi piegano in avanti; giro base positivo va verso +X). `s` 1, `col` arancio, `luce` rosa (anello di LED), `attrezzo` 'pinza' | 'cesoia' | 'torcia' | 'gancio' | null (normale 'pinza'), `apri` 0..1, `colAttrezzo`, `numero` '07', `piastra: false` sui mezzi. Restituisce, nelle coordinate del braccio, `{ polso, direzione, rot, punta }`; per montarci altro usa attrezzo null e poi `M.con(r.polso, r.rot, s, () => ...)`, con lo stesso `s` del braccio. 4500 / 2050
-- `pinza(M, op)` – pinza a ganasce parallele. Origine: piatto di attacco; lavora verso +Y e si apre lungo X (in avanti: `ruota(Math.PI / 2, 0, 0)`). Lunga .37, larga .40. `apri` .55, `col` giallo, `s` 1. 540 / 320
-- `cesoia(M, op)` – cesoia idraulica da rottami, stesso attacco e verso della pinza. Lunga .40, larga .29. `apri` .6, `col` giallo, `s` 1. 670 / 410
-- `torcia(M, op)` – taglio al plasma con fiammella azzurra; stesso attacco; i due tubi scendono 10 cm sotto l'attacco. Lunga .33. `accesa` 1 (0 = spenta), `s` 1. 490 / 300
-- `gancio(M, op)` – gancio da gru con la sicura; stesso attacco, punta verso +Y (per appenderlo: `ruota(Math.PI, 0, 0)`). Lungo .38. `col` rosso consumato, `s` 1. 565 / 210
-
-**Cavi e comandi**
-- `guaina(M, punti, r = .02, op)` – tubo corrugato che passa per i punti. `col` 'nero' | 'arancio' | [r,g,b], `rotture` 1 (numero, o elenco di posizioni 0..1: si vedono i fili), `verso` [.3,.9,.3] dove guardano le spaccature, `capi` 0-2 estremità con i fili che escono, `passo` delle onde, `dritto: true` non arrotonda i punti. Circa 500 al metro / 100
-- `fascio(M, punti, op)` – cavi colorati legati con le fascette. `n` 5, `r` .006, `apri` .05 (quanto si allargano in fondo), `capi` 'ab' | 'a' | 'b' | '', `fascette` .17 (distanza; 0 = niente), `col` elenco di colori, `tratti` 12 (di più se curva molto), `dritto`. 430 / 230
-- `scatola(M, op)` – scatola di derivazione aperta. Da parete, +Z. `l` .24, `h` .19, `p` .09, `luce` verde, `col`, `sportello` 'cerniera' (aperto verso -X) | 'appeso' (pende sotto a destra) | null, `cavi`. 365 / 190
-- `interruttori(M, op)` – pannello con levette e spie. Da parete, +Z. `n` 5 levette, `l` .30, `h` .13, `p` .05, `luce` ambra, `col`, `cavi`. 340 / 100
-- `tastierino(M, op)` – tastiera a codice accesa, 11 x 17 cm. Da parete, +Z, sporge 6 cm. `s` 1, `luce` verde, `codice` '40-7' (cifre, trattino, E C F H P r o), `cavi`. 340 / 115
-
-**Schermi e strumenti**
-- `schermoTubo(M, op)` – monitor a tubo catodico. In piedi, +Z. `l` .34 (alto .86 l, profondo .92 l), `scena` 'onda', `tinta` 'verde', `col`, `forza` 1, `fase` 0, `cavi`. 275 / 155
-- `schermoPiatto(M, op)` – schermo piatto col vetro spaccato e un angolo morto. Origine: piastra a parete, +Z; lo schermo sta 13 cm avanti. `staffa: false`: origine al centro del dorso, sporge 6 cm. `l` .52, `h` .6 l, `scena` 'livelli', `tinta` 'azzurro', `inclina` -.04 (positivo guarda in giù), `storto` -.05, `forza`, `fase`, `cavi`. 260 / 135
-- `oscilloscopio(M, op)` – strumento da laboratorio. In piedi, +Z. `l` .36 (alto .22, profondo .38), `scena` 'onda', `tinta` 'verde', `col`, `sonda: false`. 345 / 190
-- `quadroRadio(M, op)` – radio con scala luminosa e microfono sul fianco +X. In piedi, +Z. `l` .40 (alta .17, profonda .22), `luce` ambra, `col`, `micro: false`. 390 / 200
-
-**Corrente**
-- `batterie(M, op)` – batterie d'auto spaiate in un vassoio. In piedi, in fila lungo X, morsetti sopra. `n` 4 (circa .19 m l'una; profondo .30, alto .25), `cavi`, `vassoio: false`. 610 / 300 con n 4
-- `moduloElettrica(M, op)` – pacco batteria di auto elettrica, sdraiato. Origine: centro della base, prese arancio verso +Z, parte scoperta con le celle verso +X. `l` 1.20 (X), `p` .80 (Z), `h` .14, `cavi`. 680 / 455
-- `armadio(M, op)` – armadio da centro dati con LED a gruppi. In piedi, +Z. `h` 2.0, `l` .62, `p` .80, `sportello` 'divelto' (piegato davanti a sinistra, arriva a x -.8 e z +1.0) | 'chiuso' | null, `fianchi` 2 (1 = quello a +x manca per due terzi), `luce` azzurro, `luce2` ambra, `col`. 1100 / 390
-- `scheda(M, op)` – scheda verde spezzata. Origine: centro del dorso, +Z. `l` .26, `h` .19, `luce` verde. 275 / 170
-- `inverter(M, op)` – inverter ad alette con ventola e visore. In piedi, +Z, alette sopra. `l` .36, `h` .13, `p` .27, `codice` '230', `luce` ambra, `col`, `cavi`. 350 / 215
-- `condensatore(M, op)` – barattolo, asse +Y, origine alla base. `n` 1 (di più: fila lungo X con barra di rame), `r` .036, `h` .115, `col`. 140 / 100; circa +100 per ognuno in più
-- `trasformatore(M, op)` – lamierini e rame. In piedi. `s` 1 = largo 13 cm, alto 15; un filo esce verso -X. 275 / 145
-- `isolatore(M, op)` – ceramica a campane, asse +Y, origine alla base. `n` 3, `r` .060 (alto circa r(1 + .85 n)), `col` (senza: marrone, bianco o vetro verde secondo il seme), `filo: false`. 300 / 185
-- `ventolaPc(M, r = .06, op)` – ventola quadrata. Origine: centro del dorso, +Z; telaio 2.2 r, spesso .42 r. `luce` (anello acceso; senza = spenta), `pale` 7, `col` telaio, `pala` colore delle pale. 160 / 90 (det sotto .4: solo pale piatte, 25)
-
-**Sole e antenne**
-- `pannelloSolare(M, l = 1.6, h = 1.0, op)` – l lungo X, h lungo Z. Origine: centro, sul piano d'appoggio; faccia +Y (vetro a 3,5 cm). `rotto` .5 (0..1), `cavi`. 335 / 165
-- `parabola(M, r = 1.1, op)` – parabola a spicchi con sostegno, vite e motore. Origine: base del sostegno, +Y su; il piatto guarda +Z. `alza` .45, `gira` 0 (positivo verso +X), `palo` 1.1 r = altezza dello snodo (0 = senza palo, origine nello snodo: per i tetti), `rete: true` (maglia con pochi spicchi di lamiera), `mancano` 1 spicchi caduti, `buchi` 2, `toppe` 1, `storto` 1, `col`, `col2` spicchio di un'altra parabola, `maglia` colore della rete, `luce` verde (null = niente), `cavo`. Con palo più basso di r il bordo tocca terra. 1130 / 630
-- `antennaYagi(M, l = 1.6, op)` – pettine che punta +Z, elementi lungo X (verticali: `ruota(0, 0, Math.PI / 2)`). Origine: morsetto, a un terzo della trave. `n` 8, `w` .44 l, `r`, `dritta: true` senza pezzi piegati, `cavo`. 340 / 145
-- `antennaFrusta(M, l = 2.2, op)` – frusta con la molla. Origine: base, +Y. `piega` [.04, -.12] spostamento della punta in x e z (frazioni di l), `r` .007, `pezza` [r,g,b] straccio in punta. 305 / 155
-- `antennaPannello(M, h = 1.6, op)` – antenna bianca da ripetitore, rotta in alto. Origine: asse del palo, a metà altezza; +Z, davanti a z .22. `l` .30, `palo` .045 raggio del palo abbracciato (il palo NON è compreso), `inclina` .06 in giù, `col`, `cavi`. 340 / 220
-- `albero(M, h = 5, op)` – palo telescopico con cavo e luce rossa. Origine: base, +Y. `r` max(.04, .011 h), `n` 3 o 4 tratti, `tiranti` 0 (raggio dove sono piantati), `pioli: false`, `luce` rosso (null = spenta), `storto` 1. Restituisce `{ cima }`. 630 / 330
-
-**Occhi, luci, voci**
-- `telecamera(M, op)` – sorveglianza col parasole. Origine: piastra appoggiata su un piano, +Y su, guarda +Z. `muro: true`: piastra contro una parete a z = 0, camera a z .17. `giu` .18, `gira` 0, `s` 1 (corpo 28 cm), `luce` rosso, `col`, `cavo`. 335 / 175
-- `lidar(M, op)` – tamburo di sensori con fessura luminosa. In piedi, uguale da ogni lato. `r` .10, `h` 1.7 r, `luce` rosso, `col`, `cavo`. 335 / 200
-- `occhio(M, r = .2, op)` – obiettivo grande con anello di LED. Origine: centro del dorso, +Z; largo 2.5 r, sporge .9 r. `luce` viola, `col` ghiera, `crepa: false`. 475 / 240
-- `faroLed(M, op)` – faro da lavoro quadrato. Origine: piede della staffa, +Y su, guarda +Z. `l` .17, `giu` 0, `luce` bianco, `spento: true`, `col`. 275 / 105
-- `barraLed(M, l = 1.2, op)` – barra lungo X centrata nell'origine; appoggio a z = 0, faccia +Z, sporge 7 cm. `luce` bianco, `rotto` .25 tratto morto, `passo` .055, `h` .045, `staffe: false`. 190 / 140
-- `altoparlante(M, op)` – tromba ammaccata. Origine: piede della staffa, +Y su, guarda +Z. `r` .17, `giu` 0, `col`. 325 / 185
-- `insegna(M, forma, op)` – neon su telaio di tubi. Origine: centro, piano di attacco a z = 0, faccia +Z, sporge .15 h. `forma`: 'freccia' (punta verso +X, larga 1.55 h), 'onda' (1.7 h), 'cerchio', 'fulmine', 'stella', 'bicchiere', oppure 'letteraA' e B C E G I L M N O P R S T U V Z. `h` 1, `col` rosa, `col2` azzurro (se dai solo `col` vale quello), `fondo` [.24,.055,.045] lamiera dietro (null = senza), `rotto` .3, `guizzo` .25, `telaio: false`, `cavi`. 270-710 / 160-370
-
-**Grandi**
-- `cartelloneLed(M, l = 6, h = 3.5, op)` – cartellone a LED su due pali. Origine: a terra sotto il centro, +Z; pali fino a -1.5. `alto` 2.4 quota del bordo basso, `zone` [[colonna, riga, larga, alta, scena, tinta], ...] in moduli da 75 cm contati dal basso a sinistra (senza: tre zone), `rotto` .35, `caduti: false`, `scaletta: false`, `storto` 1. 1290 / 725
-- `distributoreAutomatico(M, op)` – distributore di bibite rotto. In piedi, +Z. `l` .95, `h` 1.85, `p` .78, `col` rosso, `luce` azzurro (ripiano), `luce2` rosa (scritta BIBITE), `codice` '1-50'. 930 / 550
-- `colonnina(M, op)` – ricarica elettrica. In piedi, +Z; pistola sul fianco +X, cavo per terra fino a z +.6. `h` 1.55, `luce` verde, `scena` 'livelli', `tinta` 'azzurro', `numero` '2', `storto` .05, `col`, `cavo`. 710 / 455
-- `bancomat(M, op)` – frontale di bancomat. Da parete, +Z. `l` .62, `h` 1.00, `p` .17, `luce` azzurro, `scena` 'rotto', `tinta` 'verde', `col`, `cavi`. 600 / 385
+- `altoparlante(M, op)`: tromba di latta ammaccata, con l'unità dietro e la staffa. Origine al piede della staffa, +Y su, guarda +Z. `r` .17 raggio della bocca, `giu` 0, `col`. 325; leggero 185.

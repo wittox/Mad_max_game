@@ -246,7 +246,7 @@ function fuoriBordo(M, r, acciaio) {
   cassa(M, V.add(G, [.12, -1.62, .05]), [.80, .58, .62], ruota(.06, .5, .10), r); cassa(M, V.add(G, [-.15, -.78, -.10]), [.46, .30, .48], ruota(-.2, 1.1, .22), r);
   // scialuppa: un paranco ha ceduto, pende per la poppa e mostra le panche
   const g = mondo([-20.6, 15.2, 6.1]); M.con([g[0] + .1, g[1] - 3.55, g[2] + .55], ruota(1.22, .42, .10), 1, () => {
-    const B = (t, a) => { const q = Math.pow(Math.sin(Math.PI * lim(.03 + t * .94, 0, 1)), .55); return [Math.cos(a) * 1.08 * q, -Math.sin(a) * .95 * Math.pow(q, .7) + .35 * (2 * t - 1) ** 2, mix(-2.9, 2.9, t)]; };
+    const B = sagomaScialuppa;
     telo(M, B, [0, .06, .18, .34, .5, .66, .82, .94, 1], passi(0, 3.14159, .52), frana(foro(.66, 1.9, .09, .33, 1), .02), { sp: .05, orlo: true, dentro: () => M.vernice(V.per(BIANCO, .75), .42), tinta: (t, a) => M.vernice(Math.abs(a - 1.5708) > 1.25 ? BIANCO : [.17, .060, .030], .40) });
     for (const t of [.24, .44, .62, .8]) { M.stoffa([.26, .17, .10]); trave(M, [B(t, .22), B(t, 2.92)], [0, 1, 0], tavola(.03, .15), { aperto: true }); } M.vernice(BIANCO, .4); for (const a of [0, 3.14159]) M.tubo(passi(0, 1, .143).map(t => B(t, a)), .07, 4, { aperto: true }); });
   fune(M, g, [g[0], g[1] - .75, g[2] + .1], 0, .045); M.con(POSA, R, 1, () => { for (const [u, h, s, st] of [[-20.6, 0, 1, 0], [-16.6, -.5, 1, .5], [-20.6, 0, -1, 0], [-16.6, 0, -1, 0]]) { M.vernice(V.per(BIANCO, .8), .5); M.tubo([[u, 14.4, 4.5 * s], [u, 15.7, 4.55 * s], [u + st, 16.4 + h, 5.0 * s], [u + st * 1.4, 16.3 + h * 1.5, 5.7 * s], [u + st * 1.6, 15.3 + h * 1.8, 6.1 * s]], .12, 5, { aperto: true }); } });
@@ -337,18 +337,18 @@ function autoDaConsegnare(M, r) {
   M.con([-11.12, 0, -2.85], ruota(0, .03, 0), 1, () => autoCoperta(M, 3, [.17, .135, .085])); M.con([-11.05, y + .10, -2.95], ruota(0, -.02, 0), 1, () => autoCoperta(M, 8, [.135, .125, .10])); M.ferro(.6, [.12, .10, .085]); for (const z of [-1.0, -4.6]) fune(M, [-10.25, y + .55, z], [x1, y + .1, z - .35], .02, .022);
   M.con([TAXI[0], TAXI[1], TAXI[2]], ruota(0, TAXI[3], .015), 1, () => brucia(M, .80, () => relitto(M, 'taxi', { det: .5, seme: 5, dritta: true, senza: ['ruote', 'portieraSx', 'portieraDx', 'cofano'] }), .06)); for (const [x, z] of [[-.62, 1.35], [.62, 1.30], [-.60, -1.35], [.63, -1.32]]) { assi(M, .7 + r() * .4); const [c, s] = [Math.cos(TAXI[3]), Math.sin(TAXI[3])]; M.con([TAXI[0] + x * c + z * s, 0, TAXI[2] + z * c - x * s], ruota(0, r(), 0), 1, () => fuso(M, [[-.02, .20, .13], [.24, .20, .13]])); }
 }
-/** Portiere dei donatori appese in fila a un tubo, con le cinture di sicurezza al posto dei ganci. La seconda dal fondo non c'è più: restano le cinture, la portiera sta sul buggy */
+/** Portiere dei donatori appese in fila a un tubo, con le cinture di sicurezza al posto dei ganci. Aspettano un'auto a cui servano */
 function portiere(M) {
   const A = [-6.60, 2.70, -5.86], B = [-.62, 2.68, -5.72], T = x => V.mix(A, B, (x - A[0]) / (B[0] - A[0])); vecchio(M, 1.2); M.tubo([A, V.add(T(-3), [0, -.05, 0]), B], .040, 6); for (const x of [-6.23, -3.73, -.72]) trave(M, [V.add(T(x), [0, 0, .04]), V.add(T(x), [0, .02, -.50])], Y_, tavola(.03, .035), { aperto: true });
-  for (const [d, x, y, l, s, g] of [['autocarro', -5.86, 1.02, .62, 2, .05], ['taxi', -4.68, 1.38, .60, 3, -.04], ['furgone', -3.50, 1.08, .60, 4, .03], [null, -2.40, 1.55, .5, 0, 0], ['utilitaria', -1.36, 1.42, .50, 6, -.06]]) {
-    const p = T(x), alta = { autocarro: 1.42, taxi: 1.04, furgone: 1.34, utilitaria: .98, coupe: .87 }[d] || 0; if (d) M.con([x, y, p[2] - .02], ruota(0, -1.5708 + g, 0), 1, () => brucia(M, .82, () => portiera(M, d, { det: .5, nudo: true, seme: s, ammacca: .5 }), .07));
-    M.stoffa([.10, .055, .035]); for (const q of [-1, 1]) { const a = x + q * l * .42, giu = d ? y + alta - .03 : y + .08 * q; M.poli([[a - .024, giu, p[2] + .06], [a + .024, giu, p[2] + .06], [a + .024, p[1] + .045, p[2] + .045], [a - .024, p[1] + .045, p[2] + .045]], [0, 0, 1]); }
+  for (const [d, x, y, l, s, g] of [['autocarro', -5.86, 1.02, .62, 2, .05], ['taxi', -4.68, 1.38, .60, 3, -.04], ['furgone', -3.50, 1.08, .60, 4, .03], ['coupe', -2.42, 1.50, .60, 5, .04], ['utilitaria', -1.36, 1.42, .50, 6, -.06]]) {
+    const p = T(x), alta = { autocarro: 1.42, taxi: 1.04, furgone: 1.34, utilitaria: .98, coupe: .87 }[d]; M.con([x, y, p[2] - .02], ruota(0, -1.5708 + g, 0), 1, () => brucia(M, .82, () => portiera(M, d, { det: .5, nudo: true, seme: s, ammacca: .5 }), .07));
+    M.stoffa([.10, .055, .035]); for (const q of [-1, 1]) { const a = x + q * l * .42, giu = y + alta - .03; M.poli([[a - .024, giu, p[2] + .06], [a + .024, giu, p[2] + .06], [a + .024, p[1] + .045, p[2] + .045], [a - .024, p[1] + .045, p[2] + .045]], [0, 0, 1]); }
   }
 }
 /** Le gomme buone: impilate e legate con la catena, il lucchetto davanti */
 function gomme(M) {
-  const [x, z] = [1.95, -6.12]; for (let k = 0; k < 4; k++) pneumatico(M, [x + .02 * Math.sin(k * 3), .135 + k * .262, z + .02 * Math.cos(k * 5)], [.02 * Math.sin(k * 4), 1, 0], .42 - .012 * (k % 2), .135, { seg: 9, coperto: k < 3 }); nudo(M, .9); const h = 1.12; M.tubo([[x, .55, z + .05], [x + .02, h + .03, z + .12], [x + .02, h, z + .36], [x, .80, z + .46], [x, .40, z + .45], [x, .10, z + .47]], .026, 4, { aperto: true }); ottone(M); fuso(M, [[.62, .06, .03, x, z + .50], [.74, .06, .03, x, z + .50]], 'ab');
-  pneumatico(M, [2.80, .40, -6.16], [.10, .25, 1], .41, .12, { seg: 9 });
+  const [x, z] = [1.95, -6.12]; for (let k = 0; k < 4; k++) pneumatico(M, [x + .02 * Math.sin(k * 3), .135 + k * .262, z + .02 * Math.cos(k * 5)], [.02 * Math.sin(k * 4), 1, 0], .42 - .012 * (k % 2), .135, { seg: 8, coperto: k < 3 }); nudo(M, .9); const h = 1.12; M.tubo([[x, .55, z + .05], [x + .02, h + .03, z + .12], [x + .02, h, z + .36], [x, .80, z + .46], [x, .40, z + .45], [x, .10, z + .47]], .026, 4, { aperto: true }); ottone(M); fuso(M, [[.62, .06, .03, x, z + .50], [.74, .06, .03, x, z + .50]], 'ab');
+  pneumatico(M, [2.80, .40, -6.16], [.10, .25, 1], .41, .12, { seg: 8 });
 }
 /** Accanto alle portiere una cassa sfondata, con dentro un motore mai montato; dietro al fuoco un telo che ferma la sabbia e il freddo */
 function accanto(M, r) {
@@ -456,8 +456,8 @@ function plancia(M) {
   const h2 = 16.75, h3 = 19.25; M.vernice([.055, .07, .06], .55); fuso(M, [[h2 + .05, .36, 2.5, -16.35, 0], [h2 + .95, .26, 2.5, -16.40, 0]]);
   M.con([-17.0, h2 + 1.15, 0], null, 1, () => { assi(M, .8); const n = 10, P = k => [0, Math.sin(k / n * 6.28318) * .46, Math.cos(k / n * 6.28318) * .46]; M.tubo(Array.from({ length: n + 1 }, (_, k) => P(k)), .035, 4, { aperto: true }); for (let k = 0; k < 5; k++) M.tubo([V.per(P(k), 1.32), V.per(P(k + 5), 1.32)], .024, 3); });
   tela(M, .9); M.griglia((i, j) => [-15.42 + .06 * Math.sin(i * 2.1), mix(h2 + 2.0, h2 + .95 + .25 * (i % 2), j / 2), mix(-3.0, -1.0, i / 5)], 5, 2, { gira: false }); M.stoffa([.17, .055, .04]); M.poli([[-19.30, 15.35, 3.83], [-18.95, 15.35, 3.83], [-19.10, 16.2, 3.83], [-19.30, 16.2, 3.83]], [0, 0, 1]);
-  // in cima all'albero uno straccio rosso, per vedere il vento da lontano
-  M.stoffa([.15, .028, .018]); for (const s of [0, 1]) M.griglia((i, j) => [-17.6 - i * .40, h3 + 5.55 - j * .55 + .14 * Math.sin(i * 1.7) - .06 * i * i * .4, .16 * Math.sin(i * 1.9 + j * .5) + (s ? .01 : 0)], 4, 1, { gira: !!s });
+  // in cima all'albero uno straccio di tela, per vedere il vento da lontano
+  M.stoffa([.20, .155, .105]); for (const s of [0, 1]) M.griglia((i, j) => [-17.6 - i * .40, h3 + 5.55 - j * .55 + .14 * Math.sin(i * 1.7) - .06 * i * i * .4, .16 * Math.sin(i * 1.9 + j * .5) + (s ? .01 : 0)], 4, 1, { gira: !!s });
 }
 
 // ------------------------------------------------------------------ quello che resta del mare: il molo, la rete stesa, la boa in secca
@@ -480,9 +480,9 @@ function molo(M, r) {
   for (const u of [.15, .38, .60, .85]) { M.mat([.20, .075, .03], .7, 0, 0, TIPO.GOMMA); const p = N(u, 0); M.tornio([[.0003, -.11], [.10, 0], [.0003, .11]], 5, V.add(p, [0, .02, 0]), [B[0] - A[0], 0, B[2] - A[2]].map(x => x / Math.hypot(B[0] - A[0], B[2] - A[2]))); }
 }
 /** Boa di acque sicure (strisce diritte bianche e rosse): segnava il canale. Adesso è coricata nella sabbia, la lanterna è un barattolo di vetro rotto e la campana suona solo quando tira vento */
-const BOA = [14.2, 25.5];
+const BOA = [14.2, 25.5], ROTTA = p => ruota(0, .5, -.40)(ruota(.10, 0, 0)(p)); // dov'è, e com'è coricata
 function boa(M, acciaio) {
-  const R1 = ruota(.10, 0, 0), R2 = ruota(0, .5, -.40), rot = p => R2(R1(p)), Y = [0, 1, 0]; M.con([BOA[0], .28, BOA[1]], rot, 1, () => {
+  const Y = [0, 1, 0]; M.con([BOA[0], .28, BOA[1]], ROTTA, 1, () => {
     const pr = [[.60, -1.25], [1.30, -.35], [1.36, 0], [1.36, .55], [1.18, .80], [.0003, .86]], ROSSO = [.19, .040, .025], BIA = [.27, .245, .20]; for (let k = 0; k < 7; k++) { M.vernice(k % 2 ? BIA : ROSSO, .36, .5); M.griglia((i, j) => { const a = -(k + i / 2) / 7 * 6.28318; return [Math.cos(a) * pr[j][0], pr[j][1], Math.sin(a) * pr[j][0]]; }, 2, 5); }
     M.mat([.30, .30, .25], .95, 0, 0, TIPO.OSSO); M.griglia((i, j) => { const a = -i / 12 * 6.28318, q = 1.372 + .02 * Math.sin(i * 5); return [Math.cos(a) * q, [-.30, .02 + .10 * Math.sin(i * 2.3)][j], Math.sin(a) * q]; }, 12, 1, { chiusa: true });
     // castelletto con le targhe, la lanterna, la palla rossa
@@ -514,10 +514,12 @@ const duna = ([lato, a, b, alta, larga, picco], t) => { const u = mix(a, b, t), 
 function sabbia(M) {
   for (const D of DUNE) { M.mat([.56, .195, .05], .97, 0, 0, TIPO.GOMMA); const n = Math.round((D[2] - D[1]) / 1.9), k = [0, .06, .18, .36, .62, 1]; M.griglia((i, j) => duna(D, i / n)(k[j]), n, k.length - 1, { gira: D[0] > 0 }); }
   // un po' di sabbia anche negli angoli della stiva
-  for (const [x, z, rx, rz, h] of [[-10.6, -5.4, 3.6, 2.6, .55], [10.2, -6.2, 4.2, 2.2, .7]]) { M.mat([.56, .195, .05], .97, 0, 0, TIPO.GOMMA); M.griglia((i, j) => { const a = i / 12 * 6.28318, k = j / 3, q = 1 + .22 * rum(Math.cos(a) * 1.2 + x, Math.sin(a) * 1.2); return [x + Math.cos(a) * rx * k * q, h * (1 - k * k) * (1 - .3 * k) - .05 * k, z + Math.sin(a) * rz * k * q]; }, 12, 3, { chiusa: true, gira: true }); }
+  for (const [x, z, rx, rz, h] of [[-10.6, -5.4, 3.6, 2.6, .55], [10.2, -6.2, 4.2, 2.2, .7]]) { M.mat([.56, .195, .05], .97, 0, 0, TIPO.GOMMA); M.griglia((i, j) => { const a = i / 10 * 6.28318, k = j / 3, q = 1 + .22 * rum(Math.cos(a) * 1.2 + x, Math.sin(a) * 1.2); return [x + Math.cos(a) * rx * k * q, h * (1 - k * k) * (1 - .3 * k) - .05 * k, z + Math.sin(a) * rz * k * q]; }, 10, 3, { chiusa: true, gira: true }); }
 }
 
 // ------------------------------------------------------------------ blocchi solidi: seguono la lamiera, lasciano aperto lo squarcio e chiuso il resto
+/** Lo scafo della scialuppa: t da poppa a prua, a da un bordo all'altro passando per la chiglia */
+function sagomaScialuppa(t, a) { const q = Math.pow(Math.sin(Math.PI * lim(.03 + t * .94, 0, 1)), .55); return [Math.cos(a) * 1.08 * q, -Math.sin(a) * .95 * Math.pow(q, .7) + .35 * (2 * t - 1) ** 2, mix(-2.9, 2.9, t)]; }
 function gusci() {
   const G = [], f = (l, u, v, s = 0) => mondo(fianco(l, u, v, s)), sez = (u, V0, l = [1, -1]) => l.flatMap(k => V0.map(v => f(k, u, v)));
   G.push([...sez(-12.4, [1.2, 7, 12.6]), ...sez(-21, [1.2, 7, 12.6])], [...sez(-21, [1.2, 6.5, 12.6]), ...sez(-24.6, [1.2, 6.5, 12.6])], [...sez(-24.4, [6.6, 8.6, 12.4]), ...sez(-29.6, [8.4, 12.4])]);   // poppa
@@ -530,10 +532,14 @@ function gusci() {
   scat([2.2, .56, -6.14], [.72, .56, .40]); scat([BANCO[0], .47, BANCO[2]], [1.42, .47, .37], ruota(0, .02, 0)); scat([PARANCO[0], 1.45, PARANCO[2]], [.42, .55, .48], ruota(0, .62, 0)); scat([9.55, .70, -4.98], [.34, .70, .28], ruota(0, -.35, 0)); scat([10.95, .50, -4.35], [.64, .50, .30], ruota(0, -.9, 0)); // gomme, banco, motore al paranco, bombole, saldatrice
   scat([(SOPPALCO[0] + SOPPALCO[1]) / 2, SOPPALCO[4] - .08, 0.1], [1.75, .13, 2.55]); scat([11.45, .75, -.7], [.72, .75, 1.55]); scat([10.55, .55, 1.30], [.45, .40, .85]); scat([FUOCO[0], .45, FUOCO[2]], [.30, .47, .30]); // soppalco, magazzino, assale, braciere
   scat([-9.3, .62, 7.3], [.70, .62, .70], ruota(.12, .6, .10)); scat([-10.9, .44, 8.5], [.60, .5, .55], ruota(1.45, .2, .2)); scat([-7.9, .29, 9.0], [.44, .29, .3], ruota(0, -.5, 0)); scat([10.4, .85, 8.3], [2.4, .18, 1.35], ruota(.62, -.35, .16)); // rottami fuori
-  const s = mondo([-20.6, 11, 6.7]); scat([s[0], s[1] - .6, s[2] + .1], [1.0, 2.9, .75]); const e = mondo([-25.7, 4.3, 0]), t = mondo([-27.6, 3.9, .12]); scat([e[0], e[1] + .3, e[2]], [.6, 1.5, 1.5]); scat(t, [1.0, 2.6, .25], R);          // scialuppa, elica, timone
+  const s = mondo([-20.6, 15.2, 6.1]), RS = ruota(1.22, .42, .10); G.push([.05, .5, .95].flatMap(t => [0, 1.5708, 3.14159].map(a => V.add(RS(sagomaScialuppa(t, a)), [s[0] + .1, s[1] - 3.55, s[2] + .55])))); const e = mondo([-25.7, 4.3, 0]), t = mondo([-27.6, 3.9, .12]); scat([e[0], e[1] + .3, e[2]], [.6, 1.5, 1.5]); scat(t, [1.0, 2.6, .25], R);          // scialuppa, elica, timone
   const o = mondo(fianco(1, 24.4, 11.2, .1)); G.push([0, 1].flatMap(k => [-.2, .2].flatMap(x => [-.2, .2].map(z => [o[0] + x + .05, k ? 11 : -.5, o[2] + z + .75])))); scat([o[0] - 3.4, .3, o[2] + 7.2], [.85, .28, 1.6], ruota(.1, .15, .25));    // catena e ancora
   // dune: due cunei per tratto, solo la parte alta (la coda bassa si attraversa affondando)
   for (const [l, a, b, h, larga, pk] of DUNE) for (let k = 0; k < 4; k++) { const P = []; for (const t of [mix(.06, .94, k / 4), mix(.06, .94, (k + 1) / 4)]) { const q = duna([l, a, b, h, larga, pk], t); for (const [s0, giu] of [[.02, 0], [.28, 0], [.66, 0], [.02, 1]]) { const p = q(s0); P.push(giu ? [p[0], -.4, p[2]] : p); } } G.push(P); }
+  // fuori dalla nave: i pali del molo uno per uno, la boa (corpo e castelletto insieme: il castelletto si stringe verso la lanterna) e il suo peso di cemento
+  for (const P of PALI) G.push(tronco(cimaPalo(P, -.5), cimaPalo(P), P[3] * 1.15, P[3], 5));
+  const giro = (q, y, n) => Array.from({ length: n }, (_, k) => [Math.cos((k + .5) / n * 6.28318) * q, y, Math.sin((k + .5) / n * 6.28318) * q]); G.push([...giro(1.15, -.70, 6), ...giro(1.42, .55, 6), ...giro(.42, 3.15, 4)].map(p => V.add(ROTTA(p), [BOA[0], .28, BOA[1]])));
+  const P = ruota(.12, .7, -.2); G.push([[-.4, .62], [.42, .46]].flatMap(([y, a]) => [-a, a].flatMap(x => [-a, a].map(z => V.add(P([x, y, z]), [BOA[0] + 3.0, .10, BOA[1] + 1.7])))));
   return G;
 }
 
@@ -546,5 +552,5 @@ export default {
     sfoltisci(M, -.35); return M.fine();
   },
   gusci: gusci(),
-  fuochi: [{ p: [FUOCO[0], .88, FUOCO[2]], r: .26, l: 1.0 }, ...[...LAMPADE, mondo(LANTERNA), V.add(cimaPalo(PALI[5], 3.6), [.42, .52, 0])].map(p => ({ p: V.add(p, [0, .11, 0]), r: .055, l: .17 }))],
+  fuochi: [{ p: [FUOCO[0], .88, FUOCO[2]], r: .26, l: 1.0 }, ...[...LAMPADE, mondo(LANTERNA), V.add(cimaPalo(PALI[5], 3.6), [.42, .52, 0])].map(p => ({ p: V.add(p, [0, .11, 0]), r: .055, l: .17, notte: true }))],
 };
