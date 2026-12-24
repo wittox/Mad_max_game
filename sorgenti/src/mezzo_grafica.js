@@ -17,7 +17,20 @@ export function materialeLamiera(tex, ruota) {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', V_AUTO).replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = aCol; vL = position; vNL = normal; vM = aMat; vAo = aAo;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vC, vL, vNL; varying vec4 vM; varying float vAo; uniform sampler2D uLam; uniform float uPolvere, uFari, uStop, uCaldo; uniform vec2 uBasso; float rRuv, rMet; vec3 luceP; vec2 grad;`)
+      varying vec3 vC, vL, vNL; varying vec4 vM; varying float vAo; uniform sampler2D uLam; uniform float uPolvere, uFari, uStop, uCaldo, uTempo; uniform vec2 uBasso; float rRuv, rMet; vec3 luceP; vec2 grad;
+      float caos(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
+      // quanto è acceso un neon o un LED: q 0 = fisso, .3 = ogni tanto un tremito, 1 = quasi morto, 2 = lampeggiante che gira; f = fase, per non farli guizzare tutti insieme
+      float guizzo(float q, float f) { if (q < .01) return 1.; if (q > 1.5) return .07 + .93 * pow(max(0., cos(uTempo * 5.2 - f * 6.2832)), 4.); f = floor(f * 512. + .5) / 512.; float t = uTempo + f * 61.7, a = caos(floor(t * 13.) + f * 7.), b = caos(floor(t * .7) + f * 31.); return mix(1., step(.45, a), step(1. - q * .55, b)) * (1. - q * .25 * caos(floor(t * 31.))); }
+      vec3 tinta(float k) { return k < .17 ? vec3(.10, .85, 1.) : k < .5 ? vec3(.16, 1., .28) : k < .84 ? vec3(1., .46, .05) : vec3(1., .10, .55); } // azzurro, verde, ambra, rosa
+      // schermi recuperati: s quale (0 onda, .2 radar, .4 livelli, .6 pannello LED da cantiere con le frecce, .8 rotto), p da 0 a 1, tu tinta
+      vec3 schermo(float s, vec2 p, float tu, float f) {
+        vec3 c = tinta(tu); f = floor(f * 512. + .5) / 512.; float t = uTempo + f * 40., v = .05; vec2 g = abs(fract(p * vec2(8., 6.)) - .5); v += .10 * step(.47, max(g.x, g.y));
+        if (s < .1) { float y = .5 + .22 * sin(p.x * 17. + t * 5.) * sin(p.x * 5. + t * 1.3) + .05 * caos(floor(p.x * 60.) + floor(t * 9.)); v += (1. - smoothstep(.0, .05, abs(p.y - y))) * 1.3; }
+        else if (s < .3) { vec2 q = p - .5; float r = length(q), a = atan(q.y, q.x) / 6.2832 + .5, d = fract(a - t * .22); v = .04 + .55 * smoothstep(.45, .49, abs(fract(r * 6.) - .5)) * step(r, .48) + step(r, .48) * (.06 + exp(-d * 9.) * .8); vec2 e = floor(p * 14.); v += step(.985, caos(e.x + e.y * 17. + floor(t * .4))) * 1.4 * step(r, .45); }
+        else if (s < .5) { float i = floor(p.x * 9.), h = .25 + .65 * caos(i + 3.) * (.75 + .25 * sin(t * (1. + caos(i)) * 2.)); v += step(p.y, h) * step(.18, fract(p.x * 9.)) * step(.22, fract(p.y * 14.)) * 1.1; }
+        else if (s < .7) { vec2 q = vec2(p.x * 26., p.y * 12.), e = floor(q), o = fract(q) - .5; float x = e.x - t * 7., y = abs(e.y - 5.5), fr = step(fract((x + y) / 9.), .34), punto = 1. - smoothstep(.30, .44, length(o)); v = punto * (.05 + fr * 1.5) * step(.06, caos(e.x * 3.1 + e.y * 57.)); }
+        else { float l = floor(p.y * 40.), b = step(.78, caos(l + floor(t * 11.))); v = caos(floor(p.x * 70.) + l * 91. + floor(t * 22.)) * .55 + b * .5; v *= step(.12, abs(p.x + p.y * .6 - .85)); }
+        return c * v * (.78 + .22 * sin(p.y * 260.)); }`)
       .replace('#include <map_fragment>', `
         vec3 an = abs(vNL); an = pow(an, vec3(4.)); an /= an.x + an.y + an.z; float lt = vL.x > 0. ? .37 : 0.;
         vec2 uA = vec2(vL.z, vL.y) * .62 + lt, uB = vec2(vL.x, vL.z) * .62 + .21, uC = vec2(vL.x, vL.y) * .62 + .57;
@@ -27,7 +40,8 @@ ${luogo ? `        vec2 uG = an.y > .5 ? vL.xz : vec2(vL.z * 1.13 + vL.x * .97, 
         k2 = clamp(k2 * .45 + texture2D(uLam, mat2(.80, .60, -.60, .80) * uG * .61 + .13).rgb * .55 + (kG - .5) * .15, 0., 1.);
 ` : ''}        float tipo = floor(vM.w * 4. + .5), ao = vAo; vec3 col = vC; rRuv = vM.x; rMet = vM.y; luceP = vec3(0.);
         float basso = (1. - smoothstep(uBasso.y, uBasso.x, vL.y)) * ${ruota ? '0.' : '1.'};
-        if (tipo < .5) { // vernice: sbiadita in alto, graffiata, arrugginita in basso e nelle pieghe
+        if (tipo < .5) { // vernice bruciata dal sole: sbiadita in alto, graffiata, arrugginita in basso e nelle pieghe
+          col = mix(col, vec3(dot(col, vec3(.35, .50, .15))) * vec3(1.06, .98, .88), .28) * .92;
           float r = k.r + (k2.r - .5) * .22 + basso * .16 + (1. - ao) * .10 + vM.z * .5 - .20;
           float su = smoothstep(.55, 1., vNL.y); col = mix(col, vec3(dot(col, vec3(.35))) + vec3(.035, .030, .024), su * .42 + .10 * k2.b); rRuv = mix(rRuv, .62, su * .7) + k2.b * .10;
           float pri = smoothstep(.62, .645, r), rug = smoothstep(.665, .72, r); col = mix(col, vec3(.17, .070, .042), pri);
@@ -40,10 +54,12 @@ ${luogo ? `        vec2 uG = an.y > .5 ? vL.xz : vec2(vL.z * 1.13 + vL.x * .97, 
         else if (tipo < 4.5) { luceP = vec3(1., .025, .012) * uStop * 1.5; }
         else if (tipo < 5.5) { // osso e corno: venature, crepe scure, sporco nelle pieghe
           float cre = smoothstep(.50, .80, k2.g) * .5 + smoothstep(.60, .78, k.r) * .35; col *= .74 + .46 * k2.b; col = mix(col, vec3(.085, .052, .032), clamp(cre + (1. - ao) * .45, 0., .8)); rRuv = clamp(rRuv + (k2.b - .5) * .35, .18, 1.); rMet = 0.; }
+        else if (tipo > 7.5) { float a = guizzo(.12, vM.z); luceP = schermo(vM.x, vC.rg, vC.b, vM.z) * vM.y * 1.9 * a; col = vec3(.012, .014, .016); rRuv = .16; rMet = 0.; } // schermo
+        else if (tipo > 6.5) { float a = guizzo(vM.x, vM.z); luceP = vC * vM.y * 1.75 * a; col = vC * .30 + .05; rRuv = .22; rMet = 0.; } // tubo al neon o LED
         else { // metallo cotto dal calore: brunito, e rovente quando si dà gas
           col = mix(col, mix(vec3(.10, .055, .045), vec3(.20, .16, .21), k2.b), .55); rRuv = mix(rRuv, .7, k.r * .6); luceP = mix(vec3(1., .10, .01), vec3(1., .26, .05), uCaldo) * uCaldo * uCaldo * (.12 + k2.b * k2.b * 1.1); }
         // polvere: si posa sulle superfici in alto, in basso e nelle fessure
-        float pv = uPolvere * (smoothstep(.2, 1., vNL.y) * .75 + basso * 1.05 + (1. - ao) * .55 + .22) * (.45 + k.b * 1.1) * (tipo > 2.5 ? .55 : 1.);
+        float pv = uPolvere * (smoothstep(.2, 1., vNL.y) * .75 + basso * 1.05 + (1. - ao) * .55 + .22) * (.45 + k.b * 1.1) * (tipo > 6.5 ? .28 : tipo > 2.5 ? .55 : 1.);
         pv = clamp(pv, 0., .93); col = mix(col, vec3(.45, .315, .20) * (.8 + k2.b * .3), pv); rRuv = mix(rRuv, .97, pv); rMet *= 1. - pv; luceP *= 1. - pv * .5;
         ${ruota ? '' : 'if (!gl_FrontFacing && tipo < 1.5) { col = vec3(.045, .036, .028) * (.6 + k.b * .6); rRuv = .97; rMet = 0.; }'}
         diffuseColor.rgb = col;`)
@@ -96,6 +112,21 @@ export function creaFiamme(L) {
   const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 31; o.userData.uF = uF.value; return o;
 }
 
+/** Aloni attorno a neon, LED e schermi: strisce morbide che guardano sempre la telecamera e si sommano alla scena. L: [{ a, b, r, col, forza, guizzo, fase, n }], vedi Modello.alone; n = faccia su cui sta la luce: vista da dietro l'alone si spegne */
+export function creaAloni(L) {
+  const g = new T.InstancedBufferGeometry(), at = (n, a, s) => g.setAttribute(n, new T.InstancedBufferAttribute(new Float32Array(a), s)); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  at('aA', L.flatMap(f => [...f.a, f.r]), 4); at('aB', L.flatMap(f => [...f.b, f.fase || 0]), 4); at('aC', L.flatMap(f => [...V.per(f.col, f.forza ?? 1), f.guizzo || 0]), 4); at('aN', L.flatMap(f => f.n || [0, 0, 0]), 3); g.instanceCount = L.length;
+  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, uniforms: { uTempo: U.uTempo, uNotte: U.uNotte },
+    vertexShader: `attribute vec4 aA, aB, aC; attribute vec3 aN; uniform float uTempo, uNotte; varying vec3 vQ, vC; float caos(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
+      float guizzo(float q, float f) { if (q < .01) return 1.; if (q > 1.5) return .07 + .93 * pow(max(0., cos(uTempo * 5.2 - f * 6.2832)), 4.); f = floor(f * 512. + .5) / 512.; float t = uTempo + f * 61.7, a = caos(floor(t * 13.) + f * 7.), b = caos(floor(t * .7) + f * 31.); return mix(1., step(.45, a), step(1. - q * .55, b)) * (1. - q * .25 * caos(floor(t * 31.))); }
+      void main(){ vec3 a = (modelViewMatrix * vec4(aA.xyz, 1.)).xyz, b = (modelViewMatrix * vec4(aB.xyz, 1.)).xyz; vec2 d = b.xy - a.xy; float l = length(d), r = aA.w; d = l > 1e-4 ? d / l : vec2(1., 0.); float k = step(0., position.x); vec3 p = mix(a, b, k); p.xy += d * position.x * r + vec2(-d.y, d.x) * position.y * r; p *= 1. - min(r * .6, .16) / max(length(p), .3);
+        vQ = vec3((k * l + position.x * r) / r, position.y, l / r); float z = -p.z; vC = aC.rgb * guizzo(aC.w, aB.w) * smoothstep(.2, 1., z) * exp(-z * mix(.010, .0035, uNotte)) * (1. + uNotte * .7) * (dot(aN, aN) < .1 ? 1. : smoothstep(-.18, .22, dot(normalize(mat3(modelViewMatrix) * aN), normalize(-p)))); gl_Position = projectionMatrix * vec4(p, 1.); }`,
+    fragmentShader: `varying vec3 vQ, vC; void main(){ float r = length(vec2(max(0., max(-vQ.x, vQ.x - vQ.z)), vQ.y)); if (r > 1.) discard; float a = (1. - r) * (1. - r); gl_FragColor = vec4(vC * (a * .30 + a * a * a * .50), 0.);
+      #include <tonemapping_fragment>
+      gl_FragColor.a = 0.; }` });
+  const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 29; return o;
+}
+
 export class MezzoGrafica {
   /** def: descrizione del mezzo; tex: { lamiera }; ao: ombre di contatto della carrozzeria (Uint8Array) o null */
   constructor(def, tex, ao, scena) {
@@ -119,6 +150,7 @@ export class MezzoGrafica {
       if (d.t === 'ammo' || d.t === 'coil') { const R = d.r || .035, lc = Math.min(L * .62, L - corsa * .35), ls = Math.min(L * .72, L - a.su * .9); this.pezzi.push({ d, a, k: d.asse || 0, m: mk({ t: 'corpo', r: R, col: d.col }, lc), fisso: lc }, { d, a, k: d.asse || 0, m: mk({ t: 'stelo', r: R * .42 }, ls), fisso: ls, dalBasso: true }); if (d.t === 'coil') this.pezzi.push({ d, a, k: d.asse || 0, m: mk({ t: 'molla', r: d.molla || R * 1.9, giri: d.giri, filo: d.filo, col: d.colMolla }, L * .8), daA: d.da ?? .16, fino: d.a ?? .94 }); }
       else this.pezzi.push({ d, a, k: d.asse || 0, m: mk(d, L) });
     }
+    if (G.corpo.luci && G.corpo.luci.length) g.add(creaAloni(G.corpo.luci));
     if (def.fiamme) g.add(this.fiamme = creaFiamme(def.fiamme)); this.fc = 0; this.fg = 0;
     this.polvere = .3; this.caldo = 0; this.posaFerma();
   }
@@ -159,10 +191,15 @@ export class MezzoGrafica {
     if (this.aghi) { this.aghi[0].rotation.z = -(2.4 + Math.min(this.vm, v.kmh) / this.vm * 4.48); this.aghi[1].rotation.z = -(2.4 + Math.min(this.gm, v.giri) / this.gm * 4.48); }
     // si impolvera correndo sullo sterrato
     let sp = 0; for (const o of v.ruote) if (o.aTerra) sp += (o.sup[1] * .7 + o.sup[2] + o.sup[3] * .3) / v.ruote.length; this.polvere = Math.min(.92, this.polvere + sp * Math.min(1, v.kmh / 60) * dt * .006); this.matC.u.uPolvere.value = this.polvere; this.matR.u.uPolvere.value = Math.min(.95, this.polvere * .8 + .3);
-    const f = v.marcia > 0 ? v.freno : 0; this.matC.u.uStop.value += ((f > .03 ? 1 : .015) - this.matC.u.uStop.value) * Math.min(1, dt * 18); this.matC.u.uFari.value = .015;
+    const f = v.marcia > 0 ? v.freno : 0; const N = U.uNotte.value; this.matC.u.uStop.value += ((f > .03 ? 1 : .015 + N * .16) - this.matC.u.uStop.value) * Math.min(1, dt * 18); const acceso = N && !v.spento ? 1 : 0; this.matC.u.uFari.value = acceso ? .8 : .015; if (N) this.accendi(acceso);
     const c = Math.max(v.spinta || 0, v.gasEff * Math.min(1, v.giri / this.P.motore.limite) * .8); this.caldo += (c - this.caldo) * Math.min(1, dt * (c > this.caldo ? .9 : .35)); this.matC.u.uCaldo.value = this.caldo;
     if (this.fiamme) { this.fc = v.scoppio > 0 ? 1 : Math.max(0, this.fc - dt * 5.5); const g = Math.max(0, Math.min(1, (v.gasEff - .72) / .25)) * Math.min(1, v.giri / this.P.motore.limite * 1.15); this.fg += (g - this.fg) * Math.min(1, dt * 9); this.fiamme.userData.uF.set(this.fc, Math.min(1, Math.max(this.fg, this.fc)), v.spinta || 0); }
     U.uAutoPos.value.copy(this.g.position); U.uAutoX.value.set(1, 0, 0).applyQuaternion(this.g.quaternion); U.uAutoZ.value.set(0, 0, 1).applyQuaternion(this.g.quaternion); const m = this.def.ombra || [.62, 2.0]; U.uAutoM.value.set(m[0], m[1], m[2] ?? .62, m[3] ?? .82);
+  }
+  /** Di notte: i fari sulla strada, dal punto in cui il mezzo ha davvero le lampade */
+  accendi(k) {
+    if (!this.lampade) { const { m, p } = this.def._g.corpo, s = [0, 0]; let n = 0; for (let i = 0, j = 0; j < p.length; i += 4, j += 3) if (Math.abs(m[i + 3] - .75) < .1 && p[j + 2] > 0) { s[0] += p[j + 1]; s[1] += p[j + 2]; n++; } const g = (this.def.P.gusci || []).flat(); this.lampade = n > 12 ? new T.Vector3(0, s[0] / n, s[1] / n) : new T.Vector3(0, .9, Math.max(1.8, ...g.map(q => q[2]))); }
+    U.uFaroP.value.copy(this.lampade).applyQuaternion(this.g.quaternion).add(this.g.position); U.uFaroX.value.set(1, 0, 0).applyQuaternion(this.g.quaternion); U.uFaroZ.value.set(0, 0, 1).applyQuaternion(this.g.quaternion); U.uFaroK.value = 10 * k;
   }
   /** La memoria si libera un po' dopo: così il mezzo nuovo riusa i programmi grafici del vecchio, invece di farli ricompilare tutti sul nero */
   elimina() { this.scena.remove(this.g); setTimeout(() => this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }), 2500); }

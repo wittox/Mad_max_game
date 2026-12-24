@@ -4,30 +4,56 @@ import { SOLE } from './terreno.js';
 
 export const U = { // valori comuni agli shader
   uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 1023.5 }, uZona: { value: null }, uFoschia: { value: 0.00092 }, uTempo: { value: 0 }, uH: { value: null }, uOmbreO: { value: null }, uOmbraDa: { value: 40 }, uInv: { value: new T.Vector2() },
+  uNotte: { value: 0 }, uTono: { value: 0 }, // 0 giorno, 1 notte: per il cielo e i materiali, e per la resa dei colori
+  uFaroP: { value: new T.Vector3(0, -9999, 0) }, uFaroX: { value: new T.Vector3(1, 0, 0) }, uFaroZ: { value: new T.Vector3(0, 0, 1) }, uFaroK: { value: 0 }, // fari del mezzo, o torcia di chi cammina: posto, assi, forza
+  uFuochi: { value: Array.from({ length: 4 }, () => new T.Vector4(0, -9999, 0, 0)) }, // i quattro fuochi più vicini a chi gioca: posto e forza (di notte illuminano davvero)
   uUomo: { value: new T.Vector3(0, -9999, 0) }, // piedi di chi cammina
   uFermoPos: { value: new T.Vector3(0, -9999, 0) }, uFermoX: { value: new T.Vector3(1, 0, 0) }, uFermoZ: { value: new T.Vector3(0, 0, 1) }, uFermoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo parcheggiato più vicino: anche lui ha l'ombra di contatto
   uAutoPos: { value: new T.Vector3() }, uAutoX: { value: new T.Vector3(1, 0, 0) }, uAutoZ: { value: new T.Vector3(0, 0, 1) }, uAutoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo del giocatore: posto, assi, ingombro dell'ombra di contatto
 };
 
+/** Giorno e notte: colore e forza della luce che fa le ombre, quanto rischiara il cielo, esposizione */
+export const LUCI = [{ col: [1, .74, .47], forza: 5.2, cielo: 1.35, esposizione: .90 }, { col: [.50, .68, 1], forza: 2.3, cielo: 3.4, esposizione: 1.55 }];
+
 export const ATMOSFERA = /* glsl */`
-uniform vec3 uSole; uniform float uFoschia; uniform highp sampler2D uDatiT; uniform float uMeta;
-vec3 aria(vec3 d) { // colore della foschia guardando in direzione d (vicino all'orizzonte)
+uniform vec3 uSole; uniform float uFoschia, uNotte; uniform highp sampler2D uDatiT; uniform float uMeta;
+uniform vec3 uFaroP, uFaroX, uFaroZ; uniform float uFaroK; uniform vec4 uFuochi[4];
+float fascio(vec3 p) { // quanta luce dei fari arriva nel punto p del mondo
+  vec3 v = p - uFaroP; float a = dot(v, uFaroZ); if (uFaroK <= 0. || a < .15) return 0.; float x = dot(v, uFaroX) / a, y = dot(v, cross(uFaroZ, uFaroX)) / a;
+  return uFaroK * exp(-x * x * 5.5 - y * y * 7. - max(y - .03, 0.) * 13.) * exp(-a * .026) * smoothstep(.15, 6., a);
+}
+vec3 ariaNotte(vec3 d) { // la luna sta dove di giorno sta il sole
+  float az = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5, s = clamp(dot(normalize(d), uSole), 0., 1.);
+  return mix(vec3(.036, .062, .098), vec3(.044, .070, .110), az) + vec3(.16, .23, .36) * pow(s, 9.) * .32;
+}
+vec3 aria(vec3 d) { if (uNotte > .5) return ariaNotte(d); // colore della foschia guardando in direzione d (vicino all'orizzonte)
   float s = clamp(dot(normalize(d), uSole), 0., 1.), az = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5;
-  vec3 c = mix(vec3(.50, .43, .40), vec3(.98, .70, .44), az * az);
+  vec3 c = mix(vec3(.47, .43, .39), vec3(1.0, .70, .39), az * az);
   return c * .80 + vec3(1.0, .62, .30) * (pow(s, 6.) * .32 + pow(s, 40.) * .45);
 }
 vec3 cielo(vec3 d) {
+  if (uNotte > .5) { float h = max(d.y, 0.), s = clamp(dot(d, uSole), 0., 1.), ver = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5;
+    vec3 c = mix(mix(vec3(.015, .030, .056), vec3(.020, .038, .070), ver), vec3(.0042, .0070, .0210), 1. - exp(-h * 2.8)); return mix(ariaNotte(d), c, 1. - exp(-h * 7.5)) + vec3(.20, .27, .46) * pow(s, 40.) * .30; }
   float h = max(d.y, 0.), s = clamp(dot(d, uSole), 0., 1.);
-  vec3 z = vec3(.115, .20, .33); float ver = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5; vec3 m = mix(vec3(.36, .42, .47), vec3(.72, .60, .46), ver * ver);
+  vec3 z = vec3(.058, .165, .285); float ver = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5; vec3 m = mix(vec3(.23, .375, .45), vec3(.78, .62, .43), ver * ver);
   vec3 c = mix(m, z, 1. - exp(-h * 3.2)); c = mix(aria(d), c, 1. - exp(-h * 9.));
   return c + vec3(1.0, .66, .36) * pow(s, 26.) * .35 * exp(-h * 1.5);
 }`;
 
 // angoli più scuri, prima della resa dei toni: così il sole resta bianco anche in un angolo
-T.ShaderChunk.tonemapping_pars_fragment += '\nuniform vec2 uInv;';
+T.ShaderChunk.tonemapping_pars_fragment += `
+uniform vec2 uInv; uniform float uTono;
+vec3 pellicola(vec3 c) { // la resa dei colori, uguale per tutto: luci verso l'arancio, ombre verso il verde-azzurro, neri pieni
+  float l = dot(c, vec3(.2126, .7152, .0722)); if (uTono > .5) { float caldo = smoothstep(1.25, 2.6, c.r / (c.b + .010)) * smoothstep(.02, .16, c.r); return mix(mix(l * vec3(.52, .84, 1.42), c, .22), c, caldo); }
+  c = mix(c, c * c * (3. - 2. * c), .30); // di notte resta colorato solo il fuoco
+  c *= mix(vec3(.90, 1., 1.09), vec3(1.07, 1., .87), smoothstep(.05, .55, l)); float g = dot(c, vec3(.2126, .7152, .0722)); return max(vec3(0.), g + (c - g) * 1.18);
+}`;
 T.ShaderChunk.tonemapping_fragment = `#ifdef TONE_MAPPING
 if (uInv.x > 0.) { vec2 q = (gl_FragCoord.xy * uInv - vec2(.5, .54)) / vec2(.5, .54) * .7071; gl_FragColor.rgb *= mix(1., .45, clamp((length(q) - .55) / .45, 0., 1.)); }
-#endif\n` + T.ShaderChunk.tonemapping_fragment;
+#endif\n` + T.ShaderChunk.tonemapping_fragment + `
+#ifdef TONE_MAPPING
+if (uInv.x > 0.) gl_FragColor.rgb = pellicola(gl_FragColor.rgb);
+#endif`;
 T.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vMondo;\n#endif';
 T.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vMondo = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
 T.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
@@ -42,7 +68,13 @@ T.ShaderChunk.opaque_fragment += `
   gl_FragColor.rgb = mix(gl_FragColor.rgb, aria(vMondo), ff); }
 #endif
 `;
-T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\n directLight.color *= ombraMondo();\n#endif');
+T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef USE_FOG\n directLight.color *= ombraMondo();\n#endif').replace('#if defined( RE_IndirectDiffuse )', `#if defined( USE_FOG ) && defined( RE_Direct )
+if (uFaroK > 0.) { vec3 pF = vMondo + cameraPosition; float kF = fascio(pF); if (kF > .002) { directLight.direction = normalize((viewMatrix * vec4(uFaroP + vec3(0., 3.4, 0.) - pF, 0.)).xyz); directLight.color = vec3(1., .90, .72) * kF; directLight.visible = true;
+  RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); } }
+if (uNotte > .5) { vec3 pW = vMondo + cameraPosition; for (int i = 0; i < 4; i++) { vec3 vF = uFuochi[i].xyz - pW; float dF = dot(vF, vF); if (uFuochi[i].w > 0. && dF < 1100.) { float s = 1. - dF / 1100.; directLight.direction = normalize((viewMatrix * vec4(vF + vec3(0., .7, 0.), 0.)).xyz); directLight.color = vec3(1., .40, .10) * uFuochi[i].w * s * s / (1. + dF * .16); directLight.visible = true;
+  RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); } } }
+#endif
+#if defined( RE_IndirectDiffuse )`);
 
 /** Collega a un materiale di three i valori comuni; f(shader) può aggiungere altro. */
 export function vesti(mat, f, chiave = '') {
@@ -55,11 +87,20 @@ export function creaCielo(texNuvole) {
     side: T.BackSide, depthWrite: false, depthTest: true, uniforms: { ...U, uNuv: { value: texNuvole }, uDisco: { value: 1 } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 vD; uniform sampler2D uNuv; uniform float uDisco, uTempo; ${ATMOSFERA}
+      float stelle(vec3 d, float k) { vec3 q = d * k, i = floor(q), f = fract(q) - .5; float h = fract(sin(dot(i, vec3(12.9898, 78.233, 37.719))) * 43758.5453), r = length(f - (fract(vec3(h * 91.7, h * 47.3, h * 23.1)) - .5) * .5); return step(.982, h) * (1. - smoothstep(.02, .14 + .10 * fract(h * 3331.), r)) * (.25 + .75 * fract(h * 777.)) * (.72 + .28 * sin(uTempo * (2. + 5. * fract(h * 99.)) + h * 40.)); }
       void main(){ vec3 d = normalize(vD); vec3 c = cielo(d);
+        if (uNotte > .5) { float n = 0., s = dot(d, uSole), ver = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5;
+          if (d.y > .015) { vec2 q = d.xz / (d.y + .10); float a = texture2D(uNuv, q * .055 + uTempo * .0004).r, b = texture2D(uNuv, q.yx * .17 + 3.).r; n = smoothstep(.46, .95, a * .75 + b * .28) * smoothstep(.015, .16, d.y);
+            float via = dot(d, normalize(vec3(-.62, .30, .72))); c += vec3(.024, .020, .036) * exp(-via * via * 14.) * smoothstep(.25, .8, b) * uDisco;
+            c += vec3(.85, .92, 1.1) * (stelle(d, 95.) * 1.3 + stelle(d.zxy, 170.) * .6) * smoothstep(.02, .22, d.y) * (1. - n) * uDisco;
+            c = mix(c, mix(vec3(.022, .036, .060), vec3(.030, .046, .076), ver) + vec3(.20, .26, .42) * pow(max(s, 0.), 5.), n * .60); }
+          vec3 mx = normalize(cross(uSole, vec3(0., 1., 0.))), my = cross(mx, uSole); vec2 m = vec2(dot(d, mx), dot(d, my)) / .0235; float r = length(m); if (s > 0. && r < 1.12) c = mix(c, vec3(.86, .91, 1.) * (1.05 - .62 * smoothstep(.36, .66, texture2D(uNuv, m * .085 + .31).r)) * sqrt(max(.0, 1. - r * r * .55)), (1. - smoothstep(.96, 1.04, r)) * uDisco * (1. - n * .45));
+          if (d.y < 0.) c = mix(aria(d), vec3(.012, .012, .020), (1. - smoothstep(-.25, 0., d.y)) * (1. - uDisco)); }
+        else {
         if (d.y > .015) { vec2 q = d.xz / (d.y + .10); float a = texture2D(uNuv, q * .055 + uTempo * .0004).r, b = texture2D(uNuv, q.yx * .17 + 3.).r; float n = smoothstep(.46, .95, a * .75 + b * .28) * smoothstep(.015, .16, d.y);
           float s = max(dot(d, uSole), 0.); c = mix(c, mix(vec3(.58, .50, .46), vec3(1.15, .86, .60), .35 + .65 * pow(s, 3.)) + pow(s, 24.) * vec3(1.2, .7, .35), n * .55); }
         float s = dot(d, uSole); c += uDisco * (vec3(26., 17., 8.5) * smoothstep(.99972, .99985, s) + vec3(1.6, .95, .45) * pow(max(s, 0.), 900.));
-        if (d.y < 0.) c = mix(aria(d), vec3(.30, .20, .13), (1. - smoothstep(-.25, 0., d.y)) * (1. - uDisco));
+        if (d.y < 0.) c = mix(aria(d), vec3(.30, .20, .13), (1. - smoothstep(-.25, 0., d.y)) * (1. - uDisco)); }
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

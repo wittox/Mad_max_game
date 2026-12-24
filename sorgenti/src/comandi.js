@@ -2,11 +2,11 @@
 import { palco, sulPalco, riquadro } from './palco.js';
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 const CHIAVE = 'ruggine.impostazioni';
-export const BASE = { qualita: 1, dim: 1, lato: 0, alto: 0, opac: .72, aiuto: true, vibra: true, volume: .8 };
-const LIMITI = { qualita: [0, 2], dim: [.7, 1.4], lato: [0, 120], alto: [0, 110], opac: [.25, 1], volume: [0, 1] };
+export const BASE = { qualita: 1, ora: 2, poi: 0, dim: 1, lato: 0, alto: 0, opac: .72, aiuto: true, vibra: true, volume: .8 };
+const LIMITI = { qualita: [0, 2], ora: [0, 2], poi: [0, 1], dim: [.7, 1.4], lato: [0, 120], alto: [0, 110], opac: [.25, 1], volume: [0, 1] };
 export function leggiImp() { // dalla memoria si prende solo ciò che ha senso, il resto resta ai valori di base
   const i = { ...BASE }; let s; try { s = JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch { return i; }
-  for (const k in LIMITI) if (Number.isFinite(s[k])) i[k] = lim(s[k], ...LIMITI[k]); i.qualita = Math.round(i.qualita);
+  for (const k in LIMITI) if (Number.isFinite(s[k])) i[k] = lim(s[k], ...LIMITI[k]); i.qualita = Math.round(i.qualita); i.ora = Math.round(i.ora); i.poi = Math.round(i.poi); // ora: 0 giorno, 1 notte, 2 cambia; poi: con che luce si apre la prossima volta, se cambia
   for (const k of ['aiuto', 'vibra']) if (typeof s[k] === 'boolean') i[k] = s[k]; return i;
 }
 export function salvaImp(i) { try { localStorage.setItem(CHIAVE, JSON.stringify(i)); } catch { /* memoria non disponibile */ } }
@@ -118,7 +118,7 @@ export class Comandi {
   }
   pannello() {
     const $ = this.$, i = this.imp, ap = () => { salvaImp(i); this.applica(); this.alCambio(i); }; $('ingranaggio').onclick = e => { if (e.detail) $('ingranaggio').blur(); $('pannello').hidden = !$('pannello').hidden; this.lascia(); this.alPannello && this.alPannello(!$('pannello').hidden); }; $('chiudi').onclick = $('ingranaggio').onclick;
-    for (const b of document.querySelectorAll('[data-q]')) { const f = () => document.querySelectorAll('[data-q]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.q === i.qualita)); b.onclick = () => { i.qualita = +b.dataset.q; f(); ap(); }; f(); }
+    for (const [k, n] of [['q', 'qualita'], ['ora', 'ora']]) for (const b of document.querySelectorAll(`[data-${k}]`)) { const f = () => document.querySelectorAll(`[data-${k}]`).forEach(x => x.setAttribute('aria-pressed', +x.dataset[k] === i[n])); b.onclick = () => { i[n] = +b.dataset[k]; f(); ap(); }; f(); }
     // spostando i cursori dei comandi il pannello diventa trasparente, per vedere i pedali che cambiano
     for (const k of ['dim', 'lato', 'alto', 'opac', 'volume']) { const e = $('i_' + k); e.value = i[k]; const vedo = k !== 'volume'; e.oninput = () => { i[k] = +e.value; ap(); if (vedo) { $('pannello').classList.add('vetro'); clearTimeout(this.tVetro); this.tVetro = setTimeout(() => $('pannello').classList.remove('vetro'), 900); } }; }
     for (const k of ['aiuto', 'vibra']) { const e = $('i_' + k); e.checked = i[k]; e.onchange = () => { i[k] = e.checked; ap(); }; }

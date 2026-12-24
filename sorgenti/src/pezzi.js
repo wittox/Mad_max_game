@@ -58,15 +58,6 @@ export function motoreV(M, o, rot, s, op = {}) {
     M.mm = em; M.col = ec;
   }); }
 
-/** Teschio di animale con il muso lungo (toro, ariete, cavallo). c centro della nuca, rot (il muso guarda +Z), s lunghezza in metri. op.toro: più largo sulla fronte; op.denti */
-export function teschio(M, c, rot, s, op = {}) {
-  M.con(c, rot, s, () => {
-    const em = M.mm, ec = M.col, lar = [[0, .01], [.03, .20], [.10, .27], [.24, .30], [.36, .285], [.50, .20], [.70, .155], [.88, .165], [.97, .13], [1, .004]], su = [[0, .01], [.03, .12], [.10, .20], [.24, .23], [.38, .21], [.55, .13], [.75, .085], [.90, .06], [1, .002]], giu = [[0, -.01], [.03, -.10], [.12, -.16], [.30, -.17], [.50, -.13], [.72, -.10], [.90, -.095], [1, -.002]], I = (t, x) => { let i = 1; while (i < t.length - 1 && x > t[i][0]) i++; const a = t[i - 1], b = t[i]; return mix(a[1], b[1], sm(0, 1, (x - a[0]) / (b[0] - a[0]))); }, k = op.toro ? 1.12 : 1;
-    const occ = (t, a) => Math.exp(-(((t - .36) / .075) ** 2 + ((a - .52) / .34) ** 2)), nar = (t, a) => Math.exp(-(((t - .86) / .10) ** 2)) * Math.exp(-(((Math.abs(a - 1.5708)) / .42) ** 2)), B = op.colore || [.53, .455, .345];
-    M.osso(B, .62); M.griglia((i, j) => { const a = i / 32 * 6.28318, t = j / 34, x = Math.cos(a), y = Math.sin(a), aa = Math.atan2(y, Math.abs(x)), e = 1 - .46 * occ(t, aa) - .55 * nar(t, a > 3.14159 ? -9 : a) - .10 * Math.exp(-(((t - .58) / .12) ** 2 + ((aa + .1) / .5) ** 2)), px = Math.sign(x) * Math.pow(Math.abs(x), .85) * I(lar, t) * k * e, py = (y > 0 ? Math.pow(y, .9) * I(su, t) : -Math.pow(-y, .8) * -I(giu, t)) * (y > 0 ? 1 - .45 * nar(t, a > 3.14159 ? -9 : a) - .22 * occ(t, aa) : 1); return [px, py + .02 * Math.sin(t * 9) * (y > 0 ? 1 : 0), t]; }, 32, 34, { chiusa: true, colore: (i, j) => { const a = i / 32 * 6.28318, t = j / 34, aa = Math.atan2(Math.sin(a), Math.abs(Math.cos(a))), b = Math.min(1, occ(t, aa) * 1.35 + nar(t, a > 3.14159 ? -9 : a) * 1.25); return V.per(V.mix(B, [.045, .032, .024], b), .88 + .12 * Math.sin(t * 40 + i)); } });
-    if (op.denti !== false) M.due(() => { for (let q = 0; q < 6; q++) { const t = .52 + q * .055; M.osso([.60, .50, .34], .45); M.scatola([I(lar, t) * k * .62, I(giu, t) * .92 - .012, t], [.018, .032, .022], .008); } }); M.mm = em; M.col = ec;
-  }); }
-
 /** Sedile sfondato, con la cornice di tubi. c = centro della seduta, s scala */
 export function sedile(M, c, col = [.075, .05, .035], s = 1) {
   M.con(c, null, s, () => { const em = M.mm, ec = M.col; M.stoffa(col, .8); M.scatola([0, 0, .02], [.24, .065, .25], .05); M.scatola([0, .34, -.27], [.23, .32, .06], .05, ruota(-.20, 0, 0)); M.scatola([0, .74, -.36], [.13, .09, .045], .035, ruota(-.20, 0, 0)); M.due(() => { M.scatola([.20, .055, .03], [.05, .03, .22], .025); M.scatola([.19, .34, -.225], [.045, .27, .035], .03, ruota(-.20, 0, 0)); }); M.ferro(.6, [.12, .115, .11]); M.due(() => M.tubo(morbida([[.25, -.06, .26], [.26, -.05, -.22], [.255, .30, -.36], [.20, .68, -.44], [0, .71, -.45]], 4), .014, 6)); M.mm = em; M.col = ec; }); }

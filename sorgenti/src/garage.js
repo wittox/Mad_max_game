@@ -1,7 +1,7 @@
 // Il garage: quali mezzi sono stati trovati, quale si guida, dove cercare gli altri, e la mappa.
 import { MEZZI, DOVE, SCHEDA } from './mezzi/tutti.js';
 import { PILOTI } from './pilota/tutti.js';
-const CHIAVE = 'ruggine.garage', MAPPA = 3; // MAPPA: da aumentare quando cambiano strade o posti, così nessuno riparte dentro un muro
+const CHIAVE = 'ruggine.garage', MAPPA = 4; // MAPPA: da aumentare quando cambiano strade o posti, così nessuno riparte dentro un muro
 const $ = id => document.getElementById(id);
 
 export class Garage {

@@ -4,9 +4,11 @@ Gioco di guida 3D nel deserto, in un solo file HTML. Si apre nel browser, su tel
 
 **Si gioca qui: https://wittox.github.io/Mad_max_game/**
 
-Deserto aperto di 2 x 2 km: strada spezzata, dune, gola di roccia, montagna, cava, lago di sale. Si parte con una vecchia auto; altri sei mezzi assurdi (corna, punte, sei ruote, sospensioni altissime) sono nascosti in giro per la mappa. **Dove c'è una colonna di fumo rosso c'è un mezzo da trovare**: ci si va vicino, in auto o a piedi, e da quel momento è tuo. Di fianco alle strade e sul lago di sale ci sono dodici rampe per saltare.
+Deserto aperto di 2 x 2 km: strada spezzata, dune, gola di roccia, montagna, cava, lago di sale. Una volta qui c'era il mare: sono rimaste le dune, il sale e una nave in secca. Niente più fabbriche, niente corrente: si vive con la tecnologia rimasta, quella che si ripara con un martello. Ogni mezzo è fatto con i pezzi di altre macchine e con le cose del posto in cui si trova: uno spazzaneve dove la neve non è mai caduta, un portavalori chiuso dalla porta di un caveau, un'utilitaria sui trampoli con una parabola di specchi, un buggy con un braccio da gru, un camion di miniera con la cabina di un autobus, un'auto da record fatta di fusoliera. Si parte con la vecchia Ruggine; gli altri sei sono da trovare. **Dove c'è una colonna di fumo rosso c'è un mezzo da trovare**: ci si va vicino, in auto o a piedi, e da quel momento è tuo. Di fianco alle strade e sul lago di sale ci sono dodici rampe per saltare.
 
-Si può scendere e andare in giro a piedi. Chi guida si sceglie nel garage: **Polvere** (spolverino, sciarpa rossa, casco con le corna) o **Lamiera** (casco saldato con corna d'ariete, tanica sulla schiena).
+Si può scendere e andare in giro a piedi. Chi guida si sceglie nel garage: **Polvere** (spolverino, sciarpa rossa, lampada da minatore) o **Lamiera** (casco saldato, spallacci di cartelli stradali, bombole da saldatore sulla schiena).
+
+C'è il giorno e c'è la notte: luna, stelle, fari veri e fuochi che illuminano quello che hanno attorno. Si alternano da soli; nelle impostazioni si può scegliere.
 
 ## Comandi
 
@@ -31,7 +33,7 @@ Si può scendere e andare in giro a piedi. Chi guida si sceglie nel garage: **Po
 | Saltare | tasto con la freccia in su | Spazio |
 | Risalire | tasto Sali, vicino a un mezzo | E |
 
-In alto a destra: garage (chi guida, mezzi trovati, indizi per gli altri e mappa; su PC tasto G), cambio visuale (tasto C) e impostazioni (qualità, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
+In alto a destra: garage (chi guida, mezzi trovati, indizi per gli altri e mappa; su PC tasto G), cambio visuale (tasto C) e impostazioni (qualità, giorno o notte, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
 
 - I mezzi trovati restano salvati nel browser, e riaprendo la pagina si riparte da dove si era.
 - Se il mezzo resta incastrato o si capovolge, dopo qualche secondo torna da solo in strada.
@@ -42,7 +44,10 @@ In alto a destra: garage (chi guida, mezzi trovati, indizi per gli altri e mappa
 | Cosa | Dove (in `sorgenti/`) |
 |---|---|
 | Valori di guida della prima auto (peso, motore, gomme, sospensioni, freni) | `src/parametri.js` |
+| La storia del mondo e le regole: che cosa esiste e che cosa no | `src/MONDO.md` |
 | Un mezzo: forma e valori di guida, tutto in un file | `src/mezzi/<nome>.js`, spiegato in `src/mezzi/LEGGIMI.md` |
+| I pezzi di recupero usati da tutti: portiere, lame, guardrail, argani | `src/recupero/`, spiegati in `src/recupero/LEGGIMI.md` |
+| Luce, cielo, giorno e notte | `src/luce.js` |
 | Chi guida: forma, colori, movimenti | `src/pilota/` (`polvere.js`, `lamiera.js`, `mosse.js`), foto con `prove/studio_pilota.mjs` |
 | Camminata: velocità, salto, pendenze | `src/piedi.js` |
 | Un posto dove si trova un mezzo | `src/luoghi/<nome>.js`, spiegato in `src/luoghi/LEGGIMI.md` |

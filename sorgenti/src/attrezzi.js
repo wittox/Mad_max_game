@@ -5,8 +5,10 @@ import { ShapeUtils, Vector2 } from 'three';
 import { caso } from './rumore.js';
 
 // VERNICE si scrosta e arrugginisce, FERRO arrugginisce, GOMMA vale anche per plastica, stoffa e cuoio, FARO e STOP si accendono,
-// OSSO è per corna, zanne e teschi, CALDO è metallo che diventa rovente quando si dà gas (bocche degli scarichi, ugelli)
-export const TIPO = { VERNICE: 0, FERRO: .25, GOMMA: .5, FARO: .75, STOP: 1, OSSO: 1.25, CALDO: 1.5 };
+// NEON e SCHERMO fanno luce da soli (elettronica recuperata), OSSO è roba opaca che non arrugginisce (legno, cemento, roccia), CALDO è metallo che diventa rovente quando si dà gas (bocche degli scarichi, ugelli)
+export const TIPO = { VERNICE: 0, FERRO: .25, GOMMA: .5, FARO: .75, STOP: 1, OSSO: 1.25, CALDO: 1.5, NEON: 1.75, SCHERMO: 2 };
+/** Regola di MONDO.md: l'elettronica è morta. LED, neon e schermi restano vetro spento, senza aloni. */
+export const ELETTRONICA = false;
 export const lim = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { const t = lim((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const V = {
   sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], per: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
@@ -27,7 +29,7 @@ export function curvaPunti(t, x) { // interpolazione monotona dolce su tabella [
 export const morbida = (pt, n = 6) => { const o = []; for (let i = 0; i < pt.length - 1; i++) for (let k = 0; k < n; k++) { const g = j => pt[lim(j, 0, pt.length - 1)], t = k / n, [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)]; o.push([0, 1, 2].map(q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3))); } o.push(pt[pt.length - 1]); return o; };
 
 export class Modello {
-  constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; this.mx = 1; this.verso = 1; this.tr = null; this.r = caso(1234); this.mat([.5, .5, .5], .5, 0, 0, 0); }
+  constructor() { this.luci = []; this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; this.mx = 1; this.verso = 1; this.tr = null; this.r = caso(1234); this.mat([.5, .5, .5], .5, 0, 0, 0); }
   // ---- materiali: da chiamare prima della forma
   mat(col, ruv, met, rug, tipo) { this.col = col; this.mm = [ruv, met, rug, tipo]; return this; }
   vernice(col, rug = .34, ruv = .42) { return this.mat(col, ruv, 0, rug, TIPO.VERNICE); }
@@ -37,11 +39,17 @@ export class Modello {
   stoffa(col, ruv = .9) { return this.mat(col, ruv, 0, .1, TIPO.GOMMA); }
   osso(col = [.52, .44, .33], ruv = .6) { return this.mat(col, ruv, 0, .3, TIPO.OSSO); }
   caldo(col = [.22, .17, .14], ruv = .5) { return this.mat(col, ruv, .8, .5, TIPO.CALDO); }
+  /** Tubo al neon o LED: col = colore della luce, forza 0..1.5, guizzo 0 fisso - 1 quasi morto, fase 0..1 perché non tremino tutti insieme */
+  neon(col = [.10, .85, 1], forza = 1, guizzo = 0, fase = 0) { if (!ELETTRONICA) { const g = .035 + .05 * (col[0] + col[1] + col[2]) / 3; return this.mat([g, g * .97, g * .90], .30, 0, 0, TIPO.GOMMA); } return this.mat(col, guizzo, forza, fase, TIPO.NEON); }
   // ---- posizionamento
+  /** Un punto del pezzo nelle coordinate del modello intero */
+  qui(p) { if (this.tr) p = this.tr.p(p); return [p[0] * this.mx, p[1], p[2]]; }
   /** Esegue f due volte, a sinistra (s = 1) e specchiata a destra (s = -1). */
   due(f) { const m = this.mx; for (const s of [1, -1]) { this.mx = m * s; f(s); } this.mx = m; return this; }
   /** Come due, ma lo specchio è quello del pezzo: dentro con() bisogna usare questo, perché due specchia rispetto al centro del modello. */
   ambo(f) { const t = this.tr, v = this.verso, g = s => p => [p[0] * s, p[1], p[2]]; for (const s of [1, -1]) { const a = g(s); this.tr = t ? { p: p => t.p(a(p)), n: n => t.n(a(n)) } : { p: a, n: a }; this.verso = v * s; f(s); } this.tr = t; this.verso = v; return this; }
+  /** Esegue f una volta sola, specchiata a destra (x diventa -x): per usare a destra un pezzo fatto per il lato sinistro. Fuori da con(); dentro usa ambo */
+  destra(f) { const m = this.mx; this.mx = -m; f(); this.mx = m; return this; }
   /** Esegue f con tutto spostato in o, ruotato da rot (vedi ruota, versoY) e ingrandito di s. Si può annidare. */
   con(o, rot, s, f) { const t = this.tr, R = rot || (p => p), g = p => V.add(V.per(R(p), s || 1), o), h = n => R(n); this.tr = t ? { p: p => t.p(g(p)), n: n => t.n(h(n)) } : { p: g, n: h }; f(); this.tr = t; return this; }
   vert(p, n) { if (this.tr) { p = this.tr.p(p); n = this.tr.n(n); } this.p.push(p[0] * this.mx, p[1], p[2]); this.n.push(n[0] * this.mx, n[1], n[2]); this.c.push(this.col[0], this.col[1], this.col[2]); this.m.push(...this.mm); return this.p.length / 3 - 1; }
@@ -105,16 +113,6 @@ export class Modello {
     void piatti; for (const g of [1, -1]) { const h = g > 0 ? sp / 2 : -sp / 2, id = D.map(p => this.vert(P(p, h), g > 0 ? N : N.map(x => -x))); for (const [a, b, c] of T) g > 0 ? this.tri(id[a], id[b], id[c]) : this.tri(id[a], id[c], id[b]); }
     for (const c of tutti) { const d = dentro(c); for (let i = 0; i < c.length; i++) { const j = (i + 1) % c.length, e = V.n(V.add(V.per(U, c[j][1] - c[i][1]), W, c[i][0] - c[j][0])), q = (a, b, k, l) => this.poli([P(a[i], k), P(a[j], k), P(b[j], l), P(b[i], l)], V.add(e, N, k === -l ? 0 : (k > 0 || l > 0) ? 1 : -1)); const h = sp / 2 - s; q(c, c, -h, h); q(c, d, h, sp / 2); q(d, c, -sp / 2, -h); } }
   }
-  /** Corno, zanna o spina dorsale: assottigliato, con anelli e punta scura. op: seg, anelli, rilievo, base, punta (colori), schiaccia (0..1), forma(t) -> raggio relativo, passi */
-  corno(punti, r0, op = {}) {
-    const C = op.passi === 0 ? punti : morbida(punti, op.passi ?? 7), n = C.length - 1, seg = op.seg ?? 14, an = op.anelli ?? 12, ril = op.rilievo ?? .06, B = op.base ?? [.50, .42, .31], Q = op.punta ?? [.075, .055, .042], sc = 1 - (op.schiaccia ?? .12), forma = op.forma ?? (t => Math.pow(1 - t, .72) * .985 + .015), A = []; let L = [0];
-    for (let i = 1; i <= n; i++) L.push(L[i - 1] + V.l(V.sub(C[i], C[i - 1]))); L = L.map(x => x / L[n]);
-    let su = Math.abs(V.n(V.sub(C[1], C[0]))[1]) > .9 ? [1, 0, 0] : [0, 1, 0]; for (let i = 0; i <= n; i++) { const t = V.n(V.sub(C[Math.min(n, i + 1)], C[Math.max(0, i - 1)])), u = V.n(V.x(su, t)), v = V.x(t, u); su = v; A.push({ u, v }); }
-    // gli anelli vogliono più sezioni di quante ne servano alla curva
-    const nj = Math.max(n, an * 5), em = this.mm; this.mm = [em[3] === TIPO.OSSO ? em[0] : .55, 0, .3, TIPO.OSSO];
-    const dove = t => { let k = 1; while (k < n && L[k] < t) k++; const f = lim((t - L[k - 1]) / (L[k] - L[k - 1] || 1), 0, 1), a = A[k - 1], b = A[k]; return { c: V.mix(C[k - 1], C[k], f), u: V.n(V.mix(a.u, b.u, f)), v: V.n(V.mix(a.v, b.v, f)) }; };
-    this.griglia((i, j) => { const t = j / nj, a = -i / seg * 6.28318, { c, u, v } = dove(t), onda = an ? Math.pow(Math.abs(Math.sin(t * an * Math.PI)), .55) : 1, r = r0 * forma(t) * (1 + ril * (onda - .5) * (1 - t) + .02 * Math.sin(i * 2.4 + t * 31)); return V.add(V.add(c, u, Math.cos(a) * r), v, Math.sin(a) * r * sc); }, seg, nj, { chiusa: true, gira: true, colore: (i, j) => { const t = j / nj, k = sm(.45, .97, t + .05 * Math.sin(i * 1.9)), g = .86 + .14 * Math.abs(Math.sin(t * an * Math.PI)) + .05 * Math.sin(i * 3.1); return V.per(V.mix(B, Q, k), g); } }); this.mm = em;
-  }
   /** Spuntone saldato: p base, d direzione, r raggio, l lunghezza; op.lati: 4 = lama squadrata, 10 = cono */
   punta(p, d, r, l, op = {}) { const n = V.n(d), lati = op.lati ?? 9, b = op.flangia ?? 1.35; this.tornio([[.0003, -.004], [r * b, -.004], [r * b, r * .22], [r * 1.02, r * .34], [r * .74, l * .38], [r * .40, l * .72], [r * .07, l * .99], [.0002, l]], lati, p, n); }
   /** Cordone di saldatura lungo i punti */
@@ -135,8 +133,24 @@ export class Modello {
   /** Fusto di lamiera con nervature: c centro, asse versore, r raggio, l lunghezza (usa il materiale corrente) */
   fusto(c, asse, r, l) { const h = l / 2, k = r * .035; this.tornio([[.0003, -h + k], [r * .93, -h + k], [r * .95, -h - k * .4], [r * 1.02, -h], [r * 1.02, -h + k], [r * .975, -h + 2 * k], [r * .97, -h * .36], [r * 1.01, -h * .33], [r * 1.01, -h * .29], [r * .97, -h * .26], [r * .97, h * .26], [r * 1.01, h * .29], [r * 1.01, h * .33], [r * .97, h * .36], [r * .975, h - 2 * k], [r * 1.02, h - k], [r * 1.02, h], [r * .95, h + k * .4], [r * .93, h - k], [.0003, h - k]], 22, c, V.n(asse)); }
   /** Tanica da 20 litri: c centro, rot opzionale (alta lungo Y, larga lungo Z) */
-  tanica(c, rot, col = [.26, .055, .030]) { this.con(c, rot, 1, () => { const e = this.mm, ec = this.col; this.vernice(col, .5, .55); this.scatola([0, 0, 0], [.080, .20, .165], .028); this.due(() => { for (const g of [1, -1]) this.tubo([[.081, -.13, -.11 * g], [.084, 0, 0], [.081, .13, .11 * g]], .009, 5); }); for (const z of [-.06, 0, .06]) this.tubo(morbida([[0, .195, z - .045], [0, .232, z - .03], [0, .232, z + .03], [0, .195, z + .045]].map(p => [z * .55, p[1], p[2] - z]), 4), .008, 5); this.gomma(.04); this.tornio([[.0003, 0], [.026, 0], [.028, .028], [.0003, .03]], 10, [0, .195, .125], [0, 1, 0]); this.mm = e; this.col = ec; }); }
+  tanica(c, rot, col = [.26, .055, .030]) { this.con(c, rot, 1, () => { const e = this.mm, ec = this.col; this.vernice(col, .5, .55); this.scatola([0, 0, 0], [.080, .20, .165], .028); this.ambo(() => { for (const g of [1, -1]) this.tubo([[.081, -.13, -.11 * g], [.084, 0, 0], [.081, .13, .11 * g]], .009, 5); }); for (const z of [-.06, 0, .06]) this.tubo(morbida([[0, .195, z - .045], [0, .232, z - .03], [0, .232, z + .03], [0, .195, z + .045]].map(p => [z * .55, p[1], p[2] - z]), 4), .008, 5); this.gomma(.04); this.tornio([[.0003, 0], [.026, 0], [.028, .028], [.0003, .03]], 10, [0, .195, .125], [0, 1, 0]); this.mm = e; this.col = ec; }); }
+  /** Bagliore attorno a una luce, da a a b (stesso punto: tondo). Lo fanno già tuboNeon, led e schermo. r non segue la scala di con(). op: forza, guizzo, fase, n (verso della faccia su cui sta la luce: da dietro l'alone non si vede) */
+  alone(a, b, r, col, op = {}) { if (!ELETTRONICA) return; let n = op.n; if (n) { if (this.tr) n = this.tr.n(n); n = [n[0] * this.mx, n[1], n[2]]; } this.luci.push({ a: this.qui(a), b: this.qui(b), r, col, forza: op.forza ?? 1, guizzo: op.guizzo ?? 0, fase: op.fase ?? 0, n }); }
+  /** Tubo al neon lungo i punti, con le due ghiere nere e il suo bagliore. op: r raggio, forza, guizzo (0 fisso, 1 quasi morto), fase, alone (raggio del bagliore, 0 = niente), seg */
+  tuboNeon(pt, col, op = {}) {
+    const e = this.mm, c = this.col, r = op.r ?? .012, g = op.guizzo ?? 0, f = op.fase ?? (Math.abs(pt[0][0] * 7.3 + pt[0][1] * 3.1 + pt[0][2] * 5.7) % 1), k = op.forza ?? 1, n = pt.length - 1; this.neon(col, k, g, f); this.tubo(pt, r, op.seg ?? 6); this.gomma(.02, .6); for (const [i, j] of [[0, 1], [n, n - 1]]) { const d = V.n(V.sub(pt[j], pt[i])); this.tubo([V.add(pt[i], d, -r * 1.6), V.add(pt[i], d, r * 2.2)], r * 1.7, 6); }
+    const R = op.alone ?? r * 14; if (R) { const q = Math.max(1, Math.ceil(n / 4)); for (let i = 0; i < n; i += q) this.alone(pt[i], pt[Math.min(n, i + q)], R, col, { forza: k * .5, guizzo: g, fase: f }); } this.mm = e; this.col = c;
+  }
+  /** Fila di n LED da a a b sulla faccia che guarda nn. op: r mezza misura, forza, guizzo, fase, spenti: elenco di quelli morti, alone */
+  led(a, b, n, nn, col, op = {}) {
+    const e = this.mm, c = this.col, r = op.r ?? .010, N = V.n(nn), U = V.n(V.sub(b, a)), W = V.x(N, U), g = op.guizzo ?? 0, f = op.fase ?? (Math.abs(a[0] * 5.1 + a[1] * 7.7 + a[2] * 3.3) % 1), k = op.forza ?? 1; for (let i = 0; i < n; i++) { if ((op.spenti || []).includes(i)) this.gomma(.05, .4); else this.neon(col, k, g, f); const p = V.mix(a, b, n > 1 ? i / (n - 1) : .5); this.poli([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => V.add(V.add(V.add(p, U, x * r), W, y * r), N, r * .4)), N); for (const [x, y, x1, y1, m] of [[-1, -1, 1, -1, [0, -1]], [1, -1, 1, 1, [1, 0]], [1, 1, -1, 1, [0, 1]], [-1, 1, -1, -1, [-1, 0]]]) this.poli([[x, y, 0], [x1, y1, 0], [x1, y1, .4], [x, y, .4]].map(([s, t, h]) => V.add(V.add(V.add(p, U, s * r), W, t * r), N, h * r)), V.add(V.per(U, m[0]), W, m[1])); }
+    const R = op.alone ?? r * 11; if (R) this.alone(V.add(a, N, r), V.add(b, N, r), R, col, { forza: k * .42, guizzo: g, fase: f, n: N }); this.mm = e; this.col = c;
+  }
+  /** Schermo acceso: o angolo in basso a sinistra visto da davanti, U lato lungo e W lato alto (vettori interi, la faccia guarda verso U x W).
+   *  scena: 'onda' | 'radar' | 'livelli' | 'frecce' (pannello LED da cantiere) | 'rotto'; tinta: 0 azzurro, .33 verde, .67 ambra, 1 rosa. Cornice e guscio dietro si fanno a parte */
+  schermo(o, U, W, op = {}) { const e = this.mm, c = this.col, n = V.n(V.x(U, W)); if (!ELETTRONICA) { this.mat([.018, .020, .021], .16, 0, 0, TIPO.GOMMA); this.poli([o, V.add(o, U), V.add(V.add(o, U), W), V.add(o, W)], n); this.mm = e; this.col = c; return; } this.mm = [{ onda: 0, radar: .2, livelli: .4, frecce: .6, rotto: .8 }[op.scena || 'onda'], op.forza ?? 1, op.fase ?? 0, TIPO.SCHERMO]; const v = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => { this.col = [a, b, op.tinta ?? 0]; return this.vert(V.add(V.add(o, U, a), W, b), n); }); this.tri(v[0], v[1], v[2]); this.tri(v[0], v[2], v[3]); this.mm = e; this.col = c;
+    const T = op.tinta ?? 0, col = T < .17 ? [.10, .85, 1] : T < .5 ? [.16, 1, .28] : T < .84 ? [1, .46, .05] : [1, .10, .55], h = V.l(W) * .5, m = V.add(V.add(o, W, .5), n, .02), l = Math.max(0, V.l(U) / 2 - h * .6), u = V.n(U), k = V.add(m, U, .5); if (op.alone !== 0) this.alone(V.add(k, u, -l), V.add(k, u, l), op.alone ?? h * 2.1, col, { forza: (op.forza ?? 1) * .22, guizzo: .12, fase: op.fase ?? 0, n }); }
   /** Cavo o tubo di gomma che pende fra due punti */
   cavo(a, b, r = .010, cala = .08) { this.tubo(morbida([a, V.add(V.mix(a, b, .28), [0, -cala * .8, 0]), V.add(V.mix(a, b, .55), [0, -cala, 0]), V.add(V.mix(a, b, .8), [0, -cala * .65, 0]), b], 5), r, 6); }
-  fine() { return { p: new Float32Array(this.p), n: new Float32Array(this.n), c: new Float32Array(this.c), m: new Float32Array(this.m), i: new Uint32Array(this.i) }; }
+  fine() { return { p: new Float32Array(this.p), n: new Float32Array(this.n), c: new Float32Array(this.c), m: new Float32Array(this.m), i: new Uint32Array(this.i), luci: this.luci }; }
 }

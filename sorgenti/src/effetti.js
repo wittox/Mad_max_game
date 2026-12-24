@@ -19,8 +19,8 @@ export class Particelle {
         void main(){ vec3 c; float a; if (vTipo < 3.5) { vec2 u = vec2(vU.x / 3., vU.y); a = texture2D(uT, u + vec2(2. / 3., 0.)).r; a = pow(smoothstep(.03, 1., a), 1.35) * (1. - smoothstep(.35, 1., length(vQ))) * vC.a; float su = textureLod(uH, (vMondo.xz + cameraPosition.xz + uMeta + .5) / (uMeta * 2. + 1.), 0.).r; a *= smoothstep(0., .55, vMondo.y + cameraPosition.y - su); if (a < .004) discard;
             float R = texture2D(uT, u).r, A = texture2D(uT, u + vec2(1. / 3., 0.)).r; vec3 L = (viewMatrix * vec4(uSole, 0.)).xyz; float s = sin(-vRot), k = cos(-vRot); L.xy = mat2(k, s, -s, k) * L.xy;
             float l = (L.x > 0. ? R : 1. - R) * abs(L.x) + (L.y > 0. ? A : 1. - A) * abs(L.y); l /= abs(L.x) + abs(L.y) + .001; float contro = max(-L.z, 0.); l = mix(l * .9 + .1, 1., contro * .35);
-            c = vC.rgb * (vec3(2.3, 1.55, .95) * l * vOmb * (1. + contro * contro * 1.4 * (1. - a)) + vec3(.44, .40, .38)); }
-          else if (vTipo < 4.5) { a = (1. - smoothstep(.7, 1., length(vQ))) * vC.a; c = vC.rgb * (vec3(1.6, 1.1, .7) * vOmb * (.5 + .5 * vQ.y) + .30); }
+            c = vC.rgb * vec3(1.10, .95, .80) * (mix(vec3(2.3, 1.55, .95), vec3(.17, .22, .37), uNotte) * l * vOmb * (1. + contro * contro * 1.4 * (1. - a)) + mix(vec3(.44, .40, .38), vec3(.030, .033, .055), uNotte) + vec3(1., .88, .70) * fascio(vMondo + cameraPosition) * .22); }
+          else if (vTipo < 4.5) { a = (1. - smoothstep(.7, 1., length(vQ))) * vC.a; c = vC.rgb * (mix(vec3(1.6, 1.1, .7), vec3(.12, .16, .27), uNotte) * vOmb * (.5 + .5 * vQ.y) + mix(.30, .035, uNotte)); }
           else { a = 0.; float d = 1. - length(vQ); if (d < 0.) discard; gl_FragColor = vec4(vC.rgb * vC.a * d * 9., 0.);
             #include <tonemapping_fragment>
             gl_FragColor.a = 0.; return; }

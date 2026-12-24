@@ -1,11 +1,15 @@
 # Come è fatto un mezzo
 
+Prima di tutto leggi `src/MONDO.md`: dice da dove viene ogni mezzo, di quali pezzi è fatto e che cosa in questo mondo non esiste (corna, teschi, ossa...).
+I pezzi di recupero già pronti (portiere, lama spazzaneve, bracci di robot, schermi, pannelli) stanno in `src/recupero/`, con il loro `LEGGIMI.md`.
+
 Ogni mezzo è un file `src/mezzi/<id>.js` che esporta un oggetto. Tutto è costruito con il codice, niente file esterni.
 Assi: **+Z avanti, +Y su, +X a sinistra**. Metri, chili, Newton. `y = 0` è il terreno con il mezzo fermo sulle sue ruote.
 
 ```js
 import { Modello, TIPO, V, lim, mix, sm, curvaPunti, morbida, ruota, versoY } from '../attrezzi.js';
-import { ruotaMezzo, motoreV, teschio, sedile } from '../pezzi.js';
+import { ruotaMezzo, motoreV, sedile } from '../pezzi.js';
+import { portiera, cofano } from '../recupero/carrozzeria.js'; // e strada.js, elettronica.js
 export default {
   id: 'toro', nome: 'Toro',
   P: { ...fisica, vedi sotto... },
@@ -31,11 +35,11 @@ export default {
 
 ## Attrezzi (`src/attrezzi.js`, leggilo: è corto)
 
-`M.vernice(col, ruggine, ruvidità)`, `M.ferro(ruggine)`, `M.cromo()`, `M.gomma()`, `M.stoffa(col)`, `M.osso()`, `M.caldo()` scelgono il materiale di ciò che viene dopo.
-`ruggine` va da 0 a 1: la vernice si scrosta da sola dove c'è, con chiazze e bordi. `TIPO.FARO` e `TIPO.STOP` si accendono.
-Forme: `scatola`, `tubo`, `tornio`, `griglia`, `poli`, `piastra` (lamiera ritagliata, con buchi), `corno`, `punta`, `catena`, `faro`, `fusto`, `tanica`, `bullone`, `bulloni`, `saldatura`, `cavo`.
-`M.due(() => {...})` fa il pezzo a sinistra e lo specchia a destra. `M.con(posizione, rotazione, scala, () => {...})` sposta tutto quello che c'è dentro.
-Pezzi grossi in `src/pezzi.js`: `ruotaMezzo`, `motoreV`, `teschio`, `sedile`.
+`M.vernice(col, ruggine, ruvidità)`, `M.ferro(ruggine)`, `M.cromo()`, `M.gomma()`, `M.stoffa(col)`, `M.caldo()` scelgono il materiale di ciò che viene dopo.
+`ruggine` va da 0 a 1: la vernice si scrosta da sola dove c'è, con chiazze e bordi. `TIPO.FARO` e `TIPO.STOP` si accendono (di notte i fari illuminano la strada dal punto in cui stanno le lampade `FARO` con z positiva).
+Forme: `scatola`, `tubo`, `tornio`, `griglia`, `poli`, `piastra` (lamiera ritagliata, con buchi), `punta`, `catena`, `faro`, `fusto`, `tanica`, `bullone`, `bulloni`, `saldatura`, `cavo`.
+`M.due(() => {...})` fa il pezzo a sinistra e lo specchia a destra. `M.con(posizione, rotazione, scala, () => {...})` sposta tutto quello che c'è dentro; `M.destra(() => {...})` mette solo a destra un pezzo fatto per il lato sinistro.
+Pezzi grossi in `src/pezzi.js`: `ruotaMezzo`, `motoreV`, `sedile`. Lamiere strappate, travi, reticoli, reti e mucchi in `src/grandi.js`.
 
 **Verso delle facce.** Ogni forma deve guardare fuori. In `griglia(f, ni, nj)` la faccia guarda verso (d/di) x (d/dj); se è al contrario metti `gira: true`. Se un pezzo viene nero o si vede dentro, è quello.
 
@@ -76,9 +80,11 @@ Pezzi stirati a ogni fotogramma fra un punto della cassa (`su`, coordinate assol
 ```
 node prove/studio.mjs <id> <cartella> tre dietro fianco muso gioco dentro   # foto + controlli sulla geometria (5 secondi)
 node prove/studio.mjs <id> <cartella> "cam:x,y,z,mx,my,mz,fov" --w 900 --h 600   # da un punto qualsiasi
-   altre opzioni: --su .3 (ruote compresse di .3 m), --incrocia (una su e una giù), --sterzo .5, --fiamme 1, --rovesci (facce al contrario in viola)
+   altre opzioni: --su .3 (ruote compresse di .3 m), --incrocia (una su e una giù), --sterzo .5, --fiamme 1, --notte (luna, fari e neon accesi), --tempo 5.4 (un altro istante per neon e schermi), --rovesci (facce al contrario in viola)
 node prove/studio_pilota.mjs <cartella> guida@lato guida@fronte guida@sopra --mezzo <id>   # chi guida, seduto al volante
 node prove/mezzo.mjs <id>                                                   # prova su strada, 3 secondi: tutto deve dire ok
 ```
+
+Dopo aver cambiato la forma: `node strumenti/genera_ao.mjs <id>` (ombre di contatto), `node strumenti/miniature.mjs <id>` (figurina del garage), `node build.mjs`.
 
 Limiti, per i telefoni: `corpo` al massimo 45.000 triangoli, ogni ruota 6.000 (5.000 con sei ruote).

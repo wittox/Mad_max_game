@@ -129,10 +129,12 @@ class Mondo {
   }
   ascolta() {
     const J = this.J, l = new J.ContactListenerJS();
-    const nota = (a, b, m, nuovo) => {
+    // Contro un bidone vince sempre il mezzo: per l'urto pesa di più. Un fusto vuoto non deve incastrarsi sotto il muso e rovesciare 800 kg
+    const nota = (a, b, m, c, nuovo) => {
       const A = J.wrapPointer(a, J.Body), B = J.wrapPointer(b, J.Body), M = J.wrapPointer(m, J.ContactManifold);
       const auto = A.GetObjectLayer() === LIV.AUTO ? A : B.GetObjectLayer() === LIV.AUTO ? B : null; if (!auto) return;
-      const altro = auto === A ? B : A, p = M.GetWorldSpaceContactPointOn1(0), px = p.GetX(), py = p.GetY(), pz = p.GetZ();
+      const altro = auto === A ? B : A; if (altro.GetObjectLayer() === LIV.OGGETTO) { const C = J.wrapPointer(c, J.ContactSettings); C.mCombinedFriction = Math.min(C.mCombinedFriction, .2); if (auto === A) { C.mInvMassScale1 = .12; C.mInvInertiaScale1 = .05; } else { C.mInvMassScale2 = .12; C.mInvInertiaScale2 = .05; } }
+      const p = M.GetWorldSpaceContactPointOn1(0), px = p.GetX(), py = p.GetY(), pz = p.GetZ();
       const n = M.mWorldSpaceNormal, nx = n.GetX(), ny = n.GetY(), nz = n.GetZ();
       const vel = o => { const c = o.GetCenterOfMassPosition(), rx = px - c.GetX(), ry = py - c.GetY(), rz = pz - c.GetZ(); const v = o.GetLinearVelocity(), vx = v.GetX(), vy = v.GetY(), vz = v.GetZ(); const w = o.GetAngularVelocity(), wx = w.GetX(), wy = w.GetY(), wz = w.GetZ(); return [vx + wy * rz - wz * ry, vy + wz * rx - wx * rz, vz + wx * ry - wy * rx]; };
       const va = vel(auto), vb = altro.IsStatic() ? [0, 0, 0] : vel(altro), r = [va[0] - vb[0], va[1] - vb[1], va[2] - vb[2]];
@@ -140,8 +142,8 @@ class Mondo {
       if (this.urti.length < 24) this.urti.push({ x: px, y: py, z: pz, vn, vt, nuovo, liv: altro.GetObjectLayer(), vx: va[0], vy: va[1], vz: va[2] });
     };
     l.OnContactValidate = () => J.ValidateResult_AcceptAllContactsForThisBodyPair;
-    l.OnContactAdded = (a, b, m) => nota(a, b, m, true);
-    l.OnContactPersisted = (a, b, m) => nota(a, b, m, false);
+    l.OnContactAdded = (a, b, m, c) => nota(a, b, m, c, true);
+    l.OnContactPersisted = (a, b, m, c) => nota(a, b, m, c, false);
     l.OnContactRemoved = () => {};
     this.sis.SetContactListener(l); this._l = l;
   }

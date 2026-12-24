@@ -4,13 +4,13 @@ import { PASSO } from './parametri.js';
 import { Terreno, SOLE } from './terreno.js';
 import { creaFisica, LIV } from './fisica.js';
 import { Veicolo } from './veicolo.js';
-import { U, creaCielo } from './luce.js';
+import { U, creaCielo, LUCI } from './luce.js';
 import { SuoloGrafica, Arredo } from './suolo_grafica.js';
 import { MezzoGrafica } from './mezzo_grafica.js';
 import { Posti, stampaOmbre } from './posti.js';
 import { Effetti } from './effetti.js';
 import { Telecamera } from './telecamera.js';
-import { Comandi, leggiImp } from './comandi.js';
+import { Comandi, leggiImp, salvaImp } from './comandi.js';
 import { Piedi, ruoteSolide } from './piedi.js';
 import { PilotaGrafica, postoDi } from './pilota_grafica.js';
 import { MATERIALI } from './pilota/materiali.js';
@@ -23,6 +23,7 @@ import { MEZZI, mezzo } from './mezzi/tutti.js';
 import { OMBRE, RITRATTI, VOLTI } from './dati.js';
 import I_sabbia_c from '../dati/sabbia_c.webp'; import I_sabbia_n from '../dati/sabbia_n.webp'; import I_terra_c from '../dati/terra_c.webp'; import I_terra_n from '../dati/terra_n.webp'; import I_asfalto_c from '../dati/asfalto_c.webp'; import I_asfalto_n from '../dati/asfalto_n.webp'; import I_roccia_c from '../dati/roccia_c.webp'; import I_roccia_n from '../dati/roccia_n.webp';
 import I_lamiera from '../dati/lamiera.webp'; import I_sbuffi from '../dati/sbuffi.webp'; import I_cespugli from '../dati/cespugli.webp'; import I_cielo from '../dati/cielo.webp';
+import { display } from './display.js';
 
 const $ = id => document.getElementById(id), respiro = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 const img = async u => { const i = new Image(); i.src = u; await i.decode(); return i; };
@@ -41,7 +42,7 @@ async function avvia() {
   let fatti = 0; for (const p of [pL, pM, pV, pS]) p.then(() => segna('forme', ++fatti / 4), () => {}); await respiro();
 
   const ren = new T.WebGLRenderer({ canvas: $('tela'), antialias: Q0.aa, powerPreference: 'high-performance' });
-  ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = .90; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFShadowMap; ren.info.autoReset = true;
+  ren.toneMapping = T.ACESFilmicToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFShadowMap; ren.info.autoReset = true;
   const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .22, 7000); scena.fog = new T.Fog(0xffffff, 1, 2);
   // texture a strati: colore + altezza, normali. Quattro foto e la crosta di sale
   const M = Q0.tex, F = M * M * 4, col = new Uint8Array(F * 5), nor = new Uint8Array(F * 5), C = [I_sabbia_c, I_terra_c, I_asfalto_c, I_roccia_c], N = [I_sabbia_n, I_terra_n, I_asfalto_n, I_roccia_n];
@@ -56,9 +57,11 @@ async function avvia() {
   const strati = { col: { value: arr(col, true) }, nor: { value: arr(nor, false) } };
 
   // luce: sole basso con ombre + riflesso del cielo
-  const sole = new T.DirectionalLight(new T.Color(1, .74, .47), 5.2); sole.castShadow = true; scena.add(sole, sole.target); const sD = new T.Vector3(...SOLE);
-  const cielo = creaCielo(tex.cielo), riflesso = () => { const s2 = new T.Scene(), c2 = creaCielo(tex.cielo); c2.material.uniforms.uDisco = { value: 0 }; c2.material.toneMapped = false; s2.add(c2); const pm = new T.PMREMGenerator(ren); scena.environment = pm.fromScene(s2, .02, .1, 100, { size: 128 }).texture; pm.dispose(); };
-  riflesso(); scena.environmentIntensity = 1.35; scena.add(cielo);
+  const sole = new T.DirectionalLight(); sole.castShadow = true; scena.add(sole, sole.target); const sD = new T.Vector3(...SOLE);
+  let rif = null; const cielo = creaCielo(tex.cielo), riflesso = () => { const s2 = new T.Scene(), c2 = creaCielo(tex.cielo); c2.material.uniforms.uDisco = { value: 0 }; c2.material.toneMapped = false; s2.add(c2); const pm = new T.PMREMGenerator(ren), vecchio = rif; rif = pm.fromScene(s2, .02, .1, 100, { size: 128 }); scena.environment = rif.texture; if (vecchio) vecchio.dispose(); pm.dispose(); };
+  // giorno e notte: stessa direzione della luce (le ombre lunghe sono già disegnate), al posto del sole una luna piena
+  let notte = -1; const ora = n => { if (n === notte) return; notte = U.uNotte.value = U.uTono.value = n; const L = LUCI[n]; sole.color.setRGB(...L.col); sole.intensity = L.forza; scena.environmentIntensity = L.cielo; ren.toneMappingExposure = L.esposizione; if (!n) U.uFaroK.value = 0; riflesso(); };
+  let cambiata = 0; const passaOra = () => { if (imp.ora < 2) ora(imp.ora); else if (U.uTempo.value - cambiata > 200) { cambiata = U.uTempo.value; ora(1 - notte); } }; ora(imp.ora < 2 ? imp.ora : imp.poi); if (imp.ora > 1) { imp.poi = 1 - notte; salvaImp(imp); } scena.add(cielo); // "Cambia": il tempo passa quando lo schermo è già scuro (si trova o si cambia mezzo), così la luce non salta mai sotto gli occhi
   // il telefono può togliere la scheda grafica alla pagina: quando la ridà il riflesso va rifatto, se non la ridà si avvisa
   let tPersa; $('tela').addEventListener('webglcontextlost', () => { clearTimeout(tPersa); tPersa = setTimeout(() => { $('errore').textContent = 'La grafica si è fermata. Ricarica la pagina per ripartire.'; $('errore').hidden = false; }, 4000); });
   $('tela').addEventListener('webglcontextrestored', () => { clearTimeout(tPersa); $('errore').hidden = true; riflesso(); });
@@ -97,7 +100,7 @@ async function avvia() {
   let area = Q0.area; const ombre = () => { const A = area = aPiedi ? Math.min(20, Q.area * .5) : Q.area, c = sole.shadow.camera; c.left = c.bottom = -A; c.right = c.top = A; c.near = 1; c.far = 260; c.updateProjectionMatrix(); sole.shadow.normalBias = aPiedi ? .03 : .08; U.uOmbraDa.value = A * .8; }; // chi cammina è piccolo: ombre più fitte, su meno terreno
   const qual = () => { Q = QUAL[imp.qualita]; sole.shadow.mapSize.set(Q.ombra, Q.ombra); if (sole.shadow.map) { sole.shadow.map.dispose(); sole.shadow.map = null; } sole.shadow.bias = -.0004; sole.shadow.radius = 2; ombre(); suolo.dett = Q.dett; eff.p.max = Q.part; eff.q = Q.pq; sc.azzera(); ridim(); };
   qual(); addEventListener('resize', ridim); addEventListener('orientationchange', () => { for (const t of [120, 400, 900]) setTimeout(() => { if (innerWidth !== (palco.girato ? alt : larg) || innerHeight !== (palco.girato ? larg : alt)) dispatchEvent(new Event('resize')); }, t); }); // iOS a volte dà le misure nuove in ritardo
-  const cmd = new Comandi(imp, i => { suono.volume(i.volume); auto.aiuto = i.aiuto; if (QUAL[i.qualita] !== Q) qual(); $('nota').hidden = QUAL[i.qualita].aa === Q0.aa && QUAL[i.qualita].tex === Q0.tex; }); let pausa = true, menu = false;
+  const cmd = new Comandi(imp, i => { suono.volume(i.volume); auto.aiuto = i.aiuto; if (QUAL[i.qualita] !== Q) qual(); if (i.ora < 2 && i.ora !== notte) buio(() => ora(i.ora)); $('nota').hidden = QUAL[i.qualita].aa === Q0.aa && QUAL[i.qualita].tex === Q0.tex; }); let pausa = true, menu = false;
   // schermo intero: sul telefono da solo alla partenza, chiudendo le impostazioni e tornando da un'altra app; altrimenti dal suo bottone
   const puoIntero = document.fullscreenEnabled || document.webkitFullscreenEnabled, intero = () => document.fullscreenElement || document.webkitFullscreenElement; let rientro = false;
   const schermo = scelto => { rientro = false; if (!puoIntero || intero() || !(scelto || matchMedia('(pointer: coarse)').matches)) return; const e = document.documentElement; Promise.resolve((e.requestFullscreen || e.webkitRequestFullscreen).call(e)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); };
@@ -144,13 +147,14 @@ async function avvia() {
 
   const FERMI = { sterzo: 0, gas: 0, freno: 0 }, ferma = () => { const v = auto.velocita; FERMI.freno = v > .7 ? 1 : 0; FERMI.gas = v < -1.3 ? .8 : 0; return FERMI; }; // da fermi il freno tenuto metterebbe la retromarcia
   const DITO = matchMedia('(pointer: coarse)').matches;
-  const FERMA = { giri: 800, gasEff: 0, kmh: 0, scoppio: 0, spinta: 0, Fz0: 1, ruote: [] }; let prima = 0, acc = 0, tick = 0, vMostr = -1; const lente = new T.Vector3(), ox = new T.Vector3(0, 1, 0).cross(sD).normalize(), oy = sD.clone().cross(ox);
+  const FERMA = { giri: 800, gasEff: 0, kmh: 0, scoppio: 0, spinta: 0, Fz0: 1, ruote: [] }; let prima = 0, acc = 0, tick = 0, vMostr = -1; const velocita = display($('vel')), lente = new T.Vector3(), ox = new T.Vector3(0, 1, 0).cross(sD).normalize(), oy = sD.clone().cross(ox);
   /** Un fotogramma a piedi: personaggio, passi, impronte, telecamera, e se c'è un mezzo su cui salire */
   const cammina = (dt, t) => {
     const P = PA.p.map((x, i) => x + (PB.p[i] - x) * t), dr = Math.atan2(Math.sin(PB.r - PA.r), Math.cos(PB.r - PA.r)), r = PA.r + dr * t, s = Math.sin(r), c = Math.cos(r), a = pil.muovi({ dt, v: piedi.avanti, aTerra: piedi.aTerra, vy: piedi.vy, giro: piedi.giro, botta, testa: [Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(tel.pi.v - r), Math.cos(tel.pi.v - r)) * (Math.cos(tel.pi.v - r) > -.3 ? .8 : 0))), Math.max(-.5, Math.min(.5, tel.pi.i * .7))], suolo: piedi.sulTerreno ? (x, z) => Math.max(-.45, Math.min(.45, terreno.suolo(P[0] + x * c + z * s, P[2] - x * s + z * c) - P[1])) : null });
     if (botta) { suono.uno('tonfo', botta * .8); suono.passo(piedi.sup, botta, piedi.lamiera); eff.passo(P[0], P[1], P[2], r, 1, piedi.sup, botta, false); botta = 0; }
     if (a.piede && piedi.aTerra) { const l = a.piede === 'S' ? 1 : -1, d = a.dove || [l * .1, .25], x = P[0] + d[0] * c + d[1] * s, z = P[2] - d[0] * s + d[1] * c, f = Math.min(1, Math.hypot(piedi.vx, piedi.vz) / 5.5); suono.passo(piedi.sup, f, piedi.lamiera); eff.passo(x, P[1], z, r, l, piedi.sup, f, piedi.sulTerreno); }
     pil.g.position.set(...P); pil.g.rotation.y = r; U.uUomo.value.set(...P); pil.m.material.colorWrite = pil.m.material.depthWrite = !tel.dentro; tel.aPiedi(dt, P, piedi, DITO); pil.svela.value = tel.dentro ? 1 : Math.max(0, Math.min(1, (tel.pi.vicino - .35) / .55)); // da dentro la testa il corpo non si vede, ma l'ombra resta
+    if (notte > 0) { const z = cam.getWorldDirection(lente); U.uFaroZ.value.copy(z); U.uFaroX.value.set(z.z, 0, -z.x).normalize(); U.uFaroP.value.set(P[0] + s * .15, P[1] + 1.75, P[2] + c * .15); U.uFaroK.value = 6; } // di notte chi cammina accende il lampada ad acetilene che ha sulla fronte: illumina dove si guarda
     const v = accanto(); if (!!v !== !!vicino) document.body.classList.toggle('vicino', !!v); vicino = v;
   };
   const quadro = ora => {
@@ -159,7 +163,7 @@ async function avvia() {
     if (ora - prima < (menu && !sfuma && !ridisegna ? 90 : DITO ? 10 : 0)) return; ridisegna = false; const vero = Math.min(.25, (ora - prima) / 1000 || .016); prima = ora; let dt = Math.min(vero, .066); tick++; if (menu) dt = 0;
     if (tick > 20 && !menu && !window.__fermaScala && sc.passo(vero * 1000)) ridim(); // prima del disegno: cambiare misura cancella la tela
     if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; quieto = cmd.gas || cmd.freno || cmd.sterzo || cmd.tiene || auto.kmh > 3 || (aPiedi && (cmd.cammina.x || cmd.cammina.y || cmd.cammina.salta)) ? 0 : quieto + 1; if (quieto < 120) sveglia(); else if (veglia && veglia.release) veglia.release().catch(() => {}); } }
-    if (sfuma) { sfuma.t += Math.min(vero, .05); if (sfuma.t >= GIU && !sfuma.fatto) { sfuma.fatto = true; sfuma.fai(); acc = 0; } const o = sfuma.t < GIU ? sfuma.t / GIU : 1 - (sfuma.t - GIU) / SU; $('velo').style.opacity = Math.max(0, o); if (o <= 0) sfuma = null; }
+    if (sfuma) { sfuma.t += Math.min(vero, .05); if (sfuma.t >= GIU && !sfuma.fatto) { sfuma.fatto = true; sfuma.fai(); passaOra(); acc = 0; } const o = sfuma.t < GIU ? sfuma.t / GIU : 1 - (sfuma.t - GIU) / SU; $('velo').style.opacity = Math.max(0, o); if (o <= 0) sfuma = null; }
     fisica.urti.length = 0; let ruv = 0;
     if (dt) { cmd.aggiorna(dt); acc += dt; let n = 0; while (acc >= PASSO && n < 10) { if (pausa) { cmd.gas = cmd.sterzo = 0; cmd.freno = 0; } passo(); acc -= PASSO; n++; for (const o of auto.ruote) if (o.aTerra) ruv = Math.max(ruv, Math.abs(o.velCompr)); } if (n === 10) acc = 0; }
     const st = misto(Math.min(1, acc / PASSO)); if (dt) ag.aggiorna(st, dt, auto);
@@ -175,7 +179,7 @@ async function avvia() {
     for (const v of [ox, oy]) { const u = m.dot(v); m.addScaledVector(v, Math.round(u / punto) * punto - u); } sole.position.copy(m).addScaledVector(sD, 130);
     const [qx, qz] = dove(), p = posti.aggiorna(dt, qx, qz, cam, Q.arr, tick); if (p && !p.preso && !pausa && !sfuma) { if (!aPiedi) trova(p); else if (p.graf) scopri(p); }
     suolo.aggiorna(cam); arredo.aggiorna(cam, Q.arr, tick); ren.render(scena, cam);
-    const v = Math.round(auto.kmh); if (v !== vMostr) { vMostr = v; $('vel').textContent = v; }
+    const v = Math.round(auto.kmh); if (v !== vMostr) { vMostr = v; velocita(v); }
   };
   ren.compile(scena, cam); segna('scena', 1); await respiro(); requestAnimationFrame(quadro); sq.congeda();
   if (!DITO) $('sali').lastElementChild.textContent = 'Sali (E)';
@@ -186,6 +190,6 @@ async function avvia() {
   $('avvio').addEventListener('click', parti); addEventListener('keydown', parti, { once: true }); for (const n of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(n, () => { if (!pausa) suono.attiva(); }); // iOS riaccende l'audio solo quando il dito si alza
   const ricorda = () => { if (!pausa) garage.segna(auto.buoni[auto.buoni.length - 1] || [auto.pos[0], auto.pos[2], Math.atan2(auto.R[6], auto.R[8])], tel.mostra > 0 ? tel.eraDentro : tel.dentro); }; addEventListener('pagehide', ricorda); // la prossima volta si riparte da qui
   document.addEventListener('visibilitychange', () => { if (document.hidden) { ricorda(); suono.c.suspend().catch(() => {}); } else if (!pausa) { suono.attiva(); rientro = true; } });
-  window.__gioco = { get aPiedi() { return aPiedi; }, get vicino() { return vicino; }, piedi, get pil() { return pil; }, azione, get auto() { return auto; }, get ag() { return ag; }, get def() { return def; }, fisica, terreno, cam, tel, ren, cmd, eff, scena, suono, posti, garage, scegli, monta: (id, x, z, r) => monta(mezzo(id), x, z, r), stato: () => ({ mezzo: def.id, kmh: auto.kmh, pos: [...auto.pos], giri: auto.giri, marcia: auto.marcia, gas: cmd.gas, freno: cmd.freno, sterzo: cmd.sterzo, ms: sc.media, scala: sc.scala, tri: ren.info.render.triangles, draw: ren.info.render.calls, part: eff.p.vivi.length }) };
+  window.__gioco = { ora, get aPiedi() { return aPiedi; }, get vicino() { return vicino; }, piedi, get pil() { return pil; }, azione, get auto() { return auto; }, get ag() { return ag; }, get def() { return def; }, fisica, terreno, cam, tel, ren, cmd, eff, scena, suono, posti, garage, scegli, monta: (id, x, z, r) => monta(mezzo(id), x, z, r), stato: () => ({ mezzo: def.id, kmh: auto.kmh, pos: [...auto.pos], giri: auto.giri, marcia: auto.marcia, gas: cmd.gas, freno: cmd.freno, sterzo: cmd.sterzo, ms: sc.media, scala: sc.scala, tri: ren.info.render.triangles, draw: ren.info.render.calls, part: eff.p.vivi.length }) };
 }
 avvia().catch(e => { console.error(e); const m = $('errore'); m.hidden = false; m.textContent = /webgl/i.test(String(e)) ? 'Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.' : 'Il gioco non è partito: ' + (e && e.message || e); });

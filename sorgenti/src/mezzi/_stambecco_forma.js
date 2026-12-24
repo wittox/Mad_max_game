@@ -1,14 +1,16 @@
-// Le forme curve di Stambecco: pelli di lamiera, finestre con gli angoli tondi, parafanghi, travi, corna nodose e teschio di capra.
+// Le forme di Trampoli (id stambecco): pelli di lamiera curva, finestre con gli angoli tondi, parafanghi, travi; la vernice bruciata dal sole; la parabola di specchi spezzati
+// e gli attrezzi della vedetta (cannocchiale, sirena, fari, manometri, corda, cassetta dei ferri).
 import { V, TIPO, lim, mix, sm, morbida, versoY } from '../attrezzi.js';
-import { caso, rum } from '../rumore.js';
+import { rum, caso } from '../rumore.js';
+import { asta, trave as barra } from '../grandi.js';
 
 /** Numeri da a a b in n tratti. */
 export const passi = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n));
 /** Quote che passano da tutti i punti di b, con in mezzo tratti lunghi al massimo h. */
 export const tratti = (b, h) => { const o = []; for (let i = 0; i < b.length - 1; i++) { const n = Math.max(1, Math.ceil((b[i + 1] - b[i]) / h - .001)); for (let k = i ? 1 : 0; k <= n; k++) o.push(mix(b[i], b[i + 1], k / n)); } return o; };
-export const tuboC = (M, pt, r, seg = 7, n = 4, op) => M.tubo(morbida(pt, n), r, seg, op);
+export const tuboC = (M, pt, r, seg = 7, n = 4, op) => M.tubo(morbida(pt, n), r, typeof r === 'number' && r < .03 ? Math.min(seg, 5 + (r > .018)) : seg, op);
 /** Tubo dritto teso fra due pezzi. Ha due anelli in più vicino ai capi: i vertici infilati negli altri pezzi stanno al buio, e senza quegli anelli l'ombra farebbe nero tutto il tubo. q = quanto dista l'anello dal capo */
-export function tirante(M, a, b, r, seg = 6, q = .035) { const k = Math.min(.3, q / V.l(V.sub(b, a))); M.tubo([a, V.mix(a, b, k), V.mix(a, b, 1 - k), b], r, seg, { aperto: true }); }
+export function tirante(M, a, b, r, seg = 6, q = .035) { const k = Math.min(.3, q / V.l(V.sub(b, a))); M.tubo([a, V.mix(a, b, k), V.mix(a, b, 1 - k), b], r, r < .025 ? Math.min(seg, 5) : seg, { aperto: true }); }
 /** Tavola o profilato dritto da a a b, con gli stessi anelli in più: hw mezza larghezza, hh mezza altezza. I capi restano aperti perché stanno dentro altri pezzi */
 export function tavola(M, a, b, hw, hh, q = .04) { const d = V.n(V.sub(b, a)), l = V.n(V.x([0, 1, 0], d)), u = V.x(d, l), k = q / V.l(V.sub(b, a)), T = [0, k, 1 - k, 1], C = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]; for (let e = 0; e < 4; e++) M.griglia((i, j) => { const [x, y] = C[(e + i) % 4]; return V.add(V.add(V.mix(a, b, T[j]), l, x), u, y); }, 1, 3); }
 /** Piedino di un tirante: piastrina di lamiera appoggiata in p con la normale n e un dado di fianco al tubo, nella direzione lato */
@@ -68,35 +70,134 @@ export function dado(M, p, n, r = .011) {
   for (const i of q) M.poli([P(i * k, r * 1.1, 0), P(i * k + k, r * 1.1, 0), P(i * k + k, r * 1.05, r), P(i * k, r * 1.05, r)], R([Math.cos(i * k + k / 2), 0, Math.sin(i * k + k / 2)])); M.poli(q.map(i => P(i * k, r * 1.05, r)), n);
 }
 
-/** Corno di stambecco: davanti largo e piatto con i nodi in rilievo, dietro stretto e liscio. punti: linea di mezzo dalla base alla punta; fr: dove guarda il davanti alla base; r: raggio alla base; op.liscio: sotto questa quota niente nodi (dove stringe il collare).
- *  Restituisce la funzione che dà centro, assi e raggio a una quota t 0..1, per attaccarci fasce e tiranti */
-const giroCorno = a => { const c = Math.cos(a), s = Math.sin(a), e = c > 0 ? 3 : 1.75, w = Math.pow(Math.pow(Math.abs(c), e) + Math.pow(Math.abs(s), e), -1 / e); return [c * w * (c > 0 ? .90 : 1.24), s * w * .86]; };
-export function cornoNodoso(M, punti, fr, r, op = {}) {
-  const C = morbida(punti, 7), n = C.length - 1, N = op.nodi ?? 16, seg = op.seg ?? 14, rd = caso(op.seme ?? 11), L = [0]; for (let i = 1; i <= n; i++) L.push(L[i - 1] + V.l(V.sub(C[i], C[i - 1])));
-  let F = fr; const A = C.map((c, i) => { const t = V.n(V.sub(C[Math.min(n, i + 1)], C[Math.max(0, i - 1)])), s = V.n(V.x(F, t)); F = V.x(t, s); return { t, s, f: F }; });
-  const forma = t => r * (.985 * (1 - .30 * t - .70 * Math.pow(t, 3.1)) + .015), dove = t => { const s = lim(t, 0, 1) * L[n]; let k = 1; while (k < n && L[k] < s) k++; const w = (s - L[k - 1]) / (L[k] - L[k - 1] || 1), a = A[k - 1], b = A[k]; return { c: V.mix(C[k - 1], C[k], w), t: V.n(V.mix(a.t, b.t, w)), s: V.n(V.mix(a.s, b.s, w)), f: V.n(V.mix(a.f, b.f, w)), r: forma(lim(t, 0, 1)) }; };
-  // sei righe per nodo; i nodi si infittiscono verso la punta, che resta liscia
-  const T = [], G = [], Q = [], fine = .90, dn = k => fine * (1 - Math.pow(1 - k / N, 1.22)); for (let k = 0; k < N; k++) { const a = dn(k), b = dn(k + 1), alt = .78 + .5 * rd(), tl = (rd() - .5) * .5; for (const q of [0, .22, .34, .46, .58, .80]) { const t = mix(a, b, q); T.push(t); G.push(t < (op.liscio ?? 0) ? 0 : alt * Math.exp(-(((q - .40) / .145) ** 2))); Q.push(tl); } } for (const t of [fine, .93, .96, .985, 1]) { T.push(t); G.push(0); Q.push(0); }
-  const R = T.map(dove), em = M.mm, ec = M.col, cB = op.base ?? [.43, .325, .215], cM = [.29, .21, .14], cP = op.punta ?? [.085, .062, .048], dav = i => sm(-.35, .45, Math.cos(i / seg * 6.28318)); M.mat(cB, .55, 0, .3, TIPO.OSSO);
-  M.griglia((i, j) => { const [y0, x0] = giroCorno(i / seg * 6.28318), { c: o, s: S, f, t, r: q } = R[j], c = Math.cos(i / seg * 6.28318), g = G[j] * dav(i) * (.185 + .07 * Math.abs(x0)) + .012 * Math.sin(i * 2.7 + j * .21); return V.add(V.add(V.add(o, f, (y0 + g * Math.max(0, c + .25)) * q), S, x0 * (1 + g * .55) * q), t, G[j] * dav(i) * Q[j] * x0 * q * .5); }, seg, T.length - 1,
-    { chiusa: true, gira: true, colore: (i, j) => { const t = T[j], b = t < .55 ? V.mix(cB, cM, t / .55) : V.mix(cM, cP, sm(.55, .97, t)); return V.per(b, (t >= fine ? .9 : mix(.80, .46 + .80 * Math.min(1, G[j]), dav(i))) * (1 + .10 * Math.sin(i * 4.1 + j * .5))); } });
-  M.mm = em; M.col = ec; return dove;
+// ------------------------------------------------------------------ materiali e vernice cotta dal sole
+/** Esegue f e rimette il materiale com'era */
+export const tieni = (M, f) => { const e = M.mm, c = M.col; f(); M.mm = e; M.col = c; };
+/** Rumore nello spazio: k macchie al metro */
+export const chiazza = (p, s, k) => rum(p[2] * k + s + p[0] * k * .7, p[1] * k * 1.1 + p[0] * k * 1.3 - s * .37);
+/** Lamiera senza più vernice: grafite che vira al bruno della ruggine vecchia e, dove la sabbia ha lavorato di più, al grigio del ferro. chiaro: quanto è sabbiata (0..1) */
+export function fondo(p, s = 0, chiaro = 0) { const a = sm(-.35, .45, chiazza(p, s + 1, 1.6) + .4 * chiazza(p, s + 7, 5)), b = Math.min(1, sm(.10, .55, chiazza(p, s + 13, 2.7) + .5 * chiazza(p, s + 5, 8)) + chiaro); return V.mix(V.mix([.040, .037, .035], [.078, .051, .036], a), [.135, .126, .112], b); }
+/** Lamiera con un resto di vernice col che sfuma nel nudo, come la lascia il sole: quanta (0..1) ne resta, seme, chiaro come in fondo */
+export function stinta(p, s, col, quanta = .3, chiaro = 0) { const q = sm(-.10, .30, chiazza(p, s + 21, 1.5) + .55 * chiazza(p, s + 3, 4.5) + .25 * chiazza(p, s + 17, 9) - mix(.42, -.30, quanta)); return V.mix(fondo(p, s, chiaro), V.per(col, .84 + .30 * chiazza(p, s + 4, 5)), q * .88); }
+/** Esegue f e poi brucia al sole la vernice di quello che ha disegnato: ne resta "quanta" (0..1), a chiazze, e attorno ai punti salva = [[x, y, z, raggio], ...]; il resto torna lamiera. Vetri, gomma e ferro restano com'erano */
+export function bruciata(M, f, op = {}) {
+  const k0 = M.p.length / 3; f(); const s = op.seme ?? 1, g = mix(.45, -.35, op.quanta ?? .35), spento = op.spento ?? .72;
+  for (let k = k0; k < M.p.length / 3; k++) {
+    if (M.m[k * 4 + 3] > .1) continue; const p = [M.p[k * 3], M.p[k * 3 + 1], M.p[k * 3 + 2]], c = [M.c[k * 3], M.c[k * 3 + 1], M.c[k * 3 + 2]], r0 = M.m[k * 4 + 2]; let q = chiazza(p, s, 2.6) + .5 * chiazza(p, s + 9, 7) - g; for (const [x, y, z, r] of op.salva || []) q += .9 * Math.exp(-((p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2) / (r * r)); q = sm(-.06, .16, q);
+    const l = (c[0] + c[1] + c[2]) / 3, v = c.map(x => mix(l, x, .80) * spento), d = V.mix(fondo(p, s, op.chiaro), v, q); for (let e = 0; e < 3; e++) M.c[k * 3 + e] = d[e]; M.m[k * 4] = Math.max(M.m[k * 4], .58); M.m[k * 4 + 2] = mix(.16, .24, q) + .30 * Math.max(0, r0 - .42);
+  }
 }
-/** Fascia di lamiera che stringe il corno fra le quote t0 e t1, spessa k (parte del raggio). dove = ciò che restituisce cornoNodoso; fondo: true chiude la base come un bicchiere */
-export function fascia(M, dove, t0, t1, k, n = 16, fondo) { const q = [[0, fondo ? -1 : 0], [0, 1], [.5, 1], [1, 1], [1, 0]].map(([w, e]) => ({ ...dove(mix(t0, t1, w)), e })); M.griglia((i, j) => { const { c, s, f, r, e } = q[j], [y, x] = giroCorno(i / n * 6.28318), g = e < 0 ? .001 : r * (1 + k * (e ? 1 : -.2)); return V.add(V.add(c, f, y * g + (y > 0 && e > 0 ? r * k * .5 : 0)), s, x * g); }, n, 4, { chiusa: true, gira: true }); }
-
-/** Teschio di capra lungo 1 (il muso guarda +Z, la fronte +Y): fronte bombata, orbite sporgenti di lato, naso lungo e aperto, moncherini delle corna. */
-export function teschioCapra(M, c, rot, s) {
-  M.con(c, rot, s, () => {
-    const em = M.mm, ec = M.col, B = [.60, .52, .39], NA = 28, NT = 26, I = (t, x) => { let i = 1; while (i < t.length - 1 && x > t[i][0]) i++; const a = t[i - 1], b = t[i]; return mix(a[1], b[1], sm(0, 1, (x - a[0]) / (b[0] - a[0]))); };
-    const lar = [[0, .001], [.010, .080], [.042, .135], [.13, .175], [.24, .185], [.34, .20], [.42, .185], [.52, .125], [.66, .088], [.80, .068], [.92, .062], [1, .006]], su = [[0, .001], [.010, .072], [.05, .125], [.14, .185], [.26, .205], [.36, .175], [.48, .125], [.64, .092], [.78, .062], [.90, .034], [1, .004]], giu = [[0, .001], [.010, .032], [.06, .062], [.18, .09], [.36, .115], [.52, .115], [.68, .085], [.84, .045], [1, .003]];
-    // cavità: orbita di lato e apertura del naso in alto davanti
-    const occ = (t, a) => ((t - .385) / .070) ** 2 + ((a - .42) / .36) ** 2, nas = (t, a) => ((t - .83) / .12) ** 2 + ((Math.abs(a) - 1.5708) / .55) ** 2, T = j => j < 4 ? [0, .010, .042, .085][j] : mix(.085, 1, Math.pow((j - 3) / (NT - 3), .97)), ang = i => { const a = i / NA * 6.28318; return [a, Math.atan2(Math.sin(a), Math.abs(Math.cos(a)))]; };
-    M.osso(B, .62); M.griglia((i, j) => { const [a, aa] = ang(i), t = T(j), x = Math.cos(a), y = Math.sin(a), o = occ(t, aa), na = y > 0 ? nas(t, aa) : 9, l = I(lar, t), orl = .055 * Math.exp(-((Math.sqrt(o) - 1.22) ** 2) * 9), f = 1 - .62 * Math.exp(-o * 1.1) - .10 * Math.exp(-(((t - .60) / .10) ** 2 + ((aa - .2) / .45) ** 2)), px = Math.sign(x) * (Math.pow(Math.abs(x), .86) * l * f + orl * Math.abs(x)), py = y > 0 ? Math.pow(y, .85) * I(su, t) * (1 - .80 * Math.exp(-na * 1.3)) + orl * .5 * y : -Math.pow(-y, .8) * I(giu, t); return [px, py + (y > 0 ? .004 * Math.sin(t * 31 + aa * 5) : 0), t]; }, NA, NT,
-      { chiusa: true, normale: (p, n) => p[2] < 1e-6 ? [0, 0, -1] : n, colore: (i, j) => { const [a, aa] = ang(i), t = T(j), k = Math.exp(-occ(t, aa) * .9) * 1.5 + (Math.sin(a) > 0 ? Math.exp(-nas(t, aa)) * 1.35 : 0), sut = Math.exp(-(((Math.abs(aa) - 1.5708) / .06) ** 2)) * sm(.1, .2, t) * .35; return V.per(V.mix(B, [.035, .026, .020], Math.min(1, k + sut)), .88 + .12 * Math.sin(t * 37 + i * 1.7)); } });
-    // arcata sotto l'occhio, denti di sopra, moncherini segati delle corna con l'anima scura
-    M.due(() => { M.tubo(morbida([[.155, -.02, .52], [.215, .015, .42], [.205, .03, .30], [.165, .02, .20]], 3), t => .020 - .006 * t, 6); M.osso([.62, .53, .37], .45); for (let q = 0; q < 4; q++) { const t = .48 + q * .070; M.scatola([I(lar, t) * .62, -I(giu, t) - .006, t], [.015, .026, .030], .007); }
-      M.osso([.40, .32, .23], .7); M.tornio([[.066, 0], [.058, .06], [.052, .155], [.047, .160], [.036, .150], [.0004, .148]], 9, [.085, .155, .20], V.n([.42, .72, -.62])); });
-    M.mm = em; M.col = ec;
+/** Esegue f con ogni punto spostato da g (le normali restano le stesse: serve per piegare di poco un pezzo già pronto) */
+export function sposta(M, g, f) { const t = M.tr; M.tr = { p: t ? p => t.p(g(p)) : g, n: t ? t.n : n => n }; f(); M.tr = t; }
+/** Esegue f e poi aggiunge il rovescio delle sue facce, in lamiera arrugginita di colore col: serve ai pannelli aperti, che si vedono anche da dietro. Le facce più piccole di a metri quadrati non si foderano */
+export function fodera(M, f, col, a = .0012) {
+  const i0 = M.i.length; f(); const i1 = M.i.length, id = new Map(), P = k => [M.p[k * 3], M.p[k * 3 + 1], M.p[k * 3 + 2]];
+  tieni(M, () => {
+    M.vernice(col, .45, .75); const v = k => { let q = id.get(k); if (q === undefined) { q = M.p.length / 3; for (let e = 0; e < 3; e++) { const n = -M.n[k * 3 + e]; M.p.push(M.p[k * 3 + e] + n * .005); M.n.push(n); } M.c.push(...M.col); M.m.push(...M.mm); id.set(k, q); } return q; };
+    for (let t = i0; t < i1; t += 3) { const [x, y, z] = [M.i[t], M.i[t + 1], M.i[t + 2]]; if (V.l(V.x(V.sub(P(y), P(x)), V.sub(P(z), P(x)))) / 2 > a) M.i.push(v(x), v(z), v(y)); }
   });
 }
+/** Nastro piatto lungo i punti P, largo w, faccia verso n (un versore o uno per punto); si vede da tutte e due le parti solo se il materiale è di tipo GOMMA */
+export function nastro(M, P, n, w) { const m = P.length - 1, N = k => Array.isArray(n[0]) ? n[k] : n, L = P.map((p, k) => { const d = V.n(V.sub(P[Math.min(m, k + 1)], P[Math.max(0, k - 1)])), l = V.n(V.x(N(k), d)); return [M.vert(V.add(p, l, -w / 2), N(k)), M.vert(V.add(p, l, w / 2), N(k))]; }); for (let k = 0; k < m; k++) { M.tri(L[k][0], L[k + 1][0], L[k + 1][1]); M.tri(L[k][0], L[k + 1][1], L[k][1]); } }
+
+// ------------------------------------------------------------------ parabola di specchi: un eliografo. Di giorno manda lampi di sole a chilometri e nel fuoco bolle l'acqua
+/** Taglia il poligono convesso q (2D) con la retta n . p = c e restituisce le due parti */
+const taglia = (q, n, c) => { const A = [], B = []; q.forEach((p, i) => { const e = q[(i + 1) % q.length], a = p[0] * n[0] + p[1] * n[1] - c, b = e[0] * n[0] + e[1] * n[1] - c; (a <= 0 ? A : B).push(p); if (a * b < 0) { const t = a / (a - b), m = [mix(p[0], e[0], t), mix(p[1], e[1], t)]; A.push(m); B.push(m); } }); return [A, B]; };
+const mezzo = q => q.reduce((s, p) => [s[0] + p[0] / q.length, s[1] + p[1] / q.length], [0, 0]), grande = q => Math.abs(q.reduce((s, p, i) => { const e = q[(i + 1) % q.length]; return s + p[0] * e[1] - e[0] * p[1]; }, 0)) / 2;
+/** Vetro spezzato: divide il poligono q in schegge di circa a metri quadrati con tagli dritti, ognuno di traverso al lato lungo */
+function spezza(q, a, rd) {
+  if (grande(q) < a * (.75 + 1.0 * rd())) return [q]; let d = [1, 0], m = 0; for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) { const x = q[j][0] - q[i][0], y = q[j][1] - q[i][1], l = Math.hypot(x, y); if (l > m) { m = l; d = [x / l, y / l]; } }
+  const g = Math.atan2(d[1], d[0]) + (rd() - .5) * 1.1, n = [Math.cos(g), Math.sin(g)], c = mezzo(q), [A, B] = taglia(q, n, c[0] * n[0] + c[1] * n[1] + (rd() - .5) * m * .30); return A.length < 3 || B.length < 3 ? [q] : [...spezza(A, a, rd), ...spezza(B, a, rd)];
+}
+/** Forma del piatto: distanza q dal centro (in raggi) -> profondità (in raggi). Il fuoco sta a FUOCO raggi dal perno */
+const conca = q => .20 + .36 * q * q; export const FUOCO = .894;
+/** Il piatto: maglia di ferro con le costole dietro e, davanti, le schegge di specchio legate con il fil di ferro. Origine nel perno, guarda +Z, raggio R. op: a (quanto è grande una scheggia), seme, interi: specchietti interi messi sopra, [[angolo, distanza, tipo, giro], ...] con tipo 'tondo' | 'abitacolo' | 'camion' */
+export function piattoSpecchi(M, R, op = {}) {
+  tieni(M, () => {
+    const rd = caso(op.seme ?? 5), P = (t, q, d = 0) => [Math.cos(t) * q * R, Math.sin(t) * q * R, R * conca(q) + d], N = (u, v) => V.n([-.72 * u / R, -.72 * v / R, 1]), giro = 28, T = 6.28318;
+    // specchi: vetro argentato, qualcuno brunito dagli anni, lamiera lucidata a mano, vetro nero dietro
+    const tipi = [() => M.mat(V.per([.62, .64, .65], .78 + .22 * rd()), .055, 1, 0, TIPO.GOMMA), () => M.mat([.36, .315, .25], .16, 1, 0, TIPO.GOMMA), () => M.mat(V.per([.50, .465, .42], .8 + .25 * rd()), .25, 1, .02, TIPO.FERRO), () => M.mat([.028, .034, .036], .07, .1, 0, TIPO.GOMMA)], quale = [0, 0, 0, 0, 2, 0, 0, 1, 0, 2, 0, 0, 3, 0, 1, 0, 0, 2], lega = [];
+    const metti = (q, k) => { const c = mezzo(q), n = V.n(V.add(N(...c), [(rd() - .5) * .10, (rd() - .5) * .10, 0])), z0 = R * conca(Math.hypot(...c) / R) + .013, S = q.map(p => { const x = c[0] - p[0], y = c[1] - p[1], l = Math.hypot(x, y) || 1, u = p[0] + x / l * .0065, v = p[1] + y / l * .0065; return [u, v, z0 - (n[0] * (u - c[0]) + n[1] * (v - c[1])) / n[2]]; }); tipi[quale[k % quale.length]](); M.poli(S, n); M.gomma(.045, .85); M.poli(S.map(p => V.add(p, n, -.004)), V.per(n, -1)); return { S, n }; };
+    let k = Math.floor(rd() * 9); const spicchi = 7, a0 = rd() * T; for (let s = 0; s < spicchi; s++) { const a = a0 + s / spicchi * T, b = a + T / spicchi, C = [[Math.cos(b) * R * .17, Math.sin(b) * R * .17], [Math.cos(a) * R * .17, Math.sin(a) * R * .17], ...passi(a, b, 4).map(t => [Math.cos(t) * R * .985, Math.sin(t) * R * .985])]; for (const q of spezza(C, op.a ?? .020, rd)) { if (rd() < .06) continue; const { S, n } = metti(q, k++), i = Math.floor(rd() * S.length); if (S.length > 2) lega.push([V.mix(S[i], S[(i + 1) % S.length], .3 + .4 * rd()), mezzo(S), n]); } }
+    // legature di filo, e sei fili tesi da un bordo all'altro
+    M.mat([.16, .15, .14], .5, .6, 0, TIPO.GOMMA); for (const [p, c, n] of lega) { const d = V.n([p[0] - c[0], p[1] - c[1], 0]); nastro(M, [V.add(V.add(p, d, -.017), n, .004), V.add(V.add(p, d, .004), n, .007), V.add(V.add(p, d, .020), n, .002)], n, .0046); }
+    for (let j = 0; j < 6; j++) { const a = a0 + j * 1.13, b = a + 2.2 + .7 * rd(), A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)]; nastro(M, passi(0, 1, 7).map(t => { const u = mix(A[0], B[0], t), v = mix(A[1], B[1], t); return [u * R, v * R, R * conca(Math.hypot(u, v)) + .021]; }), passi(0, 1, 7).map(t => N(mix(A[0], B[0], t) * R, mix(A[1], B[1], t) * R)), .0042); }
+    // specchietti interi, ognuno con la sua cornice
+    for (const [t, q, tipo, g] of op.interi || []) { const c = P(t, q, .030), n = N(c[0], c[1]), u = V.n(V.x([Math.sin(g || 0), Math.cos(g || 0), 0], n)), w = V.x(n, u), Q = (x, y, h) => V.add(V.add(V.add(c, u, x), w, y), n, h), [a, b, m, cor] = { tondo: [.098, .098, 14, 0], abitacolo: [.118, .036, 0, 1], camion: [.082, .165, 0, 2] }[tipo], C = m ? passi(0, T, m).slice(0, m).map(e => [Math.cos(e) * a, Math.sin(e) * b]) : [[-a, -b * .8], [-a * .9, -b], [a * .9, -b], [a, -b * .8], [a, b * .8], [a * .9, b], [-a * .9, b], [-a, b * .8]], l = C.length;
+      cor === 0 ? M.cromo(.25) : cor === 1 ? M.gomma(.025, .5) : M.vernice([.07, .055, .045], .4, .6); for (let i = 0; i < l; i++) { const j = (i + 1) % l, e = V.n(V.add(V.per(u, C[i][0] + C[j][0]), w, C[i][1] + C[j][1])), f = (z, s, h) => Q(C[z][0] * s, C[z][1] * s, h); M.poli([f(i, 1.09, -.022), f(j, 1.09, -.022), f(j, 1.07, .010), f(i, 1.07, .010)], e); M.poli([f(i, 1.07, .010), f(j, 1.07, .010), f(j, .98, .006), f(i, .98, .006)], V.add(n, e, -.2)); } tipi[0](); M.poli(C.map(([x, y]) => Q(x * .985, y * .985, .0062)), n); M.gomma(.03, .8); M.poli(C.map(([x, y]) => Q(x * 1.08, y * 1.08, -.022)), V.per(n, -1)); }
+    // bordo di tubo, anelli e raggi della maglia, costole dietro
+    M.ferro(.45, [.17, .155, .14], .55); M.tubo(passi(0, T, giro).map(t => P(t, 1)), R * .017, 5, { aperto: true }); M.mat([.085, .072, .062], .75, .3, 0, TIPO.GOMMA); for (const q of [.40, .70]) nastro(M, passi(0, T, giro).map(t => P(t, q, .002)), passi(0, T, giro).map(t => N(Math.cos(t) * q * R, Math.sin(t) * q * R)), .026); for (let j = 0; j < 14; j++) { const t = j / 14 * T; nastro(M, [.15, .5, 1].map(q => P(t, q, .001)), [.15, .5, 1].map(q => N(Math.cos(t) * q * R, Math.sin(t) * q * R)), .017); }
+    M.ferro(.55, [.13, .115, .10], .6); for (let j = 0; j < 9; j++) { const t = (j + .3) / 9 * T, A = [Math.cos(t) * R * .15, Math.sin(t) * R * .15, R * .10], B = P(t, .60, -R * .075), C = P(t, .97, -R * .028); asta(M, A, B, R * .017, 4); asta(M, B, C, R * .014, 4); asta(M, B, P(t, .60, 0), R * .010, 3); } M.tubo(passi(0, T, 18).map(t => P(t, .60, -R * .075)), R * .010, 4, { aperto: true });
+    // mozzo: il tamburo del freno di un'auto
+    M.ferro(.5, [.15, .14, .13]); M.tornio([[.0004, -R * .02], [R * .10, -R * .02], [R * .105, R * .05], [R * .195, R * .085], [R * .205, R * .125], [R * .20, R * conca(0) - .004], [R * .17, R * conca(0) + .012], [R * .075, R * conca(0) + .016], [R * .07, R * conca(0) + .034], [.0004, R * conca(0) + .036]], 14, [0, 0, 0], [0, 0, 1]); M.cromo(.35); for (let j = 0; j < 5; j++) { const t = j / 5 * T + .2; dado(M, [Math.cos(t) * R * .125, Math.sin(t) * R * .125, R * conca(0) + .014], [0, 0, 1], .012); }
+  });
+}
+/** Corona da moto nel piano perpendicolare ad asse, con i denti, i buchi per alleggerirla e lo spessore. c centro, r raggio, n denti */
+export function corona(M, c, asse, r, n = 18, sp = .008) { const a = V.n(asse), u = V.n(Math.abs(a[1]) > .9 ? V.x(a, [1, 0, 0]) : V.x([0, 1, 0], a)), w = V.x(a, u), C = Array.from({ length: n * 2 }, (_, i) => { const t = i / (n * 2) * 6.28318, q = i % 2 ? r * .90 : r * 1.06; return [Math.cos(t) * q, Math.sin(t) * q]; }), B = r > .07 ? [0, 1, 2, 3, 4].map(k => Array.from({ length: 6 }, (_, i) => { const t = k * 1.2566, e = i / 6 * 6.28318; return [Math.cos(t) * r * .58 + Math.cos(e) * r * .20, Math.sin(t) * r * .58 + Math.sin(e) * r * .20]; })) : []; M.piastra(C, sp, c, u, w, { buchi: B, smusso: 0 }); }
+
+// ------------------------------------------------------------------ gli attrezzi della vedetta
+/** Faro a lampadina: guscio, ghiera, vetro e griglia di tondino. c centro del vetro, d direzione, r raggio. op: col (guscio), sbarre (quante per verso), lati, staffa (punto dove è fissato), cromo ruggine della ghiera */
+export function fanale(M, c, d, r, op = {}) {
+  tieni(M, () => {
+    const n = V.n(d), R = versoY(n), L = op.lati ?? 12; M.vernice(op.col || [.050, .044, .040], .28, .55); M.tornio([[.0003, -r * 1.12], [r * .55, -r * .98], [r * .94, -r * .42], [r, 0]], L, c, n); M.cromo(op.cromo ?? .30); M.tornio([[r, -r * .06], [r * 1.12, -r * .01], [r * 1.11, r * .11], [r * .94, r * .07]], L, c, n);
+    M.mat([.27, .262, .235], .10, .60, 0, TIPO.FARO); M.tornio([[r * .95, r * .04], [r * .55, r * .17], [.0003, r * .215]], L, c, n);
+    const m = op.sbarre ?? 0; if (m) { M.ferro(.45, [.12, .11, .10]); for (const g of [0, 1]) for (let k = 0; k < (g ? Math.max(1, m - 1) : m); k++) { const w = ((k + .5) / (g ? Math.max(1, m - 1) : m) * 2 - 1) * r * .86, l = Math.sqrt(r * r * 1.17 - w * w), Q = s => { const u = s * l, h = r * (.13 + .19 * (1 - s * s)); return V.add(c, R(g ? [u, h, w] : [w, h + r * .02, u])); }; M.tubo([Q(-1), Q(-.45), Q(.45), Q(1)], r * .038, 4, { aperto: true }); } }
+    if (op.staffa) { M.ferro(.5, [.13, .12, .11]); tirante(M, V.add(c, n, -r * .55), op.staffa, Math.max(.009, r * .12), 6, .03); }
+  });
+}
+/** Cannocchiale d'ottone a tre canne, con il corpo fasciato di cuoio: origine nel perno, guarda +Z, lungo l */
+export function cannocchiale(M, l = .66) {
+  tieni(M, () => { const r = l * .055, ott = () => M.mat([.185, .130, .066], .32, .95, .20, TIPO.FERRO), Z = [0, 0, 1], T = (prof, s = 10) => M.tornio(prof.map(([q, h]) => [q * r, h * l]), s, [0, 0, 0], Z);
+    ott(); T([[1.02, .30], [1.22, .31], [1.24, .47], [1.36, .475], [1.36, .52], [1.12, .52], [1.10, .485]], 12); M.mat([.030, .034, .040], .05, .8, 0, TIPO.GOMMA); T([[1.12, .487], [.6, .497], [.0004, .50]], 12); M.stoffa([.085, .045, .025], .55); T([[1.06, -.06], [1.09, -.055], [1.09, .295], [1.05, .305]]); ott(); T([[.84, -.10], [1.12, -.095], [1.12, -.055], [1.06, -.052]]); T([[.80, -.30], [.80, -.095]]); T([[.62, -.315], [.90, -.31], [.90, -.285], [.80, -.282]]); T([[.60, -.46], [.60, -.31]]); M.gomma(.02, .5); T([[.0004, -.485], [.45, -.485], [.86, -.50], [.88, -.485], [.72, -.45], [.60, -.448]]); });
+}
+/** Sirena a manovella: tamburo con le feritoie, scatola degli ingranaggi, manovella a destra e maniglia sopra. Origine nel piede, suona verso +Z. s scala (1 = tamburo largo 24 cm) */
+export function sirena(M, s = 1, col = [.080, .030, .022]) {
+  M.con([0, 0, 0], null, s, () => tieni(M, () => {
+    const y = .155, c = [0, y, 0]; M.vernice(col, .30, .5); M.tornio([[.0004, -.085], [.060, -.085], [.066, -.040], [.118, -.030], [.120, -.020], [.120, .070], [.112, .082], [.060, .100], [.034, .118], [.0004, .120]], 14, c, [0, 0, 1]);
+    M.gomma(.008, .95); for (let k = 0; k < 14; k++) { const a = (k + .5) / 14 * 6.28318, d = [Math.cos(a), Math.sin(a), 0], w = [-d[1], d[0], 0]; M.poli([[-1, -.004], [1, -.004], [1, .054], [-1, .054]].map(([u, z]) => V.add(V.add([0, y, z], d, .1198), w, u * .0145)), d); }
+    M.ferro(.35, [.17, .16, .15]); M.scatola([0, y - .01, -.115], [.050, .062, .034], .008); M.scatola([0, .012, -.04], [.085, .012, .085], .004); for (const g of [-1, 1]) barra(M, [g * .055, .02, -.04], [g * .040, y - .09, -.04], .012, .05, [0, 0, 1], false); M.tubo([[0, y + .05, -.11], [0, y + .165, -.10], [0, y + .175, .02], [0, y + .115, .035]], .010, 5, { aperto: true });
+    M.cromo(.35); M.tubo([[.045, y - .02, -.115], [.085, y - .02, -.115], [.098, y - .145, -.115], [.120, y - .150, -.115]], .0085, 5); M.mat([.15, .085, .042], .7, 0, 0, TIPO.OSSO); M.tornio([[.0004, 0], [.014, .004], [.018, .045], [.014, .084], [.0004, .088]], 7, [.118, y - .150, -.115], [1, 0, 0]);
+  }));
+}
+/** Manometro, altimetro o bussola: quadrante color crema dietro al vetro, ghiera d'ottone. c centro sul pannello, faccia +Z, raggio r, a angolo della lancetta. op: tacche, rosso (settore pericoloso, da a), seconda (angolo di un'altra lancetta corta), ghiera */
+export function quadrante(M, c, r, a, op = {}) {
+  tieni(M, () => {
+    const q = (x, y, z) => V.add(c, [x, y, z]), Z = [0, 0, 1], T = 6.28318; op.ghiera === 'nera' ? M.gomma(.030, .4) : M.mat([.155, .110, .058], .38, .9, .20, TIPO.FERRO); M.tornio([[r * 1.20, 0], [r * 1.20, r * .24], [r * 1.02, r * .32], [r * .95, r * .12]], 14, c, Z);
+    M.mat([.40, .355, .25], .55, 0, 0, TIPO.GOMMA); M.poli(passi(0, T, 14).slice(0, 14).map(k => q(Math.cos(k) * r * .98, Math.sin(k) * r * .98, r * .12)), Z); const n = op.tacche ?? 9; if (op.rosso) { M.mat([.30, .03, .015], .6, 0, 0, TIPO.GOMMA); const [b0, b1] = op.rosso; for (let k = 0; k < 4; k++) { const e = [mix(b0, b1, k / 4), mix(b0, b1, (k + 1) / 4)]; M.poli([[e[0], .76], [e[1], .76], [e[1], .92], [e[0], .92]].map(([g, s]) => q(Math.cos(g) * r * s, Math.sin(g) * r * s, r * .127)), Z); } }
+    M.gomma(.012, .9); for (let k = 0; k < n; k++) { const b = op.tutto ? k / n * T + 1.5708 : 3.93 - k / (n - 1) * 4.71, u = [Math.cos(b), Math.sin(b)], w = [-u[1], u[0]], e = r * (k % 2 ? .020 : .042); M.poli([[k % 2 ? .78 : .68, -1], [.90, -1], [.90, 1], [k % 2 ? .78 : .68, 1]].map(([m, s]) => q(u[0] * r * m + w[0] * e * s, u[1] * r * m + w[1] * e * s, r * .134)), Z); }
+    const lancia = (g, l, w0, h) => { const u = [Math.cos(g), Math.sin(g)], w = [-u[1], u[0]]; M.poli([[-.22, -1], [l, -.30], [l, .30], [-.22, 1]].map(([m, s]) => q(u[0] * r * m + w[0] * r * w0 * s, u[1] * r * m + w[1] * r * w0 * s, r * h)), Z); }; lancia(a, .80, .055, .16); if (op.seconda !== undefined) lancia(op.seconda, .48, .075, .15); M.tornio([[r * .13, r * .12], [r * .11, r * .20], [.0003, r * .20]], 6, c, Z);
+  });
+}
+/** Pentola annerita dal sole concentrato: origine nell'anello del manico, pende verso -Y. r raggio */
+export function pentola(M, r = .105) {
+  tieni(M, () => {
+    const h = r * 1.45, y = -r * 1.25; M.mat([.020, .018, .017], .62, .2, 0, TIPO.GOMMA); M.tornio([[.0004, y - h], [r * .72, y - h], [r * .92, y - h * .90], [r * 1.02, y - h * .55], [r * .98, y - h * .12], [r * .93, y - h * .04], [r * 1.05, y]], 14, [0, 0, 0], [0, 1, 0]); M.mat([.075, .066, .058], .42, .7, .10, TIPO.FERRO); M.tornio([[r * 1.06, y - .004], [r * 1.06, y + .008], [r * .85, y + r * .13], [r * .35, y + r * .24], [r * .10, y + r * .26], [r * .09, y + r * .36], [r * .17, y + r * .40], [r * .15, y + r * .50], [.0004, y + r * .52]], 14, [0, 0, 0], [0, 1, 0]);
+    M.ferro(.4, [.15, .14, .13]); for (const s of [1, -1]) M.scatola([s * r * 1.03, y - h * .10, 0], [r * .06, r * .16, r * .14], .004); M.tubo(passi(0, 3.14159, 8).map(a => [Math.cos(a) * r * 1.08, y - h * .06 + Math.sin(a) * (-y + h * .06), 0]), r * .055, 5, { aperto: true });
+  });
+}
+/** Corda raccolta in una matassa appesa: origine nel punto da cui pende, scende verso -Y, la faccia larga guarda +Z. giri quante spire, l e h mezza larghezza e altezza, r raggio della corda */
+export function matassa(M, giri, l, h, r, col) {
+  tieni(M, () => {
+    M.stoffa(col, .9); const n = 11, P = [];
+    for (let i = 0; i <= giri * n; i++) { const t = i / n, a = i / n * 6.28318 + 1.5708, k = Math.floor(t), w = 1 - .10 * Math.sin(k * 2.3 + 1), s = Math.sin(a); P.push([Math.cos(a) * l * w * (1 - .38 * Math.max(0, s)), -h * (1 + .05 * Math.sin(k * 3.7)) + s * h * (1 + .05 * Math.sin(k * 3.7)), (k - giri / 2) * r * 1.5 + .012 * Math.sin(a * 2 + k)]); }
+    M.tubo(P, r, 4);
+    // le spire sono strette in alto con quattro giri della stessa corda
+    M.stoffa(V.per(col, .78), .9); for (let k = 0; k < 3; k++) { const y = -h * .36 - k * r * 1.9; M.tubo(passi(0, 6.28318, 7).map(a => [Math.cos(a) * l * .74, y + .006 * Math.sin(a), Math.sin(a) * r * giri * .95]), r * .95, 4, { aperto: true }); }
+  });
+}
+/** Cassetta dei ferri di lamiera, a due ante, con la maniglia: origine sotto al centro, lunga l su X, larga p su Z */
+export function cassetta(M, l, p, h, col) {
+  tieni(M, () => {
+    const a = l / 2, b = p / 2, S = [[-b, 0], [b, 0], [b, h * .62], [b * .30, h], [-b * .30, h], [-b, h * .62]], c = [0, h * .45];
+    M.vernice(col, .34, .5); for (let i = 0; i < 6; i++) { const [z0, y0] = S[i], [z1, y1] = S[(i + 1) % 6], n = [0, (y0 + y1) / 2 - c[1], (z0 + z1) / 2 - c[0]]; M.poli([[-a, y0, z0], [-a, y1, z1], [a, y1, z1], [a, y0, z0]], i === 3 ? [0, 1, 0] : i % 5 === 1 || i === 5 ? [0, 0, Math.sign(z0 + z1)] : n); }
+    for (const s of [1, -1]) M.poli(S.map(([z, y]) => [s * a, y, z]), [s, 0, 0]);
+    // spigolo arrotolato, fessura fra le ante, chiusure, maniglia
+    M.vernice(V.per(col, .75), .45, .5); for (const s of [1, -1]) M.tubo([[-a, h * .62, s * b], [a, h * .62, s * b]], .006, 4); M.gomma(.01, 1); M.poli([[-a * .98, h + .0015, -.003], [a * .98, h + .0015, -.003], [a * .98, h + .0015, .003], [-a * .98, h + .0015, .003]], [0, 1, 0]);
+    M.cromo(.45); for (const x of [-.55, .55]) for (const s of [1, -1]) M.poli([[x * a - .016, h * .50, s * (b + .003)], [x * a + .016, h * .50, s * (b + .003)], [x * a + .016, h * .70, s * (b + .003)], [x * a - .016, h * .70, s * (b + .003)]], [0, 0, s]);
+    M.ferro(.35, [.24, .23, .22]); M.tubo([[-a * .42, h, 0], [-a * .42, h + .045, .006], [a * .42, h + .045, .006], [a * .42, h, 0]], .0075, 5);
+  });
+}
+/** Straccio tagliato, legato da una parte: A e B i due capi legati, d dove tira il vento, l lungo */
+export function straccio(M, A, B, d, l, col, seme = 1) { tieni(M, () => { M.stoffa(col, .95); for (const gira of [false, true]) M.griglia((i, j) => { const t = i / 6, p = V.mix(A, B, mix(j / 3, .5, t * .35)); return V.add(V.add(V.add(p, d, t * l * (1 - .10 * (j % 2))), [0, -1, 0], t * t * l * .26 + .018 * Math.sin(t * 9 + j + seme)), V.n(V.x(d, [0, 1, 0])), .045 * Math.sin(t * 7.5 + j * .7 + seme) * t); }, 6, 3, { gira, alza: .0008 }); }); }
+/** Fascetta che stringe un tubo verticale di raggio r in p, con la staffa che va fino al punto a */
+export function staffa(M, p, r, a) { M.ferro(.45, [.17, .16, .145]); M.tornio([[r * 1.02, -.022], [r + .009, -.022], [r + .009, .022], [r * 1.02, .022]], 9, p, [0, 1, 0]); const d = V.n(V.sub(a, p)); tavola(M, V.add(p, d, r), a, .007, .020, .02); }

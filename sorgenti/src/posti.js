@@ -4,13 +4,13 @@ import { U, ATMOSFERA } from './luce.js';
 import { SOLE } from './terreno.js';
 import { LIV, specchia } from './fisica.js';
 import { ruoteSolide } from './piedi.js';
-import { materialeLamiera, geo, creaFiamme, MezzoGrafica } from './mezzo_grafica.js';
+import { materialeLamiera, geo, creaFiamme, creaAloni, MezzoGrafica } from './mezzo_grafica.js';
 import { LUOGHI, OGGETTI } from './luoghi/tutti.js';
 import { mezzo } from './mezzi/tutti.js';
 import { caso } from './rumore.js';
 
 const giro = (rot, x, z) => { const c = Math.cos(rot), s = Math.sin(rot); return [x * c + z * s, z * c - x * s]; };
-const SOTTILI = new Set(['totem', 'cartello', 'traliccio']), VEDI = { traliccio: 950, serbatoio: 950, autobus: 700, container: 600, rampa: 550, relitto: 420, furgone: 450, totem: 380, cartello: 320, copertoni: 320 };
+const SOTTILI = new Set(['totem', 'cartello', 'traliccio', 'lampione', 'lampione_rotto', 'semaforo', 'soccorso', 'cartellone', 'bibite', 'pompa', 'falo']), VEDI = { cartellone: 950, lampione: 620, lampione_rotto: 420, semaforo: 420, bibite: 420, officina: 600, falo: 600, utilitaria: 420, pattuglia: 420, campagna: 420, coupe: 420, guardrail: 380, barriera: 320, soccorso: 320, pompa: 320, traliccio: 950, serbatoio: 950, autobus: 700, container: 600, rampa: 550, relitto: 420, furgone: 450, totem: 380, cartello: 320, copertoni: 320 };
 
 /** Ombre lunghe di costruzioni, relitti e massi, disegnate una volta per tutte sul terreno: servono dove non arriva l'ombra precisa attorno all'auto. */
 export function stampaOmbre(t, cose) {
@@ -33,7 +33,7 @@ function materiale(tex, copie) {
   m.onBeforeCompile = s => {
     prima(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${copie ? 'attribute vec4 aIst;' : 'attribute float aBuio;'} varying float vSole;`)
-      .replace('#include <fog_vertex>', `#include <fog_vertex>\n{ vec4 w = vec4(transformed, 1.); ${copie ? 'w = instanceMatrix * w; vC *= mix(vec3(1.), aIst.rgb, step(aMat.w, .1)); vL.xz += instanceMatrix[3].xz * .37;' : ''} vSole = smoothstep(-.75, .05, (modelMatrix * w).y - ${copie ? 'aIst.w' : 'aBuio'}); }`);
+      .replace('#include <fog_vertex>', `#include <fog_vertex>\n{ vec4 w = vec4(transformed, 1.); ${copie ? 'w = instanceMatrix * w; vC *= mix(vec3(1.), aIst.rgb, step(aMat.w, .1)); vL.xz += instanceMatrix[3].xz * .37; if (aMat.w > 1.6) vM.z = fract(aMat.z + dot(instanceMatrix[3].xz, vec2(.137, .291)));' : ''} vSole = smoothstep(-.75, .05, (modelMatrix * w).y - ${copie ? 'aIst.w' : 'aBuio'}); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSole;').replace('#include <lights_fragment_begin>', () => T.ShaderChunk.lights_fragment_begin.replace('ombraMondo()', 'vSole'));
   };
   m.customProgramCacheKey = () => copie ? 'oggetti' : 'posti'; return m;
@@ -51,7 +51,7 @@ function creaFumi(posti, tex) { // fumo rosso da segnalazione: si vede da un chi
     fragmentShader: `varying vec2 vU, vQ; varying float vA, vRot, vT; varying vec3 vMondo; uniform sampler2D uT; ${ATMOSFERA}
       void main(){ vec2 u = vec2(vU.x / 3., vU.y); float a = texture2D(uT, u + vec2(2. / 3., 0.)).r; a = smoothstep(.02, .8, a) * (1. - smoothstep(.25, 1., length(vQ))) * vA * .72; if (a < .004) discard;
         float R = texture2D(uT, u).r, A = texture2D(uT, u + vec2(1. / 3., 0.)).r; vec3 L = (viewMatrix * vec4(uSole, 0.)).xyz; float s = sin(-vRot), k = cos(-vRot); L.xy = mat2(k, s, -s, k) * L.xy; float l = (L.x > 0. ? R : 1. - R) * abs(L.x) + (L.y > 0. ? A : 1. - A) * abs(L.y); l /= abs(L.x) + abs(L.y) + .001;
-        vec3 c = mix(vec3(.62, .035, .018), vec3(.42, .075, .055), vT) * (vec3(2.4, 1.65, 1.1) * l + vec3(.42, .38, .37)); float dd = length(vMondo), f = 1. - exp(-dd * uFoschia * .20); c = mix(c, aria(vMondo), f); gl_FragColor = vec4(c, 1.);
+        vec3 c = mix(vec3(.62, .035, .018), vec3(.42, .075, .055), vT) * (mix(vec3(2.4, 1.65, 1.1), vec3(.20, .25, .40), uNotte) * l + mix(vec3(.42, .38, .37), vec3(.05, .05, .07) + vec3(2.6, .5, .3) * exp(-vT * 5.), uNotte)); float dd = length(vMondo), f = 1. - exp(-dd * uFoschia * .20); c = mix(c, aria(vMondo), f); gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         gl_FragColor = vec4(gl_FragColor.rgb * a, a); }` });
@@ -62,13 +62,16 @@ export class Posti {
   /** G: { luoghi, oggetti } forme già calcolate; ao: ombre di contatto per nome; trovati: Set dei mezzi già presi */
   constructor({ terreno, scena, fisica, tex, squadra, G, ao, trovati, prepara }) {
     this.prepara = prepara; this.t = terreno; this.scena = scena; this.tex = tex; this.sq = squadra; this.fis = fisica; this.ao = ao; this.trovati = trovati; this.cose = []; const q = new T.Quaternion(), su = new T.Vector3(0, 1, 0);
+    // le luci di posti e oggetti si disegnano tutte insieme, con una chiamata sola
+    this.fuochi = []; const accesi = [], luci = [], vL = new T.Vector3(), porta = (L, m, copia) => { const W = p => vL.set(...p).applyMatrix4(m).toArray(), q = copia ? m.elements[12] * .137 + m.elements[14] * .291 : 0; // ogni copia trema per conto suo, e il suo alone con lei (stesso conto nel materiale)
+      for (const l of L || []) luci.push({ ...l, a: W(l.a), b: W(l.b), n: l.n && vL.set(...l.n).transformDirection(m).toArray(), fase: (((l.fase || 0) + q) % 1 + 1) % 1 }); };
     // luoghi
     const mL = materiale(tex, false); this.luoghi = []; this.lista = [];
     for (const p of terreno.posti) {
       const def = LUOGHI[p.id], f = def && G.luoghi[p.id], m = mezzo(p.mezzo); let gr = null;
       if (f) {
         const o = geo(f, this.ombraDi(p.id, f)), n = f.p.length / 3, B = new Float32Array(n), b = p.buio; for (let i = 0; i < n; i++) { const [dx, dz] = giro(p.rot, f.p[i * 3], f.p[i * 3 + 2]), u = Math.max(0, Math.min(b.n - 1, Math.round(p.x + dx - b.x))), v = Math.max(0, Math.min(b.n - 1, Math.round(p.z + dz - b.z))); B[i] = b.A[v * b.n + u]; } o.setAttribute('aBuio', new T.BufferAttribute(B, 1));
-        gr = new T.Group(); gr.position.set(p.x, p.y, p.z); gr.rotation.y = p.rot; const w = new T.Mesh(o, mL); w.castShadow = w.receiveShadow = true; gr.add(w); if (def.fuochi) { const fi = creaFiamme(def.fuochi.map(q => ({ p: q.p, d: [0, 1, 0], r: q.r, l: q.l, quando: 'gas' }))); fi.userData.uF.set(0, 1, 0); gr.add(fi); } scena.add(gr); this.cose.push({ g: f, x: p.x, y: p.y, z: p.z, rot: p.rot });
+        gr = new T.Group(); gr.position.set(p.x, p.y, p.z); gr.rotation.y = p.rot; const w = new T.Mesh(o, mL); w.castShadow = w.receiveShadow = true; gr.add(w); gr.updateMatrixWorld(true); porta(f.luci, gr.matrixWorld, false); for (const q of def.fuochi || []) this.fuochi.push([...vL.set(...q.p).applyMatrix4(gr.matrixWorld).toArray(), q.r]); if (def.fuochi) { const fi = creaFiamme(def.fuochi.map(q => ({ p: q.p, d: [0, 1, 0], r: q.r, l: q.l, quando: 'gas' }))); fi.userData.uF.set(0, 1, 0); gr.add(fi); } scena.add(gr); this.cose.push({ g: f, x: p.x, y: p.y, z: p.z, rot: p.rot });
         if (fisica && def.gusci && def.gusci.length) { q.setFromAxisAngle(su, p.rot); fisica.creaFisso(def.gusci, p.x, p.y, p.z, [q.x, q.y, q.z, q.w]); }
       }
       if (!m) continue; const L = m.P.gusci ? Math.max(...m.P.gusci.flat().map(v => Math.abs(v[2]))) : 2.4, s = (def && def.segnale) || [p.raggio * .42, 0, -p.raggio * .30], [fx, fz] = giro(p.rot, s[0], s[2]);
@@ -76,13 +79,14 @@ export class Posti {
     }
     if (this.lista.length) { this.fumi = creaFumi(this.lista, tex.sbuffi); scena.add(this.fumi); this.lista.forEach((p, k) => { this.fumi.userData.acc[k] = trovati.has(p.mezzo) ? 0 : 1; }); }
     // oggetti ripetuti
-    const mO = materiale(tex, true), r = caso(515), e = new T.Euler(), pos = new T.Vector3(), sc = new T.Vector3(), TINTE = [[1, 1, 1], [1.5, .9, .7], [.7, .95, 1.15], [1.2, 1.15, .8], [.75, .7, .7], [.8, 1.05, .8]]; this.gruppi = [];
+    const mO = materiale(tex, true), r = caso(515), e = new T.Euler(), pos = new T.Vector3(), sc = new T.Vector3(), TINTE = [[1, 1, 1], [1.2, .95, .85], [.8, .95, 1.05], [1.1, 1.05, .9], [.75, .72, .7], [.85, 1, .85]], CAMBIA = new Set(['container', 'copertoni', 'rampa', 'serbatoio']); this.gruppi = [];
     for (const nome in OGGETTI) {
       const def = OGGETTI[nome], f = G.oggetti[nome], L = terreno.oggetti.filter(o => o.tipo === nome); if (!f || !L.length) continue; const g = geo(f, this.ombraDi('ogg_' + nome, f)), I = new T.InstancedMesh(g, mO, L.length), D = new Float32Array(L.length * 4), aI = new T.InstancedBufferAttribute(D, 4); aI.setUsage(T.DynamicDrawUsage); g.setAttribute('aIst', aI); I.count = 0; I.castShadow = I.receiveShadow = true; I.frustumCulled = false; scena.add(I);
-      const V = L.map((o, i) => { const n = SOTTILI.has(nome) || nome === 'serbatoio' ? [0, 1, 0] : terreno.normale(o.x, o.z); const rot = o.rot; q.setFromUnitVectors(su, pos.set(n[0], n[1], n[2])).multiply(new T.Quaternion().setFromAxisAngle(su, rot)); const s = o.scala || 1, y = o.y; const m = new T.Matrix4().compose(pos.set(o.x, y, o.z), q, sc.set(s, s, s)); this.cose.push({ g: f, x: o.x, y, z: o.z, rot, scala: s }); if (fisica && def.gusci && def.gusci.length) fisica.creaFisso(def.gusci, o.x, y, o.z, [q.x, q.y, q.z, q.w], .6, SOTTILI.has(nome) ? LIV.PALO : LIV.ROCCIA); return { m, x: o.x, z: o.z, c: [...TINTE[(r() * TINTE.length) | 0].map(v => v * (.85 + r() * .3)), o.buio ?? -1e3] }; });
+      const V = L.map((o, i) => { const n = SOTTILI.has(nome) || nome === 'serbatoio' ? [0, 1, 0] : terreno.normale(o.x, o.z); const rot = o.rot; q.setFromUnitVectors(su, pos.set(n[0], n[1], n[2])).multiply(new T.Quaternion().setFromAxisAngle(su, rot)); const s = o.scala || 1, y = o.y; const m = new T.Matrix4().compose(pos.set(o.x, y, o.z), q, sc.set(s, s, s)); this.cose.push({ g: f, x: o.x, y, z: o.z, rot, scala: s }); if (fisica && def.gusci && def.gusci.length) fisica.creaFisso(def.gusci, o.x, y, o.z, [q.x, q.y, q.z, q.w], .6, SOTTILI.has(nome) ? LIV.PALO : LIV.ROCCIA); return { m, x: o.x, z: o.z, c: [...(CAMBIA.has(nome) ? TINTE[(r() * TINTE.length) | 0].map(v => v * (.85 + r() * .3)) : Array(3).fill(.82 + r() * .3)), o.buio ?? -1e3] }; });
+      V.forEach(o => { porta(f.luci, o.m, true); for (const q of def.fuochi || []) { const P = vL.set(...q.p).applyMatrix4(o.m).toArray(); this.fuochi.push([...P, q.r]); accesi.push({ p: P, d: [0, 1, 0], r: q.r, l: q.l, quando: 'gas' }); } });
       this.gruppi.push({ I, aI, V, raggio: VEDI[nome] || 400 });
     }
-    void e;
+    if (luci.length) scena.add(creaAloni(luci)); if (accesi.length) { const fi = creaFiamme(accesi); fi.userData.uF.set(0, 1, 0); scena.add(fi); } void e;
   }
   ombraDi(nome, f) { const a = this.ao[nome]; if (a && a.length !== f.p.length / 3) { console.warn('ombre di contatto da rifare:', nome); return null; } return a || null; }
   /** Il mezzo parcheggiato si costruisce quando ci si avvicina: i conti li fa la squadra, qui resta solo il montaggio. */
@@ -91,6 +95,11 @@ export class Posti {
   }
   /** Ombra scura sotto la pancia del mezzo parcheggiato più vicino: senza, in ombra sembra appeso in aria */
   poggia(x, z) { let m = 1e9, q = null; for (const p of this.lista) if (p.graf) { const d = Math.hypot(p.x - x, p.z - z); if (d < m) { m = d; q = p; } } if (q === this.appoggiato) return; this.appoggiato = q; if (!q) { U.uFermoPos.value.set(0, -9999, 0); return; } const c = Math.cos(q.rot), s = Math.sin(q.rot), o = q.def.ombra || [.62, 2]; U.uFermoPos.value.copy(q.graf.g.position); U.uFermoX.value.set(c, 0, -s); U.uFermoZ.value.set(s, 0, c); U.uFermoM.value.set(o[0], o[1], o[2] ?? .62, o[3] ?? .82); }
+  /** Di notte: i quattro fuochi più vicini fanno luce attorno. Chi sta per uscire dai quattro sfuma, così non si spegne di colpo */
+  rischiara(x, z, tick) {
+    if (tick % 12 === 0 || !this.vicini) { const L = this.fuochi.map(f => [Math.hypot(f[0] - x, f[2] - z), f]).sort((a, b) => a[0] - b[0]), limite = Math.min(150, L[4] ? L[4][0] : 150); this.vicini = L.slice(0, 4).map(([d, f]) => [f, Math.max(0, Math.min(1, (limite - d) / (limite * .22 + 1)))]); }
+    const t = U.uTempo.value; for (let i = 0; i < 4; i++) { const q = this.vicini[i], u = U.uFuochi.value[i]; if (q) u.set(q[0][0], q[0][1] + .5, q[0][2], q[1] * (3 + q[0][3] * 26) * (.86 + .09 * Math.sin(t * 11.3 + i * 2.1) + .07 * Math.sin(t * 23.7 + i))); else u.w = 0; }
+  }
   /** Qualcuno ci sale: il modello passa a chi guida, il blocco solido sparisce */
   prendi(p) { const g = p.graf; p.graf = null; p.libero = false; this.sgombera(p); return g; }
   sgombera(p) { for (const k of ['corpo', 'gomme']) if (p[k]) { this.fis.togli(p[k]); p[k] = null; } }
@@ -104,7 +113,7 @@ export class Posti {
       const d = Math.hypot(p.x - x, p.z - z), t = this.trovati.has(p.mezzo); if (t) { const a = this.fumi.userData.acc; a[k] = Math.max(0, a[k] - dt * .25); if (!p.libero) { if (p.graf) this.togli(p); return; } if (p.graf) { if (d > 480) this.riponi(p); else p.graf.g.visible = d < 235 * dett; } else if (d < 430 && !p.inCorso) this.parcheggia(p); return; } // libero: trovato a piedi, resta lì finché non ci si sale
       if (d < 430 && !p.inCorso && !p.guasto) this.parcheggia(p); if (p.graf) p.graf.g.visible = d < 235 * dett; if (d < p.raggioPresa) preso = p; // più lontano di così sarebbe un puntino
     });
-    this.poggia(x, z);
+    this.poggia(x, z); if (U.uNotte.value) this.rischiara(x, z, tick);
     if (tick % 6 === 0) { const d = cam.getWorldDirection(this._d || (this._d = new T.Vector3())), lato = Math.cos(Math.min(1.5, Math.atan(Math.tan(cam.fov * .00873) * cam.aspect) + .35)); for (const { I, aI, V, raggio } of this.gruppi) { let n = 0; for (const o of V) { const a = o.x - cam.position.x, b = o.z - cam.position.z, q = Math.hypot(a, b); if (q > raggio * dett || (q > 70 && a * d.x + b * d.z < q * lato)) continue; I.setMatrixAt(n, o.m); aI.setXYZW(n++, ...o.c); } I.count = n; I.visible = n > 0; I.instanceMatrix.needsUpdate = aI.needsUpdate = true; } }
     return preso;
   }
