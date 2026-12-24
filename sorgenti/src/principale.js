@@ -109,11 +109,12 @@ async function avvia() {
   const qa = new T.Quaternion(), qb = new T.Quaternion(), L = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t); const misto = t => { qa.set(...A.quat); qb.set(...B.quat); qa.slerp(qb, t); return { pos: L(A.pos, B.pos, t), quat: qa.toArray(), lung: L(A.lung, B.lung, t), angoli: L(A.angoli, B.angoli, t), sterzi: L(A.sterzi, B.sterzi, t), sterzo: A.sterzo + (B.sterzo - A.sterzo) * t }; };
   let tVib = 0; const vibra = (ms, t) => { if (imp.vibra && navigator.vibrate && t > tVib) { try { navigator.vibrate(ms); } catch { /* non permesso */ } tVib = t + ms + 70; } };
   const passo = () => {
-    const n = auto.nRiprese; auto.passo(PASSO, fermi > 0 ? FERMI : cmd); fisica.avanza(PASSO); A = B; auto.leggi(); B = foto(); if (auto.nRiprese === n) return;
+    const n = auto.nRiprese; auto.passo(PASSO, fermi > 0 ? ferma() : cmd); fisica.avanza(PASSO); A = B; auto.leggi(); B = foto(); if (auto.nRiprese === n) return;
     A = B; tel.subito(); if (!sfuma || sfuma.fatto) sfuma = { t: GIU, fatto: true }; // rimessa in strada: stacco netto con una breve dissolvenza
   };
 
-  const FERMI = { sterzo: 0, gas: 0, freno: 1 }, DITO = matchMedia('(pointer: coarse)').matches;
+  const FERMI = { sterzo: 0, gas: 0, freno: 0 }, ferma = () => { const v = auto.velocita; FERMI.freno = v > .7 ? 1 : 0; FERMI.gas = v < -1.3 ? .8 : 0; return FERMI; }; // da fermi il freno tenuto metterebbe la retromarcia
+  const DITO = matchMedia('(pointer: coarse)').matches;
   const FERMA = { giri: 800, gasEff: 0, kmh: 0, scoppio: 0, spinta: 0, Fz0: 1, ruote: [] }; let prima = 0, acc = 0, tick = 0, vMostr = -1; const lente = new T.Vector3(), ox = new T.Vector3(0, 1, 0).cross(sD).normalize(), oy = sD.clone().cross(ox);
   const quadro = ora => {
     requestAnimationFrame(quadro);
