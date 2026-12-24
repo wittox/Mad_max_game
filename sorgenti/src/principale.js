@@ -63,7 +63,8 @@ async function avvia() {
   const puoIntero = document.fullscreenEnabled || document.webkitFullscreenEnabled, intero = () => document.fullscreenElement || document.webkitFullscreenElement; let rientro = false;
   const schermo = scelto => { rientro = false; if (!puoIntero || intero() || !(scelto || matchMedia('(pointer: coarse)').matches)) return; const e = document.documentElement; Promise.resolve((e.requestFullscreen || e.webkitRequestFullscreen).call(e)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); };
   const bIntero = () => { $('intero').hidden = !puoIntero || !!intero(); }; bIntero(); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, bIntero); $('intero').onclick = () => { schermo(true); $('chiudi').click(); };
-  cmd.alPannello = a => { menu = a; if (!a) schermo(); }; addEventListener('pointerup', e => { if (rientro && !pausa && !menu && !e.target.closest('button,#pannello')) schermo(); });
+  const fps = []; let nq = 0, tq = 0; const fluido = () => { const e = $('fluido'), m = Math.round(fps.reduce((a, b) => a + b, 0) / fps.length); e.hidden = !fps.length; e.textContent = `Fluidità: ${m} fps` + (sc.scala < .99 ? `, nitidezza ${Math.round(sc.scala * 100)}%` : ''); }; // media degli ultimi 15 secondi di guida
+  cmd.alPannello = a => { menu = a; if (a) fluido(); else schermo(); }; addEventListener('pointerup', e => { if (rientro && !pausa && !menu && !e.target.closest('button,#pannello')) schermo(); });
   $('occhio').onclick = e => { if (e.detail) $('occhio').blur(); tel.dentro = !tel.dentro; tel.subito(); }; // senza fuoco, lo spazio non cambia più visuale per sbaglio
 
   // stato precedente/attuale per disegnare tra un passo di fisica e l'altro
@@ -80,6 +81,7 @@ async function avvia() {
   const quadro = ora => {
     requestAnimationFrame(quadro); const vero = Math.min(.25, (ora - prima) / 1000 || .016); prima = ora; let dt = Math.min(vero, .066); tick++; if (menu) dt = 0;
     if (tick > 20 && !menu && !window.__fermaScala && sc.passo(vero * 1000)) ridim(); // prima del disegno: cambiare misura cancella la tela
+    if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; } }
     fisica.urti.length = 0; let ruv = 0;
     if (dt) { cmd.aggiorna(dt); acc += dt; let n = 0; while (acc >= PASSO && n < 10) { if (pausa) { cmd.gas = cmd.sterzo = 0; cmd.freno = 0; } passo(); acc -= PASSO; n++; for (const o of auto.ruote) if (o.aTerra) ruv = Math.max(ruv, Math.abs(o.velCompr)); } if (n === 10) acc = 0; }
     const st = misto(Math.min(1, acc / PASSO)); if (dt) ag.aggiorna(st, dt, auto);

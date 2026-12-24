@@ -61,7 +61,7 @@ export class Veicolo {
     this.ster = 0; this.gas = 0; this.freno = 0; this.sterzoReale = 0;
     this.burnout = false; this.tRovescia = 0; this.velocita = 0; this.scoppio = 0;
     this.gTrasl = [0, 0, 0]; this.carico = 0; this.gasTenuto = 0; this.accF = 0; this.vPrec = 0;
-    this.ancora = [x, z]; this.tFerma = 0; this.giaQui = false; this.buoni = []; this.tBuono = 0;
+    this.ancora = [x, z]; this.tSu = this.tGiu = this.tSospesa = 0; this.giaQui = false; this.buoni = []; this.tBuono = 0;
     this.leggi();
   }
 
@@ -292,14 +292,15 @@ export class Veicolo {
   /** Incastrata o fuori dalla mappa: torna dove andava bene (nessun tasto in più). */
   libera(dt, com, aTerra, vAv, vAss) {
     const { pos, R } = this, bordo = Math.max(Math.abs(pos[0]), Math.abs(pos[2])), meta = this.mondo.t.meta || 1e9;
-    if (Math.hypot(pos[0] - this.ancora[0], pos[2] - this.ancora[1]) > 3) { this.ancora = [pos[0], pos[2]]; this.tFerma = 0; this.giaQui = false; }
-    else { // appesa con le ruote in aria (bastano 2 secondi), oppure si preme un pedale e non si muove (7 secondi)
-      const spinge = (com.gas > 0.3) !== (com.freno > 0.3), [, , ps, pd] = this.ruote, appesa = vAss < 1 && (aTerra < 2 || (spinge && !ps.aTerra && !pd.aTerra));
-      this.tFerma = Math.max(0, this.tFerma + (appesa ? 3 * dt : !spinge ? -dt : vAss < 1.5 ? dt : 0));
+    if (Math.hypot(pos[0] - this.ancora[0], pos[2] - this.ancora[1]) > 3) { this.ancora = [pos[0], pos[2]]; this.tSu = this.tGiu = this.tSospesa = 0; this.giaQui = false; }
+    else if (vAss < 1.5) { // si preme un pedale e non si va da nessuna parte
+      const su = com.gas > 0.3 && com.freno <= 0.3, giu = com.freno > 0.3 && com.gas <= 0.3, [, , ps, pd] = this.ruote; if (su) this.tSu += dt; if (giu) this.tGiu += dt;
+      this.tSospesa = aTerra < 2 || ((su || giu) && !ps.aTerra && !pd.aTerra) ? this.tSospesa + dt : 0;
     }
     this.tBuono = aTerra === 4 && R[4] > 0.93 && vAv > 4 && bordo < meta - 25 ? this.tBuono + dt : 0;
     if (this.tBuono > 0.7) { this.tBuono = 0; this.buoni.push([pos[0], pos[2], Math.atan2(R[6], R[8])]); if (this.buoni.length > 2) this.buoni.shift(); }
-    if (this.tFerma > 7 || bordo > meta - 4) this.riprendi();
+    // ruote in aria: subito. Provati avanti e indietro: 6 secondi in tutto. Sempre dalla stessa parte: più tardi, magari sta solo spingendo un muro
+    if (this.tSospesa > 2.3 || (Math.min(this.tSu, this.tGiu) > 1.5 && this.tSu + this.tGiu > 6) || Math.max(this.tSu, this.tGiu) > 12 || bordo > meta - 4) this.riprendi();
   }
 
   /** All'ultimo punto buono; se da lì non è più ripartita, sul punto di strada più vicino. */
