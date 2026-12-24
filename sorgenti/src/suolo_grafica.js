@@ -23,7 +23,7 @@ export class SuoloGrafica {
         vec2 g = clamp(position.xz + aPezzo.xy, vec2(0.), vec2(${N - 1}.)); float h = float(texelFetch(uHv, ivec2(g + .5), 0).r) * ${d.altPasso.toExponential(8)} + ${d.altMin.toFixed(5)};
         vec3 transformed = vec3(g.x - ${t.meta}, h - position.y, g.y - ${t.meta}); vP = transformed;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ; uniform vec4 uAutoM; ${GLSL_STRATI} vec3 nMondo; float cava;`)
+        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ, uFermoPos, uFermoX, uFermoZ; uniform vec4 uAutoM, uFermoM; ${GLSL_STRATI} vec3 nMondo; float cava;`)
         .replace('#include <map_fragment>', `
         vec2 mu = (vP.xz + ${t.meta} + .5) / ${N}.; vec4 geo = texture2D(uDatiT, mu); geo.xy = geo.xy * 2. - 1.; vec3 nG = normalize(vec3(geo.x, sqrt(max(.02, 1. - dot(geo.xy, geo.xy))), geo.y)); cava = geo.a * 1.1;
         vec4 su = texture2D(uSup, mu), zo = texture2D(uZona, mu); vec4 w = vec4(su.b, max(0., 1. - su.r - su.b - su.a), su.r, su.a); float dStr = (1. - su.g) * 8.;
@@ -53,7 +53,7 @@ export class SuoloGrafica {
         al /= tot; det /= tot; asf /= tot; al *= mix(zo.rgb * 2., vec3(1.), asf * .8);
         al *= .80 + mac * .42; al = mix(al, al * vec3(1.10, .97, .84), smoothstep(.45, .7, mac) * .6);
         // piste sterrate: fondo battuto e chiaro, due solchi di ruote più impolverati, il mezzo più scuro, il ciglio smosso. Sulla sabbia i solchi sono più scuri
-        float pista = (1. - smoothstep(2.9, 5.2, dStr + (mac - .5) * 3.)) * (1. - asf) * (1. - w.w), solco = exp(-pow((dStr - 1.05) / .46, 2.)) * (.74 + .5 * smoothstep(.35, .6, mac)), mezzo = 1. - smoothstep(.25, .75, dStr), ciglio = smoothstep(3.4, 4.6, dStr) * (1. - smoothstep(5., 6.8, dStr)) * (1. - asf);
+        float pista = (1. - smoothstep(2.9, 5.2, dStr + (mac - .5) * 3.)) * (1. - asf) * (1. - w.w), so = (dStr - 1.05) / .46, solco = exp(-so * so) * (.74 + .5 * smoothstep(.35, .6, mac)), mezzo = 1. - smoothstep(.25, .75, dStr), ciglio = smoothstep(3.4, 4.6, dStr) * (1. - smoothstep(5., 6.8, dStr)) * (1. - asf);
         vec3 terra = al * vec3(1.30, 1.27, 1.20) + .022; terra = mix(terra, al * vec3(1.78, 1.80, 1.76) + .062, clamp(solco, 0., 1.) * .85); terra *= 1. - mezzo * .20; vec3 rena = al * .93; rena *= 1. - .30 * clamp(solco, 0., 1.);
         float ws = w.x / max(.001, w.x + w.y); al = mix(al, mix(terra, rena, ws), pista); al *= 1. - ciglio * .20 * (1. - ws * .6); det *= 1. - pista * (.35 + .4 * clamp(solco, 0., 1.));
         if (sale > .002) { // lago salato: crosta bianca a poligoni, con i bordi rialzati
@@ -62,9 +62,10 @@ export class SuoloGrafica {
           al = mix(al, cs, sale); det = mix(det, b1.xy * (.35 + .65 * vic) + (b2.xy * r) * .8, sale); }
         diffuseColor.rgb = al;
         nMondo = normalize(vec3(nG.x + det.x, nG.y, nG.z + det.y));
-        // ombra morbida sotto la scocca
+        // ombra morbida sotto la scocca del mezzo che si guida e di quello parcheggiato più vicino
         vec3 dA = vP - uAutoPos; vec2 qa = abs(vec2(dot(dA, uAutoX), dot(dA, uAutoZ))) - uAutoM.xy; float oa = length(max(qa, 0.)) + min(max(qa.x, qa.y), 0.);
-        cava *= mix(1., smoothstep(-.35, uAutoM.z, oa) * uAutoM.w + 1. - uAutoM.w, smoothstep(1.0, .15, abs(dA.y)));`)
+        cava *= mix(1., smoothstep(-.35, uAutoM.z, oa) * uAutoM.w + 1. - uAutoM.w, smoothstep(1.0, .15, abs(dA.y)));
+        dA = vP - uFermoPos; if (abs(dA.y) < 1.) { qa = abs(vec2(dot(dA, uFermoX), dot(dA, uFermoZ))) - uFermoM.xy; oa = length(max(qa, 0.)) + min(max(qa.x, qa.y), 0.); cava *= mix(1., smoothstep(-.35, uFermoM.z, oa) * uFermoM.w + 1. - uFermoM.w, smoothstep(1.0, .15, abs(dA.y))); }`)
         .replace('#include <lights_fragment_begin>', () => T.ShaderChunk.lights_fragment_begin.replace('ombraMondo()', 'ombraMondo() * ombraOgg'))
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.95, .80, asf), .66, sale);')
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(nMondo, 0.)).xyz); vec3 nonPerturbedNormal = normal;')

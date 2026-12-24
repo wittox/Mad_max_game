@@ -15,10 +15,11 @@ Deserto aperto di 2 x 2 km: strada spezzata, dune, gola di roccia, montagna, cav
 | Freno | pedale largo | ↓ oppure S |
 | Retromarcia | freno tenuto premuto da fermi | uguale |
 | Burnout | freno e acceleratore insieme, da fermi | uguale |
+| Guardare intorno | trascina il dito dove non ci sono comandi; due dita avvicinano | trascina col mouse; rotella |
 
 In alto a destra: garage (mezzi trovati, indizi per gli altri e mappa), cambio visuale e impostazioni (qualità, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
 
-- I mezzi trovati restano salvati nel browser.
+- I mezzi trovati restano salvati nel browser, e riaprendo la pagina si riparte da dove si era.
 - Se il mezzo resta incastrato o si capovolge, dopo qualche secondo torna da solo in strada.
 - La vibrazione funziona su Android; su iPhone il browser non la permette.
 
@@ -35,7 +36,7 @@ In alto a destra: garage (mezzi trovati, indizi per gli altri e mappa), cambio v
 cd sorgenti
 npm install
 npm run build        # riscrive index.html
-npm test             # guida, cambio, giro di tutte le strade e salti con ogni mezzo, uscita dagli incastri, suoni
+npm test             # guida, cambio, giro di tutte le strade e salti con ogni mezzo, uscita dagli incastri, guida a caso, frenate in curva, salite, suoni
 npm run test:browser # le stesse prove più quelle nel browser (serve Playwright), foto in prove/foto/
 ```
 

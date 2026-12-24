@@ -198,7 +198,7 @@ export default {
     massa: 780, inerzia: [1180, 900, 290], baricentro: [0, .50, -.10], aereo: { cxA: 1.42 },
     assi: [
       { z: 1.25, x: .82, r: .36, largo: .11, inerzia: 1.3, sterza: 1, trazione: 0, freno: 780, molla: 11400, compr: 1090, estens: 1500, barra: 2600, finecorsa: 170000, aderenza: 1.02, attacco: .80, su: .26, giu: .30 },
-      { z: -1.15, x: .86, r: .44, largo: .17, inerzia: 3.0, sterza: 0, trazione: 1, freno: 520, molla: 14800, compr: 1430, estens: 1950, barra: 1500, finecorsa: 210000, aderenza: 1.10, attacco: .90, su: .26, giu: .30 },
+      { z: -1.15, x: .86, r: .44, largo: .17, inerzia: 3.0, sterza: 0, trazione: 1, freno: 520, molla: 14800, compr: 1430, estens: 1950, barra: 1500, finecorsa: 210000, aderenza: 1.25, attacco: .90, su: .26, giu: .30 },
     ],
     ruota: { rilassamento: .30, sensibilitaCarico: .08 },
     motore: { coppia: [[800, 170], [1500, 235], [2500, 295], [3500, 330], [4200, 340], [5000, 328], [5800, 300], [6500, 262], [7000, 215], [7400, 120]], minimo: 900, limite: 7000, inerzia: .13, attrito: [11, .0095] },

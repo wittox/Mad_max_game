@@ -4,6 +4,7 @@ import { SOLE } from './terreno.js';
 
 export const U = { // valori comuni agli shader
   uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 1023.5 }, uZona: { value: null }, uFoschia: { value: 0.00092 }, uTempo: { value: 0 }, uH: { value: null }, uOmbreO: { value: null }, uOmbraDa: { value: 40 }, uInv: { value: new T.Vector2() },
+  uFermoPos: { value: new T.Vector3(0, -9999, 0) }, uFermoX: { value: new T.Vector3(1, 0, 0) }, uFermoZ: { value: new T.Vector3(0, 0, 1) }, uFermoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo parcheggiato più vicino: anche lui ha l'ombra di contatto
   uAutoPos: { value: new T.Vector3() }, uAutoX: { value: new T.Vector3(1, 0, 0) }, uAutoZ: { value: new T.Vector3(0, 0, 1) }, uAutoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo del giocatore: posto, assi, ingombro dell'ombra di contatto
 };
 
@@ -16,7 +17,7 @@ vec3 aria(vec3 d) { // colore della foschia guardando in direzione d (vicino all
 }
 vec3 cielo(vec3 d) {
   float h = max(d.y, 0.), s = clamp(dot(d, uSole), 0., 1.);
-  vec3 z = vec3(.115, .20, .33), m = mix(vec3(.36, .42, .47), vec3(.72, .60, .46), pow(dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5, 2.));
+  vec3 z = vec3(.115, .20, .33); float ver = dot(normalize(d.xz + 1e-5), normalize(uSole.xz)) * .5 + .5; vec3 m = mix(vec3(.36, .42, .47), vec3(.72, .60, .46), ver * ver);
   vec3 c = mix(m, z, 1. - exp(-h * 3.2)); c = mix(aria(d), c, 1. - exp(-h * 9.));
   return c + vec3(1.0, .66, .36) * pow(s, 26.) * .35 * exp(-h * 1.5);
 }`;

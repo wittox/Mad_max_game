@@ -227,6 +227,7 @@ export class Veicolo {
     const rappM = this.marcia > 0 ? C.rapporti[this.marcia - 1] : C.retro, tot = rappM * C.finale;
     const innesto = this.tCambio > 0 ? 0.12 : 1;
     const motrici = this.motrici, nm = motrici.length, fM = this.forteM, rm = this.rm;
+    const sterzaFrena = this.aiuto && Math.abs(this.ster) > 0.08; // dritti le ruote si bloccano come su un'auto vecchia, sterzando no: se no la freccia non farebbe niente
     let coppiaMot = 0;
     for (let k = 0; k < SOTTO; k++) {
       const giri = this.giriRad * RPM;
@@ -268,6 +269,7 @@ export class Veicolo {
         o.omega += T / o.asse.inerzia * h;
         let fr = freno * (this.burnout && !o.ant ? 0 : o.asse.freno);
         if (fermo) fr = P.freni.stazionamento; else if (quasi) fr = P.freni.accompagna;
+        else if (sterzaFrena && o.aTerra && o.slipLong * Math.sign(o.vLong) < -1.1 * o.kp && Math.abs(o.vLong) > 2) fr *= 0.3; // freno e freccia insieme: la ruota torna a girare quel tanto che basta per curvare
         fr += 4;                                         // attrito dei cuscinetti
         const df = fr / o.asse.inerzia * h;
         o.omega = Math.abs(o.omega) <= df ? 0 : o.omega - Math.sign(o.omega) * df;
@@ -336,7 +338,7 @@ export class Veicolo {
     const su = mix(C.salita[0], C.salita[1], tenuto * tenuto * 0.55 + tenuto * 0.45), giu = mix(C.scalata[0], C.scalata[1], t * t);
     const spinta = k => interp(M.coppia, g(k)) * rap[k - 1] * t * C.finale * C.rendimento / (this.rm * this.P.massa);
     const regge = () => t <= 0.2 || g(this.marcia) >= C.salita[1] || this.accF - spinta(this.marcia) + spinta(this.marcia + 1) > -0.05;
-    if (this.marcia < rap.length && g(this.marcia) > su && this.tAttesa <= 0 && vAv > w * this.rm * 0.55 && regge()) {
+    if (this.marcia < rap.length && g(this.marcia) > su && this.tAttesa <= 0 && vAv > w * this.rm * 0.88 && regge()) {
       this.marcia++; this.tCambio = C.tempoCambiata; this.tAttesa = C.attesaMinima; if (t > 0.7) this.scoppio = 1;
     } else if (this.marcia > 1 && g(this.marcia) < giu && g(this.marcia - 1) < C.salita[1] * 0.93 && this.tAttesa <= 0) {
       this.marcia--; this.tCambio = C.tempoCambiata * 0.7; this.tAttesa = C.attesaMinima;

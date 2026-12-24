@@ -21,7 +21,7 @@ export const AUTO = {
 
   ruota: {
     raggio: 0.345, inerzia: 1.7,
-    aderenzaAnt: 1.0, aderenzaPost: 1.05,     // gomme dietro più larghe
+    aderenzaAnt: 1.0, aderenzaPost: 1.18,     // gomme dietro più larghe: in salita e sulla sabbia fanno la differenza
     rilassamento: 0.32,                       // metri percorsi prima che la gomma "morda"
     sensibilitaCarico: 0.09,                  // più carico = un po' meno aderenza relativa
   },

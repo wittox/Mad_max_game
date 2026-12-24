@@ -60,26 +60,31 @@ async function avvia() {
   let tPersa; $('tela').addEventListener('webglcontextlost', () => { clearTimeout(tPersa); tPersa = setTimeout(() => { $('errore').textContent = 'La grafica si è fermata. Ricarica la pagina per ripartire.'; $('errore').hidden = false; }, 4000); });
   $('tela').addEventListener('webglcontextrestored', () => { clearTimeout(tPersa); $('errore').hidden = true; riflesso(); });
 
+  const voci = { [def0.id]: pV }, voceDi = id => voci[id] || (voci[id] = sq.fai('voce', id)); // i campioni di ogni motore, calcolati una volta sola
+
   // il mondo
   const terreno = new Terreno(await pT); segna('terreno', 1); await respiro();
   const fisica = await creaFisica(initJolt, terreno); segna('scena', .2); await respiro();
   const suolo = new SuoloGrafica(terreno, strati, scena), arredo = new Arredo(terreno, strati, tex, scena, fisica); segna('scena', .4); await respiro();
-  const posti = new Posti({ terreno, scena, fisica, tex, squadra: sq, G: await pL, ao: OMBRE, trovati: garage.trovati }); segna('scena', .55); await respiro();
+  const posti = new Posti({ terreno, scena, fisica, tex, squadra: sq, G: await pL, ao: OMBRE, trovati: garage.trovati, prepara: id => { voceDi(id).catch(() => {}); } }); segna('scena', .55); await respiro();
   suolo.ombreOggetti(stampaOmbre(terreno, posti.cose)); fisica.sis.OptimizeBroadPhase(); segna('scena', .7); await respiro();
   const eff = new Effetti(tex.sbuffi, scena, terreno), tel = new Telecamera(cam, terreno, fisica);
   let suono = MUTO; try { suono = new Suono(imp.volume); } catch (e) { console.warn('senza audio:', e); } suono.carica(await pS); segna('suoni', 1);
 
   // il mezzo che si guida
-  let def, auto, ag, A, B; const voci = { [def0.id]: pV }, foto = () => ({ pos: [...auto.pos], quat: [...auto.quat], lung: auto.ruote.map(o => o.lung), angoli: auto.ruote.map(o => o.angolo), sterzi: auto.ruote.map(o => o.sterzo), sterzo: auto.sterzoReale });
-  const voce = async id => { try { const S = await (voci[id] || (voci[id] = sq.fai('voce', id))); if (def.id === id) suono.mezzo(id, S); } catch (e) { console.warn('motore senza voce:', id, e); } };
+  let def, auto, ag, A, B; const foto = () => ({ pos: [...auto.pos], quat: [...auto.quat], lung: auto.ruote.map(o => o.lung), angoli: auto.ruote.map(o => o.angolo), sterzi: auto.ruote.map(o => o.sterzo), sterzo: auto.sterzoReale });
+  const voce = async id => { try { const S = await voceDi(id); if (def.id === id) suono.mezzo(id, S); } catch (e) { console.warn('motore senza voce:', id, e); } };
   const monta = (d, x, z, rotta, pronto) => { // pronto: il modello già costruito, se era parcheggiato
     if (auto) { auto.elimina(); ag.elimina(); } def = d; auto = new Veicolo(fisica, d.P, x, z, rotta); auto.aiuto = imp.aiuto; ag = pronto || new MezzoGrafica(d, tex, OMBRE[d.id] || null, scena); ag.g.visible = true;
     for (let i = 0; i < 90; i++) { auto.passo(PASSO, { sterzo: 0, gas: 0, freno: 1 }); fisica.avanza(PASSO); auto.marcia = 1; auto.tRetro = 0; } auto.leggi(); A = B = foto(); // si assesta sulle molle
     tel.mezzo(d); eff.mezzo(d); voce(d.id);
   };
-  def0._g = await pM; const P0 = terreno.percorso[8]; monta(def0, P0.x, P0.z, Math.atan2(P0.tx, P0.tz)); segna('scena', .85); await respiro();
+  // dal garage si riparte dalla strada più vicina, lontano da costruzioni e relitti: un camion non entra dove entra un'auto
+  const libero = (x, z) => { let m = 1e9, r = terreno.percorso[8]; for (const q of terreno.punti) { const d = Math.hypot(q.x - x, q.z - z); if (d < m && !terreno.posti.some(p => Math.hypot(q.x - p.x, q.z - p.z) < p.raggio + 8) && !terreno.oggetti.some(o => Math.hypot(q.x - o.x, q.z - o.z) < 13)) { m = d; r = q; } } return r; };
+  const riparti = (d, x, z, r) => { const q = libero(x, z), a = Math.atan2(q.tx, q.tz); monta(d, q.x, q.z, Math.cos(a - r) < 0 ? a + Math.PI : a); };
+  def0._g = await pM; if (garage.posto) monta(def0, ...garage.posto); else { const P0 = terreno.percorso[8]; monta(def0, P0.x, P0.z, Math.atan2(P0.tx, P0.tz)); } if (garage.dentro) { tel.dentro = true; tel.subito(); } segna('scena', .85); await respiro();
 
-  const sc = new ScalaAuto(); let Q = Q0, larg = 0, alt = 0; const ridim = () => { misuraPalco(); larg = palco.larg; alt = palco.alt; ren.setPixelRatio(Math.min(devicePixelRatio, Q.px) * sc.scala); ren.setSize(larg, alt, false); ren.getDrawingBufferSize(U.uInv.value); U.uInv.value.set(1 / U.uInv.value.x, 1 / U.uInv.value.y); cam.aspect = larg / alt; cam.updateProjectionMatrix(); };
+  const sc = new ScalaAuto(); let Q = Q0, larg = 0, alt = 0, ridisegna = true; const ridim = () => { misuraPalco(); larg = palco.larg; alt = palco.alt; ren.setPixelRatio(Math.min(devicePixelRatio, Q.px) * sc.scala); ren.setSize(larg, alt, false); ren.getDrawingBufferSize(U.uInv.value); U.uInv.value.set(1 / U.uInv.value.x, 1 / U.uInv.value.y); cam.aspect = larg / alt; cam.updateProjectionMatrix(); ridisegna = true; };
   const qual = () => { Q = QUAL[imp.qualita]; sole.shadow.mapSize.set(Q.ombra, Q.ombra); if (sole.shadow.map) { sole.shadow.map.dispose(); sole.shadow.map = null; } const A = Q.area, c = sole.shadow.camera; c.left = c.bottom = -A; c.right = c.top = A; c.near = 1; c.far = 260; c.updateProjectionMatrix(); sole.shadow.bias = -.0004; sole.shadow.normalBias = .08; sole.shadow.radius = 2; U.uOmbraDa.value = A * .8; suolo.dett = Q.dett; eff.p.max = Q.part; eff.q = Q.pq; sc.azzera(); ridim(); };
   qual(); addEventListener('resize', ridim); addEventListener('orientationchange', () => { for (const t of [120, 400, 900]) setTimeout(() => { if (innerWidth !== (palco.girato ? alt : larg) || innerHeight !== (palco.girato ? larg : alt)) dispatchEvent(new Event('resize')); }, t); }); // iOS a volte dà le misure nuove in ritardo
   const cmd = new Comandi(imp, i => { suono.volume(i.volume); auto.aiuto = i.aiuto; if (QUAL[i.qualita] !== Q) qual(); $('nota').hidden = QUAL[i.qualita].aa === Q0.aa && QUAL[i.qualita].tex === Q0.tex; }); let pausa = true, menu = false;
@@ -87,37 +92,42 @@ async function avvia() {
   const puoIntero = document.fullscreenEnabled || document.webkitFullscreenEnabled, intero = () => document.fullscreenElement || document.webkitFullscreenElement; let rientro = false;
   const schermo = scelto => { rientro = false; if (!puoIntero || intero() || !(scelto || matchMedia('(pointer: coarse)').matches)) return; const e = document.documentElement; Promise.resolve((e.requestFullscreen || e.webkitRequestFullscreen).call(e)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); };
   const bIntero = () => { $('intero').hidden = !puoIntero || !!intero(); }; bIntero(); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, bIntero); $('intero').onclick = () => { schermo(true); $('chiudi').click(); };
-  const fps = []; let nq = 0, tq = 0; const fluido = () => { const e = $('fluido'), m = Math.round(fps.reduce((a, b) => a + b, 0) / fps.length); e.hidden = !fps.length; e.textContent = `Fluidità: ${m} fps` + (sc.scala < .99 ? `, nitidezza ${Math.round(sc.scala * 100)}%` : ''); }; // media degli ultimi 15 secondi di guida
+  // lo schermo resta acceso finché si gioca; dopo due minuti che nessuno tocca niente può spegnersi
+  let veglia = null, quieto = 0; const sveglia = () => { if (veglia || !navigator.wakeLock) return; veglia = {}; navigator.wakeLock.request('screen').then(w => { veglia = w; w.addEventListener('release', () => { veglia = null; }); }).catch(() => {}); }; // se il telefono dice di no non si insiste
+  const fps = []; let nq = 0, tq = 0, guardato = false, tiene = false; const fluido = () => { const e = $('fluido'), m = Math.round(fps.reduce((a, b) => a + b, 0) / fps.length); e.hidden = !fps.length; e.textContent = `Fluidità: ${m} fps` + (sc.scala < .99 ? `, nitidezza ${Math.round(sc.scala * 100)}%` : ''); }; // media degli ultimi 15 secondi di guida
   cmd.alPannello = a => { menu = a; if (a) fluido(); else schermo(); }; addEventListener('pointerup', e => { if (rientro && !pausa && !menu && !e.target.closest('button,#pannello,#garage')) schermo(); });
   $('occhio').onclick = e => { if (e.detail) $('occhio').blur(); tel.dentro = !tel.dentro; tel.subito(); }; // senza fuoco, lo spazio non cambia più visuale per sbaglio
 
   // cambio di mezzo: si scurisce, si sale, si schiarisce. t: secondi, fai: cosa succede al buio
-  const GIU = .28, SU = .6; let sfuma = null; const buio = fai => { if (!sfuma || sfuma.fatto) sfuma = { t: 0, fai }; }, scritta = (grande, piccola, ms = 3600) => { const e = $('titolo'); e.children[0].textContent = grande; e.children[1].textContent = piccola || ''; e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none', offset: .10 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }); };
-  const trova = p => { p.preso = true; buio(() => { const g = p.graf; p.graf = null; garage.usa(p.mezzo); monta(p.def, p.x, p.z, p.rot, g); scritta(p.def.nome, garage.trovati.size === MEZZI.length ? 'Li hai trovati tutti' : `Trovati ${garage.conto}`); suono.uno('trovato', .8); if (imp.vibra && navigator.vibrate) try { navigator.vibrate([40, 60, 90]); } catch { /* non permesso */ } }); };
-  // dal garage si riparte dalla strada più vicina, lontano da costruzioni e relitti: un camion non entra dove entra un'auto
-  const libero = (x, z) => { let m = 1e9, r = terreno.percorso[8]; for (const q of terreno.punti) { const d = Math.hypot(q.x - x, q.z - z); if (d < m && !terreno.posti.some(p => Math.hypot(q.x - p.x, q.z - p.z) < p.raggio + 8) && !terreno.oggetti.some(o => Math.hypot(q.x - o.x, q.z - o.z) < 13)) { m = d; r = q; } } return r; };
-  const scegli = async id => { const d = mezzo(id); try { if (!d._g) d._g = await sq.fai('mezzo', id); await (voci[id] || (voci[id] = sq.fai('voce', id))); } catch (e) { console.warn(e); } buio(() => { const [x, z, r] = dove(), q = libero(x, z), a = Math.atan2(q.tx, q.tz); garage.usa(id); monta(d, q.x, q.z, Math.cos(a - r) < 0 ? a + Math.PI : a); scritta(d.nome, '', 1900); }); };
-  const dove = () => [auto.pos[0], auto.pos[2], Math.atan2(auto.R[6], auto.R[8])]; garage.dove = dove; garage.pannello({ immagini: RITRATTI, terreno, alScegli: scegli, alPannello: a => { menu = a; cmd.lascia(); if (!a) schermo(); } });
+  const GIU = .28, SU = .6; let sfuma = null; const buio = fai => { if (!sfuma || sfuma.fatto) sfuma = { t: 0, fai }; else { const prima = sfuma.fai; sfuma.fai = () => { prima(); fai(); }; } }, scritta = (grande, piccola, ms = 3600) => { const e = $('titolo'); e.children[0].textContent = grande; e.children[1].textContent = piccola || ''; e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'none', offset: .10 }, { opacity: 1, offset: .82 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }); };
+  let fermi = 0; const trova = p => { p.preso = true; scelta++; buio(() => { const g = p.graf; p.graf = null; garage.usa(p.mezzo); monta(p.def, p.x, p.z, p.rot, g); scritta(p.def.nome, garage.trovati.size === MEZZI.length ? 'Li hai trovati tutti' : `Trovati ${garage.conto}`); suono.uno('trovato', .8); tel.presenta(8); fermi = 2.4; if (imp.vibra && navigator.vibrate) try { navigator.vibrate([40, 60, 90]); } catch { /* non permesso */ } }); };
+  // si aspetta con il garage aperto, e conta solo l'ultima scelta: chiudendo il garage, o trovando un mezzo, si annulla
+  let scelta = 0; const scegli = async id => { const n = ++scelta, d = mezzo(id); if (id === def.id) return; voceDi(id).catch(() => {}); try { if (!d._g) d._g = await sq.fai('mezzo', id); } catch (e) { console.warn(e); } if (n !== scelta) return; garage.chiudi(); buio(() => { garage.usa(id); riparti(d, ...dove()); scritta(d.nome, '', 1900); tel.presenta(4.5); }); };
+  const dove = () => [auto.pos[0], auto.pos[2], Math.atan2(auto.R[6], auto.R[8])]; garage.dove = dove; garage.pannello({ immagini: RITRATTI, terreno, alScegli: scegli, alPannello: a => { menu = a; cmd.lascia(); if (!a) { scelta++; schermo(); } } });
 
   // stato precedente/attuale per disegnare tra un passo di fisica e l'altro
   const qa = new T.Quaternion(), qb = new T.Quaternion(), L = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t); const misto = t => { qa.set(...A.quat); qb.set(...B.quat); qa.slerp(qb, t); return { pos: L(A.pos, B.pos, t), quat: qa.toArray(), lung: L(A.lung, B.lung, t), angoli: L(A.angoli, B.angoli, t), sterzi: L(A.sterzi, B.sterzi, t), sterzo: A.sterzo + (B.sterzo - A.sterzo) * t }; };
   let tVib = 0; const vibra = (ms, t) => { if (imp.vibra && navigator.vibrate && t > tVib) { try { navigator.vibrate(ms); } catch { /* non permesso */ } tVib = t + ms + 70; } };
   const passo = () => {
-    const n = auto.nRiprese; auto.passo(PASSO, cmd); fisica.avanza(PASSO); A = B; auto.leggi(); B = foto(); if (auto.nRiprese === n) return;
+    const n = auto.nRiprese; auto.passo(PASSO, fermi > 0 ? FERMI : cmd); fisica.avanza(PASSO); A = B; auto.leggi(); B = foto(); if (auto.nRiprese === n) return;
     A = B; tel.subito(); if (!sfuma || sfuma.fatto) sfuma = { t: GIU, fatto: true }; // rimessa in strada: stacco netto con una breve dissolvenza
   };
 
+  const FERMI = { sterzo: 0, gas: 0, freno: 1 }, DITO = matchMedia('(pointer: coarse)').matches;
   const FERMA = { giri: 800, gasEff: 0, kmh: 0, scoppio: 0, spinta: 0, Fz0: 1, ruote: [] }; let prima = 0, acc = 0, tick = 0, vMostr = -1; const lente = new T.Vector3(), ox = new T.Vector3(0, 1, 0).cross(sD).normalize(), oy = sD.clone().cross(ox);
   const quadro = ora => {
-    requestAnimationFrame(quadro); const vero = Math.min(.25, (ora - prima) / 1000 || .016); prima = ora; let dt = Math.min(vero, .066); tick++; if (menu) dt = 0;
+    requestAnimationFrame(quadro);
+    // sui telefoni a 120 Hz si disegna un quadro sì e uno no: 60 bastano, e la batteria ringrazia. Con un pannello aperto non si muove niente: ne bastano dieci
+    if (ora - prima < (menu && !sfuma && !ridisegna ? 90 : DITO ? 10 : 0)) return; ridisegna = false; const vero = Math.min(.25, (ora - prima) / 1000 || .016); prima = ora; let dt = Math.min(vero, .066); tick++; if (menu) dt = 0;
     if (tick > 20 && !menu && !window.__fermaScala && sc.passo(vero * 1000)) ridim(); // prima del disegno: cambiare misura cancella la tela
-    if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; } }
+    if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; quieto = cmd.gas || cmd.freno || cmd.sterzo || cmd.tiene || auto.kmh > 3 ? 0 : quieto + 1; if (quieto < 120) sveglia(); else if (veglia && veglia.release) veglia.release().catch(() => {}); } }
     if (sfuma) { sfuma.t += Math.min(vero, .05); if (sfuma.t >= GIU && !sfuma.fatto) { sfuma.fatto = true; sfuma.fai(); acc = 0; } const o = sfuma.t < GIU ? sfuma.t / GIU : 1 - (sfuma.t - GIU) / SU; $('velo').style.opacity = Math.max(0, o); if (o <= 0) sfuma = null; }
     fisica.urti.length = 0; let ruv = 0;
     if (dt) { cmd.aggiorna(dt); acc += dt; let n = 0; while (acc >= PASSO && n < 10) { if (pausa) { cmd.gas = cmd.sterzo = 0; cmd.freno = 0; } passo(); acc -= PASSO; n++; for (const o of auto.ruote) if (o.aTerra) ruv = Math.max(ruv, Math.abs(o.velCompr)); } if (n === 10) acc = 0; }
     const st = misto(Math.min(1, acc / PASSO)); if (dt) ag.aggiorna(st, dt, auto);
     let col = 0; for (const u of fisica.urti) col = Math.max(col, u.vn * .13); let picco = 0, bloc = false; for (const o of auto.ruote) { picco = Math.max(picco, o.colpo); if (o.bloccata) bloc = true; }
     if (!dt) { /* pannello aperto: niente vibrazione */ } else if (col > .16) vibra(Math.min(90, 20 + col * 70), ora); else if (picco > .55) vibra(Math.min(34, 8 + picco * 12), ora); else if (bloc) vibra(14, ora);
+    if (dt) { const o = cmd.sguardo(); if (o.x || o.y || o.z !== 1) { tel.guarda(o.x, o.y, o.z); guardato = true; } tel.tieni(cmd.tiene); if (cmd.tiene !== tiene) document.body.classList.toggle('gira', tiene = cmd.tiene); if (fermi > 0) fermi -= dt; else if (cmd.gas > .05 || cmd.freno > .05 || cmd.sterzo) tel.smetti(); }
     if (dt) { tel.aggiorna(dt, ag.g, auto, Math.min(1, col + Math.max(0, ruv - .35) * .24 * Math.min(1, auto.kmh / 40))); suono.aggiorna(dt, auto, fisica.urti, tel.dentro, pausa); eff.aggiorna(dt, auto, cam, fisica.urti); U.uTempo.value += dt; } else { FERMA.giri = auto.P.motore.minimo; suono.aggiorna(vero, FERMA, [], tel.dentro, pausa); } // con un pannello aperto resta solo il motore al minimo
     // la finestra delle ombre segue l'auto a scatti di un punto esatto della mappa d'ombra: così i bordi non tremano
     const a = Q.area, d = cam.getWorldDirection(lente), punto = 2 * a / Q.ombra, m = sole.target.position; m.set(ag.g.position.x + d.x * a * .55, ag.g.position.y, ag.g.position.z + d.z * a * .55);
@@ -128,9 +138,11 @@ async function avvia() {
   };
   ren.compile(scena, cam); segna('scena', 1); await respiro(); requestAnimationFrame(quadro); sq.congeda();
   if (!matchMedia('(pointer: coarse)').matches) $('tocca').innerHTML = 'Premi un tasto per partire<small>Si guida con le frecce della tastiera</small>';
-  $('avvio').classList.add('pronto'); const parti = () => { if (!pausa) return; pausa = false; suono.attiva(); $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 700); document.body.classList.add('gioca'); schermo(); if (garage.trovati.size === 1 && MEZZI.length > 1) setTimeout(() => { if (garage.trovati.size === 1) scritta('Segui il fumo rosso', `Ci sono ${MEZZI.length - 1} mezzi da trovare`, 5200); }, 900); };
+  $('avvio').classList.add('pronto'); const parti = () => { if (!pausa) return; pausa = false; suono.attiva(); $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 700); document.body.classList.add('gioca'); schermo(); if (garage.trovati.size === 1 && MEZZI.length > 1) setTimeout(() => { if (garage.trovati.size === 1) scritta('Segui il fumo rosso', `Ci sono ${MEZZI.length - 1} mezzi da trovare`, 5200); }, 900);
+    setTimeout(() => { if (guardato || garage.visto || menu) return; garage.visto = true; garage.salva(); scritta('Guardati intorno', DITO ? 'Trascina il dito dove non ci sono comandi' : 'Trascina con il mouse', 5200); }, garage.trovati.size === 1 ? 9000 : 1500); };
   $('avvio').addEventListener('click', parti); addEventListener('keydown', parti, { once: true }); for (const n of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(n, () => { if (!pausa) suono.attiva(); }); // iOS riaccende l'audio solo quando il dito si alza
-  document.addEventListener('visibilitychange', () => { if (document.hidden) suono.c.suspend().catch(() => {}); else if (!pausa) { suono.attiva(); rientro = true; } });
+  const ricorda = () => { if (!pausa) garage.segna(auto.buoni[auto.buoni.length - 1] || dove(), tel.mostra > 0 ? tel.eraDentro : tel.dentro); }; addEventListener('pagehide', ricorda); // la prossima volta si riparte da qui
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ricorda(); suono.c.suspend().catch(() => {}); } else if (!pausa) { suono.attiva(); rientro = true; } });
   window.__gioco = { get auto() { return auto; }, get ag() { return ag; }, get def() { return def; }, fisica, terreno, cam, tel, ren, cmd, eff, scena, suono, posti, garage, scegli, monta: (id, x, z, r) => monta(mezzo(id), x, z, r), stato: () => ({ mezzo: def.id, kmh: auto.kmh, pos: [...auto.pos], giri: auto.giri, marcia: auto.marcia, gas: cmd.gas, freno: cmd.freno, sterzo: cmd.sterzo, ms: sc.media, scala: sc.scala, tri: ren.info.render.triangles, draw: ren.info.render.calls, part: eff.p.vivi.length }) };
 }
 avvia().catch(e => { console.error(e); const m = $('errore'); m.hidden = false; m.textContent = /webgl/i.test(String(e)) ? 'Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.' : 'Il gioco non è partito: ' + (e && e.message || e); });

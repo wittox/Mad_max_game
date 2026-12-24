@@ -300,9 +300,10 @@ function gomme(M) {
   const r = caso(91), pila = (x, z, n, k = .43) => { for (let i = 0; i < n; i++) pneumatico(M, [x + (r() - .5) * .16, .125 + i * .245, z + (r() - .5) * .16], V.n([(r() - .5) * .07, 1, (r() - .5) * .07]), k * (.93 + .12 * r()), .125, { seg: 12, nero: .028 + .03 * r(), coperto: i < n - 1 }); };
   pila(7.4, -7.2, 5); pila(8.25, -7.75, 4); pila(7.55, -8.15, 2); pneumatico(M, [8.0, .44, -6.62], V.n([.25, .28, 1]), .44, .13, { seg: 12 }); pila(-9.9, -5.2, 3, .46); pneumatico(M, [-9.2, .13, -4.5], [0, 1, .05], .45, .13, { seg: 12 });
   // mezzi sepolti ai lati dell'ingresso, uno sì e uno no dipinti di bianco
-  for (const [x, z, a, b, k] of SEPOLTE) pneumatico(M, [x, .02 - .07 * r(), z], [Math.cos(a), b, Math.sin(a)], .50, .14, { seg: 7, da: -.06, a: -3.08, nero: k % 2 ? .30 : .035 });
+  for (const [x, z, a, b, k, giu] of SEPOLTE) pneumatico(M, [x, .02 - .07 * r() - giu, z], [Math.cos(a), b, Math.sin(a)], .50, .14, { seg: 7, da: -.06, a: -3.08, nero: k % 2 ? .30 : .035 });
 }
-const SEPOLTE = (() => { const r = caso(92), o = []; for (const s of [1, -1]) for (let k = 0; k < 6; k++) if (s < 0 || k !== 3) o.push([s * (5.5 + .25 * (r() - .5)), 9.6 + k * 3.1, .5 * (r() - .5), .12 * (r() - .5), k]); return o; })();
+// giu: quanto scende il terreno verso la strada sotto ognuno, se no restano sospesi
+const SEPOLTE = (() => { const r = caso(92), o = [], GIU = { 1: [.04, .16, .30, 0, .37, .27], '-1': [.34, .41, .48, .55, .58, .56] }; for (const s of [1, -1]) for (let k = 0; k < 6; k++) if (s < 0 || k !== 3) o.push([s * (5.5 + .25 * (r() - .5)), 9.6 + k * 3.1, .5 * (r() - .5), .12 * (r() - .5), k, GIU[s][k]]); return o; })();
 function fusti(M) {
   const f = (p, col, op = {}, asse = [0, 1, 0]) => { M.vernice(col, op.rug ?? .34); bidone(M, p, asse, .29, .88, op); }, BLU = [.09, .15, .20];
   // due bracieri accesi all'ingresso, con i buchi per l'aria
@@ -367,7 +368,7 @@ function solidi() {
     ...sposta([-2.6, 0, -16.6], -.16, [[-3.85, 3.85].flatMap(x => [[1.5, -.6], [1.34, 1.6], [.95, 2.88], [.38, 3.26]].flatMap(([z, y]) => [[x, y, z], [x, y, -z]]))]), sposta([-7.6, 0, -14.6], 0, [[...blocco([0, -.4, 0], [1.03, .05, 1.03]).slice(0, 8), ...specchio([.64, 3.3, .64], [.64, 3.3, -.64])]])[0], tronco([-7.6, 3.3, -14.6], [-7.6, 5.0, -14.6], .94, .94, 8),
     // gomme, fusti, il benzinaio, il palo delle bandierine
     ...[[7.4, -7.2, 1.24, .46], [8.25, -7.75, .99, .46], [7.55, -8.15, .5, .46], [-9.9, -5.2, .75, .5], [-9.2, -4.5, .26, .46], [6.1, 7.4, .9, .31], [-6.1, 7.4, .9, .31], [-6.3, -12.9, .88, .31], [10.35, -5.05, .88, .62]].map(([x, z, h, q]) => tronco([x, -.05, z], [x, h, z], q, q, 6)),
-    ...SEPOLTE.map(([x, z, a]) => [.13, -.13].flatMap(h => [0, .8, 1.57, 2.34, 3.14].map(t => [x + h * Math.cos(a) - Math.cos(t) * .49 * Math.sin(a), Math.sin(t) * .49 - .04, z + h * Math.sin(a) + Math.cos(t) * .49 * Math.cos(a)]))),
+    ...SEPOLTE.map(([x, z, a, , , giu]) => [.13, -.13].flatMap(h => [0, .8, 1.57, 2.34, 3.14].map(t => [x + h * Math.cos(a) - Math.cos(t) * .49 * Math.sin(a), Math.sin(t) * .49 - .04 - giu, z + h * Math.sin(a) + Math.cos(t) * .49 * Math.cos(a)]))),
     blocco([-7.32, .36, -5.25], [.72, .42, .42], .3), tronco([2.2, .29, -13.97], [3.0, .29, -14.23], .31, .31, 6), tronco([6.75, -.1, 11.4], [6.75, 2.5, 11.4], .5, .3, 5), tronco([8.5, -1, 23.6], [8.28, 4.9, 23.15], .09, .09, 4),
   ];
 }

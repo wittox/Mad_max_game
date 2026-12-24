@@ -14,7 +14,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1a110b;color:var(--ch
 #palco{position:fixed;left:0;top:0;width:var(--L,100vw);height:var(--A,100vh);overflow:hidden}
 .girato #palco{transform-origin:0 0;transform:translateX(var(--A)) rotate(90deg)}
 .girato{--sx:env(safe-area-inset-top,0px);--dx:env(safe-area-inset-bottom,0px);--su:env(safe-area-inset-right,0px);--giu:env(safe-area-inset-left,0px)}
-#tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}.gioca #tela{cursor:grab}.gioca.gira #tela{cursor:grabbing}
 #velo{position:fixed;inset:0;pointer-events:none;background:#1a110b;opacity:0}
 #comandi,#alto,#cruscotto{opacity:0;transition:opacity .5s}
 .gioca #comandi,.gioca #alto,.gioca #cruscotto{opacity:1}
@@ -30,11 +30,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1a110b;color:var(--ch
 #alto{position:fixed;top:calc(8px + var(--su));right:calc(10px + var(--dx));display:flex;gap:6px}
 #alto button{width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:rgba(22,14,9,.42);color:var(--chiaro);cursor:pointer;touch-action:manipulation}
 #alto svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#cruscotto{position:fixed;left:50%;bottom:calc(10px + var(--giu));transform:translateX(-50%);pointer-events:none;text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.65);font-variant-numeric:tabular-nums}
-#vel{font-size:min(46px,calc(var(--A,100vh)*.135));font-weight:600;line-height:.9;letter-spacing:-.01em}#cruscotto small{display:block;font-size:13px;opacity:.75;margin-top:3px}
+#cruscotto{position:fixed;left:50%;bottom:calc(10px + var(--giu));transform:translateX(-50%);pointer-events:none;text-align:center;text-shadow:0 0 2px rgba(20,11,6,.95),0 1px 3px rgba(20,11,6,.85),0 1px 10px rgba(20,11,6,.6);font-variant-numeric:tabular-nums}
+#vel{font-size:min(46px,calc(var(--A,100vh)*.135));font-weight:600;line-height:.9;letter-spacing:-.01em}#cruscotto small{display:block;font-size:13px;margin-top:3px}
 #avvio{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#1a110b;transition:opacity .6s,background 1s;z-index:5;cursor:pointer}
 #avvio.pronto{background:linear-gradient(rgba(20,11,6,.30),rgba(20,11,6,.62))}#avvio.via{opacity:0;pointer-events:none}
-#titolo{position:fixed;left:0;right:0;top:calc(var(--su) + var(--A,100vh)*.17);text-align:center;pointer-events:none;opacity:0;text-shadow:0 2px 18px rgba(0,0,0,.75)}#titolo b{display:block;font-size:clamp(44px,calc(var(--A,100vh)*.17),120px);font-weight:700;letter-spacing:-.02em;line-height:.9;color:#f0cf9f}#titolo small{display:block;margin-top:8px;font-size:21px}
+#titolo{position:fixed;left:0;right:0;top:calc(var(--su) + var(--A,100vh)*.17);text-align:center;pointer-events:none;opacity:0;text-shadow:0 2px 18px rgba(0,0,0,.75)}#titolo b{display:block;font-size:clamp(44px,calc(var(--A,100vh)*.17),120px);font-weight:700;letter-spacing:-.02em;line-height:.9;color:#f0cf9f}#titolo small{display:block;margin-top:8px;font-size:21px;text-shadow:0 0 2px rgba(20,11,6,.9),0 1px 5px rgba(20,11,6,.85),0 2px 14px rgba(20,11,6,.6)}
 h1{margin:0;font-size:clamp(54px,calc(var(--A,100vh)*.17),132px);font-weight:700;letter-spacing:-.02em;line-height:.9;color:#e7c79a;text-shadow:0 2px 22px rgba(0,0,0,.5)}
 #carico{width:min(calc(var(--L,100vw)*.46),260px);height:3px;margin-top:22px;background:rgba(234,217,184,.18)}#barra{height:100%;background:var(--ruggine);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s}
 #tocca{display:none;margin-top:18px;font-size:22px;text-align:center}#tocca small{display:block;margin-top:6px;font-size:16px;opacity:.75}.nota{font-size:15px;opacity:.75;line-height:1.5}.pronto #tocca{display:block}.pronto #carico{display:none}
@@ -48,9 +48,9 @@ h1{margin:0;font-size:clamp(54px,calc(var(--A,100vh)*.17),132px);font-weight:700
 #garage section{flex:1;min-width:0;display:flex;flex-direction:column}#garage header{flex:none;display:flex;align-items:center;gap:12px;min-height:44px;padding-bottom:8px}#garage header b{font-size:28px;font-weight:700;color:#e7c79a}#conto{opacity:.75}#esci{margin-left:auto;font:inherit;color:#fff;background:var(--ruggine);border:0;border-radius:9px;padding:9px 16px;cursor:pointer}
 #mezzi{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(136px,calc((100% - 30px)/4))),1fr));gap:10px;align-content:start}
 #mezzi button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;font:inherit;color:inherit;text-align:left;padding:4px 10px 9px;border:2px solid transparent;border-radius:12px;background:rgba(234,217,184,.09);cursor:pointer;min-width:0}#mezzi img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain}#mezzi b{display:block;font-size:20px;line-height:1.1}#mezzi small{display:block;font-size:14px;line-height:1.25;opacity:.75;min-height:1.25em}
-#mezzi button[aria-pressed=true]{border-color:var(--ruggine);background:rgba(196,98,45,.22)}#mezzi .ignoto{cursor:default}#mezzi .ignoto img{filter:brightness(0);opacity:.55}
+#mezzi button[aria-pressed=true]{border-color:var(--ruggine);background:rgba(196,98,45,.22)}#mezzi .arriva{animation:batte 1s infinite alternate}@keyframes batte{to{background:rgba(196,98,45,.5)}}#mezzi .ignoto{cursor:default}#mezzi .ignoto img{filter:brightness(0);opacity:.55}
 /* sul telefono: quattro per riga, così si vedono tutti senza scorrere */
-.basso #mezzi{grid-template-columns:repeat(auto-fill,minmax(min(100%,max(98px,calc((100% - 24px)/4))),1fr));gap:8px}.basso #mezzi button{padding:3px 8px 7px}.basso #mezzi b{font-size:15.5px;letter-spacing:-.01em}.basso #mezzi small{font-size:13px;line-height:1.2}
+.basso #garage figure{width:min(calc(var(--A,100vh) - 24px - var(--su) - var(--giu)),calc(var(--L,100vw)*.34))}.basso #mezzi{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.basso #mezzi button{padding:3px 8px 7px}.basso #mezzi b{font-size:15.5px;letter-spacing:-.01em}.basso #mezzi small{font-size:13px;line-height:1.2}
 button:focus-visible,input:focus-visible{outline:2px solid var(--chiaro);outline-offset:2px}
 #errore{position:fixed;inset:auto 0 0;padding:16px 20px;background:#7c2616;z-index:9;font-size:18px;user-select:text;-webkit-user-select:text}#errore[hidden]{display:none}
 .girato #pannello input[type=range]{transform:rotate(0deg)}/* senza, nella vista girata il cursore non segue il dito */

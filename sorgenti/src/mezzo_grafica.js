@@ -164,5 +164,6 @@ export class MezzoGrafica {
     if (this.fiamme) { this.fc = v.scoppio > 0 ? 1 : Math.max(0, this.fc - dt * 5.5); const g = Math.max(0, Math.min(1, (v.gasEff - .72) / .25)) * Math.min(1, v.giri / this.P.motore.limite * 1.15); this.fg += (g - this.fg) * Math.min(1, dt * 9); this.fiamme.userData.uF.set(this.fc, Math.min(1, Math.max(this.fg, this.fc)), v.spinta || 0); }
     U.uAutoPos.value.copy(this.g.position); U.uAutoX.value.set(1, 0, 0).applyQuaternion(this.g.quaternion); U.uAutoZ.value.set(0, 0, 1).applyQuaternion(this.g.quaternion); const m = this.def.ombra || [.62, 2.0]; U.uAutoM.value.set(m[0], m[1], m[2] ?? .62, m[3] ?? .82);
   }
-  elimina() { this.scena.remove(this.g); this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+  /** La memoria si libera un po' dopo: così il mezzo nuovo riusa i programmi grafici del vecchio, invece di farli ricompilare tutti sul nero */
+  elimina() { this.scena.remove(this.g); setTimeout(() => this.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }), 2500); }
 }

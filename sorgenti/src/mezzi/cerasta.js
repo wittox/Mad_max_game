@@ -228,8 +228,8 @@ export default {
     ruota: { rilassamento: .32, sensibilitaCarico: .09 },
     motore: { coppia: [[600, 390], [1000, 490], [1600, 565], [2400, 625], [3200, 650], [4000, 632], [4800, 590], [5400, 535], [6000, 440], [6400, 330]], minimo: 800, limite: 6200, inerzia: .28, attrito: [18, .0150] },
     cambio: { rapporti: [1.95, 1.36, 1.0], retro: -1.9, finale: 2.8, rendimento: .86, tempoCambiata: .30, attesaMinima: .9, salita: [2600, 5800], scalata: [1300, 3500], convertitore: { capacita: .0082, moltiplica: 1.75, blocco: 14 }, differenziale: { precarico: 110, rigidezza: 70, massimo: 1200 } },
-    freni: { stazionamento: 900, accompagna: 330 }, sterzo: { angoloMax: 24, margine: 1.12, andata: 3.4, andataVeloce: 2.3, ritorno: 5, autoallineamento: .62 },
-    aiuto: { imbardata: 9000, tagliaGas: .62, slipMax: 2.6, massimo: 9500 },
+    freni: { stazionamento: 900, accompagna: 330 }, sterzo: { angoloMax: 24, margine: 1.02, andata: 3.4, andataVeloce: 1.6, ritorno: 5, autoallineamento: .62 },
+    aiuto: { imbardata: 16000, tagliaGas: .62, slipMax: 2.6, massimo: 20000 },
     // testa, tronco con gli scarichi, cupola, coda con l'ugello
     gusci: [
       [[.12, .38, 3.09], [.36, .28, 2.98], [.36, .52, 2.96], [.76, .27, 2.58], [.76, .62, 2.56], [1.04, .30, 2.18], [1.03, .70, 2.18], [.72, .88, 2.14], [1.11, .50, 1.80], [1.10, .72, 1.78], [.80, .925, 1.70], [1.03, .30, 1.22], [.99, .76, 1.18], [.80, .87, 1.08], [.46, .27, 1.25]],

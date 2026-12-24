@@ -270,7 +270,7 @@ export default {
     cambio: { rapporti: [2.55, 1.52, 1], retro: -2.4, finale: 7.9, rendimento: .84, tempoCambiata: .40, attesaMinima: .9, salita: [2300, 4650], scalata: [1200, 2900], convertitore: { capacita: .0118, moltiplica: 1.8, blocco: 14 }, differenziale: { precarico: 500, rigidezza: 700, massimo: 5000, centrale: 700 } },
     freni: { stazionamento: 2200, accompagna: 820 },
     sterzo: { angoloMax: 33, margine: 1.12, andata: 3.0, andataVeloce: 1.9, ritorno: 4.6, autoallineamento: .60 },
-    aiuto: { imbardata: 8000, tagliaGas: .5, slipMax: 2.8, massimo: 9800 },
+    aiuto: { imbardata: 14000, tagliaGas: .5, slipMax: 2.8, massimo: 17000 },
     // blocchi per gli urti: telaio con motore e cassone, tetto, parafanghi davanti, parafanghi dietro. Corna, camino e antenna restano fuori
     gusci: [
       [[.37, 1.05, .30], [.37, 1.05, -.30], [.60, 1.33, 2.20], [.30, 1.24, 2.33], [.33, 2.08, 2.08], [.52, 2.11, 1.45], [.77, 1.36, .55], [.77, 1.24, -.42], [.78, 2.09, .52], [.70, 2.09, -.60], [.50, 1.38, -2.04], [.49, 1.90, -2.04]],

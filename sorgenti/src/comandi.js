@@ -39,7 +39,7 @@ function disegnaFreccia(cv, w, h, verso) {
 
 export class Comandi {
   constructor(imp, alCambio) {
-    this.imp = imp; this.alCambio = alCambio; this.sterzo = 0; this.gas = 0; this.freno = 0; this.tasti = {}; this.dita = new Map(); this.tg = 0; this.tf = 0; const $ = id => document.getElementById(id); this.$ = $; this.el = { sx: $('sx'), dx: $('dx'), freno: $('freno'), gas: $('gas') };
+    this.imp = imp; this.alCambio = alCambio; this.sterzo = 0; this.gas = 0; this.freno = 0; this.tasti = {}; this.dita = new Map(); this.tg = 0; this.tf = 0; this.occhi = { x: 0, y: 0, z: 1 }; const $ = id => document.getElementById(id); this.$ = $; this.el = { sx: $('sx'), dx: $('dx'), freno: $('freno'), gas: $('gas') };
     disegnaFreccia(this.el.sx.firstElementChild, 96, 104, -1); disegnaFreccia(this.el.dx.firstElementChild, 96, 104, 1); disegnaPedale(this.el.freno.firstElementChild, 118, 122, 'freno'); disegnaPedale(this.el.gas.firstElementChild, 76, 176, 'gas');
     this.applica(); this.ascolta(); this.pannello();
   }
@@ -54,15 +54,25 @@ export class Comandi {
     if (x < W / 2 && x > sx.x0 - 60 && x < dx.x1 + 46 && y > sx.y0 - 46) return 'sterzo';
     if (x >= W / 2 && y > gas.y0 - m) { const me = (freno.x1 + gas.x0) / 2; if (x >= me && x < gas.x1 + 60) return 'gas'; if (x < me && x > freno.x0 - 40) return 'freno'; } return null;
   }
+  /** Dito fuori dai comandi: vicino può essere una mira sbagliata, e si aspetta; più in là gira la visuale */
+  vicino(x, y) { const z = this.zone(); return Object.values(z).some(r => x > r.x0 - 70 && x < r.x1 + 70 && y > r.y0 - 96); }
+  /** Quanto si è girata la visuale dall'ultima volta, in altezze di schermo; z: di quanto si sono allargate due dita (o la rotella) */
+  sguardo() { const o = this.occhi; this.occhi = { x: 0, y: 0, z: 1 }; return o; }
+  get tiene() { for (const d of this.dita.values()) if (d.c === 'guarda') return true; return false; }
   ascolta() {
     // Con un altro dito sullo schermo il browser non manda il "click" ai bottoni: lo mandiamo noi quando il dito si alza (e se poi arriva anche il suo, si scarta).
     const giuDita = new Set(); let finto = -1e9; addEventListener('pointerdown', e => { if (e.pointerType === 'touch') giuDita.add(e.pointerId); }, true); addEventListener('pointercancel', e => giuDita.delete(e.pointerId), true);
     addEventListener('pointerup', e => { const altre = giuDita.size > 1; giuDita.delete(e.pointerId); const b = altre && e.target.closest && e.target.closest('button,label,#avvio'), q = b && document.elementFromPoint(e.clientX, e.clientY); if (q && b.contains(q)) { b.click(); finto = performance.now(); } }, true);
     addEventListener('click', e => { if (e.isTrusted && performance.now() - finto < 500) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     // Ogni dito appoggiato viene seguito: se cade fuori dai comandi e poi ci scivola sopra, entra in gioco in quel momento.
-    const T = document.getElementById('tela'), giu = e => { if (e.target.closest && e.target.closest('button,#pannello,#garage,#avvio')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; if (!this.dita.size) this.misura = null; const [x, y] = sulPalco(e.clientX, e.clientY); window.focus(); e.preventDefault(); this.dita.set(e.pointerId, { c: this.prendi(x, y), x, y, d: 0 }); this.leggi(); };
-    const muovi = e => { const d = this.dita.get(e.pointerId); if (!d) return; [d.x, d.y] = sulPalco(e.clientX, e.clientY); if (!d.c && !(d.c = this.prendi(d.x, d.y))) return; if (d.c !== 'sterzo') { const z = this.zone(), me = (z.freno.x1 + z.gas.x0) / 2; if (d.c === 'freno' && d.x > me + 16) d.c = 'gas'; else if (d.c === 'gas' && d.x < me - 16) d.c = 'freno'; } this.leggi(); };
+    const T = document.getElementById('tela'), giu = e => { if (e.target.closest && e.target.closest('button,#pannello,#garage,#avvio')) return; if (e.pointerType === 'mouse' && e.button !== 0) return; if (!this.dita.size) this.misura = null; const [x, y] = sulPalco(e.clientX, e.clientY); window.focus(); e.preventDefault(); const c = this.prendi(x, y) || (this.vicino(x, y) ? null : 'guarda'); this.dita.set(e.pointerId, { c, x, y, x0: x, y0: y, d: 0 }); this.leggi(); };
+    const muovi = e => { const d = this.dita.get(e.pointerId); if (!d) return; if (e.pointerType === 'mouse' && !e.buttons) return su(e); /* lasciato fuori dalla finestra */ const xp = d.x, yp = d.y; [d.x, d.y] = sulPalco(e.clientX, e.clientY);
+      if (!d.c && !(d.c = this.prendi(d.x, d.y))) { const a = d.x - d.x0, b = d.y - d.y0; if (Math.hypot(a, b) > (b > Math.abs(a) * .8 ? 130 : 16)) d.c = 'guarda'; return; } // scende verso i comandi: forse li sta cercando
+      if (d.c === 'guarda') { // un dito gira, due avvicinano o allontanano
+        const o = this.occhi, altro = [...this.dita.values()].find(q => q !== d && q.c === 'guarda'); if (altro) { const a = Math.hypot(xp - altro.x, yp - altro.y), b = Math.hypot(d.x - altro.x, d.y - altro.y); if (a > 20 && b > 20) o.z *= b / a; } const k = (altro ? .5 : 1) / palco.alt; o.x += (d.x - xp) * k; o.y += (d.y - yp) * k; return; }
+      if (d.c !== 'sterzo') { const z = this.zone(), me = (z.freno.x1 + z.gas.x0) / 2; if (d.c === 'freno' && d.x > me + 16) d.c = 'gas'; else if (d.c === 'gas' && d.x < me - 16) d.c = 'freno'; } this.leggi(); };
     const su = e => { if (this.dita.delete(e.pointerId)) this.leggi(); };
+    addEventListener('wheel', e => { if (!document.body.classList.contains('gioca') || !this.$('pannello').hidden || !this.$('garage').hidden) return; this.occhi.z *= Math.exp(-lim(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * .0016); }, { passive: true });
     addEventListener('pointerdown', giu, { passive: false }); addEventListener('pointermove', muovi); addEventListener('pointerup', su); addEventListener('pointercancel', su);
     const via = () => { giuDita.clear(); this.dita.clear(); this.tasti = {}; this.leggi(); }; addEventListener('blur', via); document.addEventListener('visibilitychange', () => document.hidden && via());
     for (const n of ['contextmenu', 'gesturestart', 'selectstart', 'dblclick']) addEventListener(n, e => e.preventDefault()); for (const el of [T, document.getElementById('comandi')]) el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
@@ -72,7 +82,7 @@ export class Comandi {
     addEventListener('keyup', e => { const k = quale(e); if (k) this.tasti[k] = false; if (e.key === 'Meta') this.tasti = {}; }); // su Mac, con Cmd premuto, gli altri keyup non arrivano
     addEventListener('resize', () => this.applica());
   }
-  lascia() { this.dita.clear(); this.tasti = {}; this.leggi(); } // si apre un pannello: via le dita dai comandi
+  lascia() { this.occhi = { x: 0, y: 0, z: 1 }; this.dita.clear(); this.tasti = {}; this.leggi(); } // si apre un pannello: via le dita dai comandi
   leggi() {
     const z = this.zone(); let s = 0, g = 0, f = 0, sx = false, dx = false; const P = (r, y) => lim(.12 + (r.y1 - 10 * this.dim - y) / ((r.y1 - r.y0) * .80) * .88, .12, 1);
     for (const d of this.dita.values()) if (d.c === 'sterzo') { const me = (z.sx.x1 + z.dx.x0) / 2; d.d = d.x < me - 5 ? -1 : d.x > me + 5 ? 1 : d.d || (d.x < me ? -1 : 1); if (d.d < 0) sx = true; else dx = true; } else if (d.c === 'gas') g = Math.max(g, P(z.gas, d.y)); else if (d.c === 'freno') f = Math.max(f, P(z.freno, d.y));
