@@ -15,35 +15,37 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1a110b;color:var(--ch
 .girato #palco{transform-origin:0 0;transform:translateX(var(--A)) rotate(90deg)}
 .girato{--sx:env(safe-area-inset-top,0px);--dx:env(safe-area-inset-bottom,0px);--su:env(safe-area-inset-right,0px);--giu:env(safe-area-inset-left,0px)}
 #tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#velo{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(18,9,4,.42) 100%)}
+#velo{position:fixed;inset:0;pointer-events:none;background:#1a110b;opacity:0}
 #comandi,#alto,#cruscotto{opacity:0;transition:opacity .5s}
 .gioca #comandi,.gioca #alto,.gioca #cruscotto{opacity:1}
 #comandi{position:fixed;inset:0;pointer-events:none;touch-action:none}
-.k{position:absolute;bottom:calc(14px + var(--alto) + var(--giu));opacity:var(--opac);--p:0;width:calc(var(--w)*var(--dim)*1px);height:calc(var(--h)*var(--dim)*1px);perspective:420px}
+/* --l e --b: posizione scelta nelle impostazioni, con un limite: frecce e pedali non si toccano e restano sotto i bottoni in alto */
+.k{--l:max(0px,min(var(--lato),(100% - 60px - var(--sx) - var(--dx) - 412px*var(--dim))/2));--b:max(0px,min(var(--alto),100% - 74px - var(--su) - var(--giu) - 176px*var(--dim)));position:absolute;bottom:calc(14px + var(--b) + var(--giu));opacity:var(--opac);--p:0;width:calc(var(--w)*var(--dim)*1px);height:calc(var(--h)*var(--dim)*1px);perspective:420px}
 .k canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 calc(7px*(1 - var(--p))) 6px rgba(0,0,0,.5)) brightness(calc(1 - .16*var(--p)))}
 #sx,#dx{--w:96;--h:104}
-#sx{left:calc(18px + var(--lato) + var(--sx))}#dx{left:calc(18px + var(--lato) + var(--sx) + 106px*var(--dim))}
+#sx{left:calc(18px + var(--l) + var(--sx))}#dx{left:calc(18px + var(--l) + var(--sx) + 106px*var(--dim))}
 #sx canvas,#dx canvas{transform:translateY(calc(3px*var(--p))) scale(calc(1 - .05*var(--p)))}
-#freno{--w:118;--h:122;right:calc(18px + var(--lato) + var(--dx) + 92px*var(--dim))}#gas{--w:76;--h:176;right:calc(18px + var(--lato) + var(--dx))}
+#freno{--w:118;--h:122;right:calc(18px + var(--l) + var(--dx) + 92px*var(--dim))}#gas{--w:76;--h:176;right:calc(18px + var(--l) + var(--dx))}
 #freno canvas,#gas canvas{transform-origin:50% 100%;transform:rotateX(calc(4deg + 30deg*var(--p)))}
 #alto{position:fixed;top:calc(8px + var(--su));right:calc(10px + var(--dx));display:flex;gap:6px}
 #alto button{width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:rgba(22,14,9,.42);color:var(--chiaro);cursor:pointer;touch-action:manipulation}
 #alto svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #cruscotto{position:fixed;left:50%;bottom:calc(10px + var(--giu));transform:translateX(-50%);pointer-events:none;text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.65);font-variant-numeric:tabular-nums}
-#vel{font-size:46px;font-weight:600;line-height:.9;letter-spacing:-.01em}#cruscotto small{display:block;font-size:13px;opacity:.75;margin-top:3px}
+#vel{font-size:min(46px,calc(var(--A,100vh)*.135));font-weight:600;line-height:.9;letter-spacing:-.01em}#cruscotto small{display:block;font-size:13px;opacity:.75;margin-top:3px}
 #avvio{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#1a110b;transition:opacity .6s,background 1s;z-index:5;cursor:pointer}
 #avvio.pronto{background:linear-gradient(rgba(20,11,6,.30),rgba(20,11,6,.62))}#avvio.via{opacity:0;pointer-events:none}
 h1{margin:0;font-size:clamp(54px,calc(var(--A,100vh)*.17),132px);font-weight:700;letter-spacing:-.02em;line-height:.9;color:#e7c79a;text-shadow:0 2px 22px rgba(0,0,0,.5)}
 #carico{width:min(calc(var(--L,100vw)*.46),260px);height:3px;margin-top:22px;background:rgba(234,217,184,.18)}#barra{height:100%;background:var(--ruggine);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s}
-#tocca{display:none;margin-top:18px;font-size:22px}.pronto #tocca{display:block}.pronto #carico{display:none}
+#tocca{display:none;margin-top:18px;font-size:22px;text-align:center}#tocca small{display:block;margin-top:6px;font-size:16px;opacity:.75}#nota{font-size:15px;opacity:.8}.pronto #tocca{display:block}.pronto #carico{display:none}
 #pannello{position:fixed;z-index:4;top:calc(58px + var(--su));right:calc(10px + var(--dx));width:min(330px,calc(var(--L,100vw) - 20px));max-height:calc(var(--A,100vh) - 68px - var(--su));overflow:auto;touch-action:pan-x pan-y;padding:16px 18px 18px;border-radius:14px;background:rgba(26,17,11,.93);font-size:17px;transition:background .25s}#pannello.vetro{background:rgba(26,17,11,.22)}
 #pannello[hidden]{display:none}#pannello .r{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:42px}#pannello .r>span:first-child{flex:none}
 #pannello input[type=range]{flex:1;min-width:0;max-width:170px;height:30px;accent-color:var(--ruggine);touch-action:none}#pannello input[type=checkbox]{width:24px;height:24px;accent-color:var(--ruggine)}
-.seg{display:flex;border-radius:9px;overflow:hidden;background:rgba(234,217,184,.10)}.seg button,#azzera,#chiudi{font:inherit;color:inherit;background:none;border:0;padding:8px 13px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ruggine);color:#fff}
-#azzera,#chiudi{background:rgba(234,217,184,.12);border-radius:9px;margin-top:8px}#chiudi{background:var(--ruggine);color:#fff}
+.seg{display:flex;border-radius:9px;overflow:hidden;background:rgba(234,217,184,.10)}.seg button,#azzera,#intero,#chiudi{font:inherit;color:inherit;background:none;border:0;padding:8px 13px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ruggine);color:#fff}
+#azzera,#intero,#chiudi{background:rgba(234,217,184,.12);border-radius:9px;margin-top:8px}#pannello .r.largo{flex-wrap:wrap;gap:0 10px}#chiudi{background:var(--ruggine);color:#fff}
 button:focus-visible,input:focus-visible{outline:2px solid var(--chiaro);outline-offset:2px}
 #errore{position:fixed;inset:auto 0 0;padding:16px 20px;background:#7c2616;z-index:9;font-size:18px;user-select:text;-webkit-user-select:text}#errore[hidden]{display:none}
-@media (max-height:330px){.k{--dim2:.85}#vel{font-size:36px}}
+.girato #pannello input[type=range]{transform:rotate(0deg)}/* senza, nella vista girata il cursore non segue il dito */
+.basso #pannello:not([hidden]){display:grid;grid-template-columns:1fr 1fr;column-gap:28px;align-items:center;width:min(620px,calc(var(--L,100vw) - 20px - var(--sx) - var(--dx)))}.basso #pannello .largo{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -61,7 +63,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--chiaro);outline
 <label class="r"><span>Dal bordo</span><input type="range" id="i_lato" min="0" max="120" step="4"></label>
 <label class="r"><span>Altezza</span><input type="range" id="i_alto" min="0" max="110" step="4"></label>
 <label class="r"><span>Opacità</span><input type="range" id="i_opac" min=".25" max="1" step=".05"></label>
-<div class="r"><button id="azzera">Comandi come prima</button><button id="chiudi">Chiudi</button></div>
+<div class="largo" id="nota" hidden>Qualità completa dal prossimo avvio</div>
+<div class="r largo"><button id="azzera">Comandi come prima</button><button id="intero" hidden>Schermo intero</button><button id="chiudi">Chiudi</button></div>
 </div>
 <div id="avvio"><h1>Ruggine</h1><div id="carico"><div id="barra"></div></div><div id="tocca">Tocca per partire</div></div>
 <div id="errore" hidden></div>

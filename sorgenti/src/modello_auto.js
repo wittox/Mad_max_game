@@ -25,7 +25,10 @@ export class Modello {
       if (op.normale) n = op.normale(P[i][j], n); id[i].push(this.vert(op.alza ? V.add(P[i][j], n, op.alza) : P[i][j], n)); } }
     for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const a = id[i][j], b = id[i + 1][j], c = id[i + 1][j + 1], d = id[i][j + 1]; if (s > 0) { this.tri(a, b, c); this.tri(a, c, d); } else { this.tri(a, c, b); this.tri(a, d, c); } }
   }
-  poli(q, n) { n = n || V.n(V.x(V.sub(q[1], q[0]), V.sub(q[2], q[0]))); const v = q.map(p => this.vert(p, n)); for (let k = 2; k < v.length; k++) this.tri(v[0], v[k - 1], v[k]); }
+  poli(q, n) { // se la normale è data, il verso dei triangoli la segue: altrimenti la faccia prende la luce dal lato sbagliato
+    const g = V.x(V.sub(q[1], q[0]), V.sub(q[2], q[0])); n = n || V.n(g); if (g[0] * n[0] + g[1] * n[1] + g[2] * n[2] < 0) q = [...q].reverse();
+    const v = q.map(p => this.vert(p, n)); for (let k = 2; k < v.length; k++) this.tri(v[0], v[k - 1], v[k]);
+  }
   scatola(c, h, s = .012, rot) { // scatola con spigoli smussati; h = mezze misure; rot(p) opzionale
     const R = rot || (p => p), T = p => V.add(R(p), c), N = n => R(n), S = [-1, 1];
     for (let a = 0; a < 3; a++) for (const k of S) {
@@ -144,7 +147,7 @@ export function creaAuto() {
   due(() => { nast(fz(.60), .36, yS(.6) - .06, 14, .009); nast(fz(-.66), .37, yS(-.66) - .06, 14, .009); nast(fy(.362), -.66, .60, 16, .008); nast(ft(.735), .93, 2.27, 16, .009); nast(fx(.93), 0, .735, 8, .009); nast(fx(2.27), 0, .735, 8, .009); nast(ft(.66), -2.38, -1.80, 8, .008); nast(fx(-1.80), 0, .66, 8, .008); });
 
   // toppe saldate con bulloni, porta di un'altra auto
-  const toppa = (z0, z1, y0, y1, col, rug) => { M.mat(col, .55, .1, rug, TIPO.VERNICE); const n = 7; M.griglia((i, j) => { const z = mix(z0, z1, i / n), y = mix(y0, y1, j / n); return [lato(z, y), y, z]; }, n, n, { gira: true, alza: .0045 }); for (const [z, y] of [[z0, y0], [z0, y1], [z1, y0], [z1, y1], [(z0 + z1) / 2, y0], [(z0 + z1) / 2, y1]]) { const zc = mix(z, (z0 + z1) / 2, .10), yc = mix(y, (y0 + y1) / 2, .12); ferro(.6); M.bullone(V.add([lato(zc, yc), yc, zc], fz(zc).nor(yc), .004), fz(zc).nor(yc), .009); } };
+  const toppa = (z0, z1, y0, y1, col, rug) => { M.mat(col, .55, .1, rug, TIPO.VERNICE); const n = 14, m = Math.max(7, Math.ceil((y1 - y0) / .012)); M.griglia((i, j) => { const z = mix(z0, z1, i / n), y = mix(y0, y1, j / m); return [lato(z, y), y, z]; }, n, m, { gira: true, alza: .006 }); for (const [z, y] of [[z0, y0], [z0, y1], [z1, y0], [z1, y1], [(z0 + z1) / 2, y0], [(z0 + z1) / 2, y1]]) { const zc = mix(z, (z0 + z1) / 2, .10), yc = mix(y, (y0 + y1) / 2, .12); ferro(.6); M.bullone(V.add([lato(zc, yc), yc, zc], fz(zc).nor(yc), .004), fz(zc).nor(yc), .009); } };
   M.mx = 1; toppa(-.62, .565, .385, .82, CREMA, .42); toppa(1.92, 2.17, .46, .68, [.20, .19, .18], .8);
   M.mx = -1; toppa(-1.06, -.74, .44, .66, [.22, .20, .18], .85); toppa(.70, .93, .52, .78, PRIMER, .55); M.mx = 1;
   // parafanghi imbullonati
@@ -177,7 +180,7 @@ export function creaAuto() {
 
   // interni
   const scuro = (k = .035, ru = .9) => M.mat([k * 1.15, k, k * .85], ru, 0, .12, TIPO.GOMMA);
-  scuro(.03); M.poli([[-.78, .40, .78], [-.78, .40, -1.0], [.78, .40, -1.0], [.78, .40, .78]], [0, 1, 0]); M.poli([[-.78, .38, .76], [.78, .38, .76], [.70, .935, .76], [-.70, .935, .76]], [0, 0, -1]); M.poli([[.80, .38, -1.0], [-.80, .38, -1.0], [-.72, 1.02, -1.12], [.72, 1.02, -1.12]], [0, .2, 1]); M.poli([[.72, 1.02, -1.12], [-.72, 1.02, -1.12], [-.6, 1.005, -1.68], [.6, 1.005, -1.68]], [0, 1, 0]);
+  scuro(.03); M.poli([[-.78, .40, .78], [-.78, .40, -1.0], [.78, .40, -1.0], [.78, .40, .78]], [0, 1, 0]); M.poli([[-.84, .38, .76], [.84, .38, .76], [.80, .935, .76], [-.80, .935, .76]], [0, 0, -1]); M.poli([[.80, .38, -1.0], [-.80, .38, -1.0], [-.72, 1.02, -1.12], [.72, 1.02, -1.12]], [0, .2, 1]); M.poli([[.72, 1.02, -1.12], [-.72, 1.02, -1.12], [-.6, 1.005, -1.68], [.6, 1.005, -1.68]], [0, 1, 0]);
   due(() => M.griglia((i, j) => { const z = mix(-1.05, .74, i / 6), y = mix(.40, yS(z) + .015, j / 4); return [lato(z, y) - .085 - (j === 4 ? 0 : .015), y, z]; }, 6, 4, { gira: false }));
   scuro(.05); due(() => M.griglia((i, j) => { const u = i / 30 * 7, p = serra(u, .955), k = [0, .06, .2, .5, 1][j]; return [mix(p[0] * .975, 0, k), mix(p[1], TETTO, k * k * (3 - 2 * k)) - .014 + .022 * Math.sqrt(1 - (1 - k) ** 2), mix(p[2] * .975 - .009, -.36, k)]; }, 30, 4, { gira: true, normale: (p, n) => Math.hypot(p[0], p[2] + .36) < .01 ? [0, -1, 0] : n }));
   scuro(.042, .75); M.griglia((i, j) => { const x = mix(-.74, .74, i / 14), q = [[.62, .70], [.46, .70], [.435, .74], [.44, .86], [.47, .905], [.55, .925], [.80, .930]][j]; return [x, q[1] + (x > .1 && x < .64 && j > 2 ? .018 * Math.sin((x - .1) / .54 * Math.PI) : 0), q[0]]; }, 14, 6, { gira: true });
@@ -203,7 +206,7 @@ export function creaVetri() {
 
 export function creaVolante() { // centrato sull'origine, asse Z
   const M = new Modello(); M.mat([.03, .027, .024], .6, 0, 0, TIPO.GOMMA); const c = []; for (let k = 0; k <= 36; k++) c.push([.172 * Math.cos(k / 36 * 6.28318), .172 * Math.sin(k / 36 * 6.28318), 0]); M.tubo(c, .0135, 8, { aperto: true });
-  M.mat([.32, .30, .28], .4, .9, .4, TIPO.FERRO); for (const a of [.12, Math.PI - .12, -Math.PI / 2]) M.tubo([[.03 * Math.cos(a), .03 * Math.sin(a), .025], [.168 * Math.cos(a), .168 * Math.sin(a), 0]], .009, 6); M.mat([.05, .045, .04], .5, .1, .1, TIPO.GOMMA); M.tornio([[.045, .03], [.045, .0], [.03, -.012], [.0003, -.014]].map(q => [q[0], -q[1]]), 18, [0, 0, 0], [0, 0, 1]);
+  M.mat([.32, .30, .28], .4, .9, .4, TIPO.FERRO); for (const a of [.12, Math.PI - .12, -Math.PI / 2]) M.tubo([[.03 * Math.cos(a), .03 * Math.sin(a), -.012], [.168 * Math.cos(a), .168 * Math.sin(a), 0]], .009, 6); M.mat([.05, .045, .04], .5, .1, .1, TIPO.GOMMA); M.tornio([[.045, .03], [.045, .0], [.03, -.012], [.0003, -.014]].map(q => [q[0], -q[1]]), 18, [0, 0, 0], [0, 0, 1]);
   return M.fine();
 }
 

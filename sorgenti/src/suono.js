@@ -51,20 +51,26 @@ export function tuttiISuoni() { // nome -> Float32Array a 32 kHz
   return S;
 }
 
+/** Se il browser non dà l'audio si gioca lo stesso, in silenzio. */
+export const MUTO = { c: { suspend: async () => {}, resume: async () => {} }, carica() {}, attiva() {}, volume() {}, aggiorna(dt, v) { for (const o of v.ruote) o.colpo = 0; } };
+
 export class Suono {
   constructor(vol) { const A = window.AudioContext || window.webkitAudioContext; this.c = new A({ latencyHint: 'interactive' }); this.pronto = false; const c = this.c; this.master = c.createGain(); this.master.gain.value = 0; this.vol = vol; const k = c.createDynamicsCompressor(); k.threshold.value = -15; k.ratio.value = 4; k.attack.value = .004; k.release.value = .18; this.master.connect(k).connect(c.destination); this.fuori = c.createBiquadFilter(); this.fuori.type = 'lowpass'; this.fuori.frequency.value = 9000; this.fuori.connect(this.master); }
   carica(S) {
     const c = this.c; this.b = {}; for (const k in S) { const b = c.createBuffer(1, S[k].length, FS); b.copyToChannel(S[k], 0); this.b[k] = b; }
-    const loop = (n, d = this.fuori) => { const s = c.createBufferSource(); s.buffer = this.b[n]; s.loop = true; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(d); s.start(0, Math.random() * .3); return { s, g: g.gain, r: s.playbackRate }; };
-    this.mot = c.createGain(); this.mot.gain.value = .95; this.mot.connect(this.fuori); this.G = REGIMI.map((_, i) => [loop('gas' + i, this.mot), loop('ril' + i, this.mot)]); this.L = {}; for (const n of ['asfalto', 'terra', 'sabbia', 'roccia', 'stridio', 'scivola', 'vento', 'brezza', 'striscia']) this.L[n] = loop(n); this.gr = 900; this.ca = 0; this.pronto = true; this.tA = 0; this.st = 0;
+    const t0 = c.currentTime + .05, loop = (n, d = this.fuori, vel = 1, da = Math.random() * .3) => { const s = c.createBufferSource(); s.buffer = this.b[n]; s.loop = true; s.playbackRate.value = vel; const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(d); s.start(t0, da); return { s, g: g.gain, r: s.playbackRate }; };
+    // I campioni del motore partono insieme e girano sempre in fase, scoppio su scoppio: se no, sfumando, a bassi giri si cancellano fra loro.
+    // vel[i] * giri = velocità di lettura; il rapporto toglie l'arrotondamento della lunghezza, che li farebbe sfasare in qualche minuto.
+    this.vel = REGIMI.map((R, i) => { const L = this.b['gas' + i].length, ciclo = 120 / R * FS; return L / (Math.round(L / ciclo) * ciclo) / R; });
+    this.mot = c.createGain(); this.mot.gain.value = .95; this.mot.connect(this.fuori); this.G = REGIMI.map((_, i) => ['gas', 'ril'].map(n => loop(n + i, this.mot, 900 * this.vel[i], 0))); this.L = {}; for (const n of ['asfalto', 'terra', 'sabbia', 'roccia', 'stridio', 'scivola', 'vento', 'brezza', 'striscia']) this.L[n] = loop(n); this.gr = 900; this.ca = 0; this.pronto = true; this.tA = 0; this.st = 0;
   }
   attiva() { if (this.c.state !== 'running') this.c.resume().catch(() => {}); }
   volume(v) { this.vol = v; }
-  uno(n, vol, rate = 1, pan = 0) { if (!this.pronto || vol < .01) return; const c = this.c, s = c.createBufferSource(); s.buffer = this.b[n]; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = Math.min(1.4, vol); let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = lim(pan, -1, 1); o = o.connect(p); } o.connect(this.fuori); s.start(); }
+  uno(n, vol, rate = 1, pan = 0) { if (!this.pronto || vol < .01 || this.c.state !== 'running') return; const c = this.c, s = c.createBufferSource(); s.buffer = this.b[n]; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = Math.min(1.4, vol); let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = lim(pan, -1, 1); o = o.connect(p); } o.connect(this.fuori); s.start(); }
   aggiorna(dt, v, urti, dentro, muto) {
     if (!this.pronto) return; const t = this.c.currentTime, set = (p, x, k = .035) => p.setTargetAtTime(x, t, k); set(this.master.gain, muto ? 0 : this.vol, .08); set(this.fuori.frequency, dentro ? 2400 : 11000, .1);
     this.gr += (v.giri - this.gr) * Math.min(1, dt * 22); this.ca += (lim(v.gasEff * 1.15, 0, 1) - this.ca) * Math.min(1, dt * 12); const g = lim(this.gr, 500, 6200), R = REGIMI; let i = 0; while (i < R.length - 2 && g > R[i + 1]) i++; const x = lim(Math.log(g / R[i]) / Math.log(R[i + 1] / R[i]), 0, 1), forte = .50 + .42 * lim((g - 700) / 4500, 0, 1);
-    this.G.forEach((G, k) => { const a = k === i ? Math.cos(x * 1.5708) : k === i + 1 ? Math.sin(x * 1.5708) : 0; set(G[0].g, a * Math.sqrt(this.ca) * forte); set(G[1].g, a * Math.sqrt(1 - this.ca * .92) * forte * .8); if (a > 0) { set(G[0].r, g / R[k], .02); set(G[1].r, g / R[k], .02); } });
+    this.G.forEach((G, k) => { const a = k === i ? Math.cos(x * 1.5708) : k === i + 1 ? Math.sin(x * 1.5708) : 0; set(G[0].g, a * Math.sqrt(this.ca) * forte); set(G[1].g, a * Math.sqrt(1 - this.ca * .92) * forte * .8); set(G[0].r, g * this.vel[k], .02); set(G[1].r, g * this.vel[k], .02); });
     const S = [0, 0, 0, 0]; let te = 0, str = 0, sci = 0, am = 0; for (const o of v.ruote) { if (o.aTerra) { te++; for (let k = 0; k < 4; k++) S[k] += o.sup[k] / 4; const s = lim((o.slip - .92) * .85, 0, 1) * lim(o.vScorr / 4, 0, 1) * lim(o.carico / 4500, 0, 1.4), d = o.sup[0] + o.sup[3] * .45; str += s * d; sci += lim(o.vScorr / 9, 0, 1) * (1 - d); } if (o.colpo > am) am = o.colpo; o.colpo = 0; }
     const k = v.kmh, vv = lim(k / 95, 0, 1), L = this.L; ['asfalto', 'terra', 'sabbia', 'roccia'].forEach((n, j) => { set(L[n].g, S[j] * Math.pow(vv, .8) * [.40, .50, .46, .55][j], .06); set(L[n].r, .62 + .55 * lim(k / 130, 0, 1.3), .08); });
     set(L.stridio.g, lim(str * .42, 0, .55), .045); set(L.stridio.r, .86 + .22 * lim(str, 0, 1.2) + .08 * lim(k / 120, 0, 1), .08); set(L.scivola.g, lim(sci * .34, 0, .6), .05); set(L.scivola.r, .8 + .4 * lim(sci / 3, 0, 1), .08); set(L.vento.g, Math.pow(k / 170, 1.8) * .55 * (dentro ? 1.3 : 1), .1); set(L.vento.r, .7 + k / 260, .1); set(L.brezza.g, .055 * (1 + .5 * Math.sin(t * .31) * Math.sin(t * .13)), .4);

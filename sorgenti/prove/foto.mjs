@@ -7,7 +7,7 @@ await p.addInitScript(() => { window.__fermaScala = true; localStorage.setItem('
 const t0 = Date.now(); await p.goto(new URL('../../index.html', import.meta.url).href); await p.waitForSelector('#avvio.pronto, #errore:not([hidden])', { timeout: 90000 }).catch(() => err.push('NON PRONTO')); console.log('caricato in', Date.now() - t0, 'ms');
 if (err.length) console.log(err.join('\n').slice(0, 6000));
 const scene = { // indice sul percorso, comandi, secondi simulati, camera libera [dx,dy,dz,mx,my,mz]
-  partenza: [8, {}, .3], corsa: [120, { gas: 1 }, 5], terra: [760, { gas: .8 }, 2.2, null, 16], sabbia: [1500, { gas: 1 }, 2.5, null, 14], roccia: [2010, { gas: .6 }, 2, null, 14], dentro: [200, { gas: .5 }, 2, 'dentro', 15],
+  partenza: [8, {}, .3], corsa: [120, { gas: 1 }, 5], terra: [760, { gas: .8 }, 2.2, null, 16], sabbia: [1500, { gas: 1 }, 2.5, null, 14], roccia: [2010, { gas: .6 }, 2, null, 14], dentro: [200, { gas: .5 }, 2, 'dentro', 15], dentro2: [1180, { gas: .5 }, 1.5, 'dentro', 12], dentro3: [1700, { gas: .5 }, 1.5, 'dentro', 12],
   tre: [60, {}, .3, [3.6, 1.5, 4.6, 0, .6, 0]], fianco: [60, {}, .3, [5.6, 1.0, .1, 0, .65, 0]], dietro: [60, {}, .3, [-3.4, 1.7, -4.6, 0, .6, 0]], alto: [60, {}, .3, [-2.2, 4.2, 4.0, 0, .5, 0]], vicino: [60, {}, .3, [2.3, 1.0, 2.6, .5, .6, 1.2]], panorama: [900, {}, .3, [20, 26, -40, -60, 0, 90]], burnout: [60, { gas: 1, freno: 1 }, 2.5, [4.5, 1.3, -4.5, 0, .5, -1]], derapata: [780, { gas: 1, sterzo: 1 }, 1.7, [7, 1.6, 6, 0, .5, 0], 17] };
 await p.click('#avvio'); await p.waitForTimeout(300);
 for (const n of sc.length ? sc : Object.keys(scene)) {

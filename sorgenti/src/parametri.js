@@ -44,7 +44,7 @@ export const AUTO = {
     differenziale: { precarico: 90, rigidezza: 60, massimo: 900 },
   },
 
-  freni: { ant: 1720, post: 860, stazionamento: 700 },  // Nm per ruota a pedale tutto premuto
+  freni: { ant: 1720, post: 860, stazionamento: 700, accompagna: 260 },  // Nm per ruota: a fondo / da ferma / senza pedali sotto i 16 km/h
 
   sterzo: {
     angoloMax: 34,                            // gradi, da fermo

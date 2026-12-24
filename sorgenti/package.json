@@ -4,7 +4,7 @@
   "description": "Gioco di guida nel deserto, in un solo file HTML",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node prove/prova_guida.mjs && node prove/prova_curve.mjs && node prove/giro.mjs && node prove/suoni.mjs && node prove/scala.mjs"
+    "test": "node prove/prova_guida.mjs && node prove/prova_curve.mjs && node prove/prova_cambio.mjs && node prove/giro.mjs && node prove/incastri.mjs 40 && node prove/suoni.mjs && node prove/scala.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

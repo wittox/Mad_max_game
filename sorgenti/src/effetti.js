@@ -32,13 +32,17 @@ export class Particelle {
   }
   nuova(x, y, z, vx, vy, vz, o) { // o: {tipo,vita,r0,r1,a,col,attr,grav,spin}
     if (this.vivi.length >= this.max) { if (o.tipo < 4 && Math.random() < .5) return; this.vivi.shift().vivo = false; }
-    const p = this.lib.find(q => !q.vivo); if (!p) return; Object.assign(p, { vivo: true, x, y, z, vx, vy, vz, t: 0, rot: Math.random() * 6.28, tipo: o.tipo === 0 ? (Math.random() * 4) | 0 : o.tipo, vita: o.vita, r0: o.r0, r1: o.r1, a: o.a, c: o.col, attr: o.attr, grav: o.grav || 0, spin: o.spin || 0, suolo: o.suolo }); this.vivi.push(p);
+    const p = this.lib.find(q => !q.vivo); if (!p) return; Object.assign(p, { vivo: true, x, y, z, vx, vy, vz, t: 0, rot: Math.random() * 6.28, tipo: o.tipo === 0 ? (Math.random() * 4) | 0 : o.tipo, vita: o.vita, r0: o.r0, r1: o.r1, a: o.a, c: o.col, attr: o.attr, grav: o.grav || 0, spin: o.spin || 0, suolo: o.suolo, h: Math.random() }); this.vivi.push(p);
   }
   aggiorna(dt, cam, vento) {
     const V = this.vivi, c = cam.position, d = cam.getWorldDirection(this._d || (this._d = new T.Vector3()));
     for (let i = V.length - 1; i >= 0; i--) { const p = V[i]; p.t += dt; if (p.t >= p.vita) { p.vivo = false; V.splice(i, 1); continue; } const k = Math.exp(-p.attr * dt); if (p.tipo < 4) { p.vx = (p.vx - vento[0]) * k + vento[0]; p.vy *= k; p.vz = (p.vz - vento[1]) * k + vento[1]; } p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.spin * dt; if (p.suolo !== undefined && p.y < p.suolo) { p.y = p.suolo; p.vy *= -.35; p.vx *= .6; p.vz *= .6; } p.d = (p.x - c.x) * d.x + (p.y - c.y) * d.y + (p.z - c.z) * d.z; }
-    V.sort((a, b) => b.d - a.d); let n = 0; const P = this.aP.array, C = this.aC.array, R = this.aR.array;
-    for (const p of V) { if (p.d < -1) continue; const t = p.t / p.vita, i = n * 4, r = p.r0 + (p.r1 - p.r0) * Math.sqrt(t), a = p.tipo < 4 ? p.a * Math.min(1, t * 9) * (1 - t) * (1 - t * .35) : p.tipo > 4.5 ? 1 - t : p.a; P[i] = p.x; P[i + 1] = p.y + (p.tipo < 4 ? r * .30 : 0); P[i + 2] = p.z; P[i + 3] = r; C[i] = p.c[0]; C[i + 1] = p.c[1]; C[i + 2] = p.c[2]; C[i + 3] = a; if (p.tipo < 4) { R[i] = p.rot; R[i + 1] = p.tipo; } else { const q = p.tipo > 4.5 ? .022 : .006; R[i] = p.vx * q; R[i + 1] = p.tipo; R[i + 2] = p.vy * q; R[i + 3] = p.vz * q; } n++; }
+    V.sort((a, b) => b.d - a.d); let n = 0, pieni = 0; const P = this.aP.array, C = this.aC.array, R = this.aR.array, tg = Math.tan(cam.fov * .00873);
+    // Tetto alla polvere: vicino alla telecamera ogni sbuffo copre tutto lo schermo e disegnarne cento mette in ginocchio il telefono e nasconde l'auto.
+    // Si contano gli "schermi pieni"; oltre max/16 se ne disegna una parte, sempre gli stessi sbuffi e un po' più densi.
+    for (const p of V) if (p.tipo < 4 && p.d > -1) { const h = (p.r0 + (p.r1 - p.r0) * Math.sqrt(p.t / p.vita)) / (Math.max(p.d, .3) * tg); pieni += Math.min(1, h) * Math.min(1, h / cam.aspect); }
+    const tieni = Math.min(1, this.max / 16 / (pieni + .01)), denso = Math.min(2, 1 / tieni);
+    for (const p of V) { if (p.d < -1) continue; const t = p.t / p.vita, i = n * 4, r = p.r0 + (p.r1 - p.r0) * Math.sqrt(t), a0 = p.tipo < 4 ? p.a * Math.min(1, t * 9) * (1 - t) * (1 - t * .35) : p.tipo > 4.5 ? 1 - t : p.a, a = p.tipo < 4 && tieni < 1 ? (1 - Math.pow(1 - Math.min(1, a0), denso)) * Math.min(1, Math.max(0, (tieni * 1.1 - p.h) * 10)) : a0; if (a < .002 && p.tipo < 4) continue; P[i] = p.x; P[i + 1] = p.y + (p.tipo < 4 ? r * .30 : 0); P[i + 2] = p.z; P[i + 3] = r; C[i] = p.c[0]; C[i + 1] = p.c[1]; C[i + 2] = p.c[2]; C[i + 3] = a; if (p.tipo < 4) { R[i] = p.rot; R[i + 1] = p.tipo; } else { const q = p.tipo > 4.5 ? .022 : .006; R[i] = p.vx * q; R[i + 1] = p.tipo; R[i + 2] = p.vy * q; R[i + 3] = p.vz * q; } n++; }
     this.geo.instanceCount = n; for (const a of [this.aP, this.aC, this.aR]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
   }
 }
@@ -62,7 +66,7 @@ export class Tracce { // strisce che seguono le ruote: nere sull'asfalto, solchi
     v.ruote.forEach((o, k) => {
       const w = this.w[k], t = this.t, scala = o.ant ? .118 : .143; let f = 0, tipo = 1;
       if (o.aTerra) { const morb = o.sup[1] * .75 + o.sup[2] + o.sup[3] * .08; tipo = morb > .4 ? 1 : 0; f = tipo ? morb * (.55 + Math.min(.45, o.vScorr * .06)) : Math.max(0, Math.min(1, (o.slip - .95) * .9)) * Math.min(1, o.vScorr / 2) * (.35 + o.carico / 7000); }
-      const cx = o.cx, cz = o.cz, d = Math.hypot(cx - w.x, cz - w.z); if (d > 4) w.ultimo = null; if (d < .24) return;
+      const cx = o.cx, cz = o.cz, d = Math.hypot(cx - w.x, cz - w.z); if (d > 4) { w.ultimo = null; if (w.giu && w.i > 0) for (let s = 0; s < 2; s++) this.Q[((k * (TR + 1) + w.i - 1) * 2 + s) * 4 + 2] = 0; } if (d < .24) return;
       const dx = (cx - w.x) / d, dz = (cz - w.z) / d; w.s += d; const prima = !w.ultimo; w.x = cx; w.z = cz; if (f < .02 && !w.giu) { w.ultimo = [cx, cz]; return; }
       const scrivi = (j, F) => { for (let s = 0; s < 2; s++) { const l = s ? 1 : -1, i = ((k * (TR + 1) + j) * 2 + s), x = cx + dz * scala * l, z = cz - dx * scala * l; this.P[i * 3] = x; this.P[i * 3 + 1] = t.altezza(x, z) + .022; this.P[i * 3 + 2] = z; this.Q[i * 4] = l; this.Q[i * 4 + 1] = w.s; this.Q[i * 4 + 2] = F; this.Q[i * 4 + 3] = tipo; } };
       if (w.i > TR) { for (let s = 0; s < 6; s++) { const a = k * (TR + 1) * 2 + TR * 2 + (s >> 1 ? 0 : 0) + (s & 1); void a; } w.i = 0; this.taglia(k, 0); }

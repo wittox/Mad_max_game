@@ -36,7 +36,7 @@ export class Veicolo {
       slip: 0, slipLong: 0, slipLat: 0, vScorr: 0, bloccata: false, sup: [1, 0, 0, 0], sx: 0, vLong: 0, vLat: 0,
     });
     this.ruote = [mk(true, 1), mk(true, -1), mk(false, 1), mk(false, -1)];
-    this.aiuto = true;
+    this.aiuto = true; this.nRiprese = 0;        // quante volte è stata rimessa in strada
     this.pos = [0, 0, 0]; this.R = new Float64Array(9); this.quat = [0, 0, 0, 1];
     this.vel = [0, 0, 0]; this.ang = [0, 0, 0];
     this.reset(x, z, rotta);
@@ -60,7 +60,8 @@ export class Veicolo {
     this.marcia = 1; this.tCambio = 0; this.tAttesa = 0; this.tRetro = 0;
     this.ster = 0; this.gas = 0; this.freno = 0; this.sterzoReale = 0;
     this.burnout = false; this.tRovescia = 0; this.velocita = 0; this.scoppio = 0;
-    this.gTrasl = [0, 0, 0]; this.carico = 0;
+    this.gTrasl = [0, 0, 0]; this.carico = 0; this.gasTenuto = 0; this.accF = 0; this.vPrec = 0;
+    this.ancora = [x, z]; this.tFerma = 0; this.giaQui = false; this.buoni = []; this.tBuono = 0;
     this.leggi();
   }
 
@@ -92,12 +93,14 @@ export class Veicolo {
     let gas = lim(com.gas, 0, 1), freno = lim(com.freno, 0, 1);
     this.burnout = this.marcia > 0 && gas > 0.25 && freno > 0.25 && Math.abs(vAv) < 4;
     if (this.marcia > 0) {
-      this.tRetro = freno > 0.15 && gas < 0.05 && Math.abs(vAv) < 0.7 ? this.tRetro + dt : 0;
+      this.tRetro = freno > 0.15 && gas < 0.05 && vAss < 0.9 ? this.tRetro + dt : 0;
       if (this.tRetro > 0.38) { this.marcia = -1; this.tRetro = 0; this.tCambio = 0.2; }
     } else if (gas > 0.05 && vAv > -1.2) { this.marcia = 1; this.tCambio = 0.2; }
-    if (this.marcia < 0) { const g = gas; gas = freno * 0.8; freno = g; }
+    // in retromarcia i pedali si scambiano; finché va ancora avanti il freno continua a frenare
+    if (this.marcia < 0) { const g = gas, f = freno; gas = f * 0.8; freno = vAv > 0.15 ? Math.max(g, f) : g; }
     this.gas = gas; this.freno = freno;
-    const fermo = vAss < 0.6 && gas < 0.02 && freno < 0.02;
+    // senza pedali, quasi ferma: si ferma del tutto e resta lì, anche in salita
+    const libero = gas < 0.02 && freno < 0.02, fermo = libero && vAss < 1.5, quasi = libero && vAss < 4.5;
 
     // --- contatto delle ruote -------------------------------------------------------------
     const r = P.ruota.raggio, lmin = S.attacco - r - S.corsaSu, lmax = S.attacco - r + S.corsaGiu;
@@ -253,7 +256,7 @@ export class Veicolo {
         T -= Fx * r;
         o.omega += T / P.ruota.inerzia * h;
         let fr = freno * (o.ant ? P.freni.ant : (this.burnout ? 0 : P.freni.post));
-        if (fermo) fr = P.freni.stazionamento;
+        if (fermo) fr = P.freni.stazionamento; else if (quasi) fr = P.freni.accompagna;
         fr += 4;                                         // attrito dei cuscinetti
         const df = fr / P.ruota.inerzia * h;
         o.omega = Math.abs(o.omega) <= df ? 0 : o.omega - Math.sign(o.omega) * df;
@@ -279,18 +282,46 @@ export class Veicolo {
 
     // ribaltata da troppo tempo: si rimette in piedi da sola (nessun tasto in più)
     this.tRovescia = R[4] < 0.35 && vAss < 2.5 ? this.tRovescia + dt : 0;
-    if (this.tRovescia > 2.2) this.reset(pos[0], pos[2], Math.atan2(R[6], R[8]));
+    if (this.tRovescia > 2.2) {
+      if (this.giaQui || mondo.normale(pos[0], pos[2])[1] < 0.8) return this.riprendi(); // qui ricadrebbe
+      const buoni = this.buoni; this.reset(pos[0], pos[2], Math.atan2(R[6], R[8])); this.giaQui = true; this.buoni = buoni;
+    }
+    this.libera(dt, com, aTerra, vAv, vAss);
+  }
+
+  /** Incastrata o fuori dalla mappa: torna dove andava bene (nessun tasto in più). */
+  libera(dt, com, aTerra, vAv, vAss) {
+    const { pos, R } = this, bordo = Math.max(Math.abs(pos[0]), Math.abs(pos[2])), meta = this.mondo.t.meta || 1e9;
+    if (Math.hypot(pos[0] - this.ancora[0], pos[2] - this.ancora[1]) > 3) { this.ancora = [pos[0], pos[2]]; this.tFerma = 0; this.giaQui = false; }
+    else { // appesa con le ruote in aria (bastano 2 secondi), oppure si preme un pedale e non si muove (7 secondi)
+      const spinge = (com.gas > 0.3) !== (com.freno > 0.3), [, , ps, pd] = this.ruote, appesa = vAss < 1 && (aTerra < 2 || (spinge && !ps.aTerra && !pd.aTerra));
+      this.tFerma = Math.max(0, this.tFerma + (appesa ? 3 * dt : !spinge ? -dt : vAss < 1.5 ? dt : 0));
+    }
+    this.tBuono = aTerra === 4 && R[4] > 0.93 && vAv > 4 && bordo < meta - 25 ? this.tBuono + dt : 0;
+    if (this.tBuono > 0.7) { this.tBuono = 0; this.buoni.push([pos[0], pos[2], Math.atan2(R[6], R[8])]); if (this.buoni.length > 2) this.buoni.shift(); }
+    if (this.tFerma > 7 || bordo > meta - 4) this.riprendi();
+  }
+
+  /** All'ultimo punto buono; se da lì non è più ripartita, sul punto di strada più vicino. */
+  riprendi() {
+    let p = this.buoni[0]; const { pos } = this;
+    if (!p) { let m = 1e9; p = [pos[0], pos[2], Math.atan2(this.R[6], this.R[8])]; for (const q of this.mondo.t.percorso || []) { const d = Math.hypot(q.x - pos[0], q.z - pos[2]); if (d < m) { m = d; p = [q.x, q.z, Math.atan2(q.tx, q.tz)]; } } }
+    this.nRiprese++; this.reset(...p);
   }
 
   cambia(dt, vAv) {
     const C = this.P.cambio, M = this.P.motore;
     this.tCambio = Math.max(0, this.tCambio - dt); this.tAttesa = Math.max(0, this.tAttesa - dt);
+    // gas "ricordato": alzando il piede un attimo non cambia; accelerazione filtrata: serve a capire se la marcia dopo regge
+    const t = this.gas, tenuto = this.gasTenuto = Math.max(t, this.gasTenuto - dt * 0.35);
+    this.accF += ((vAv - this.vPrec) / dt - this.accF) * Math.min(1, dt * 4); this.vPrec = vAv;
     if (this.marcia < 1 || this.tCambio > 0 || this.burnout) return;
     const w = (this.ruote[2].omega + this.ruote[3].omega) * 0.5, rap = C.rapporti;
     const g = g => w * rap[g - 1] * C.finale * RPM;
-    const t = this.gas;
-    const su = mix(C.salita[0], C.salita[1], t * t * 0.55 + t * 0.45), giu = mix(C.scalata[0], C.scalata[1], t * t);
-    if (this.marcia < rap.length && g(this.marcia) > su && this.tAttesa <= 0 && vAv > w * this.P.ruota.raggio * 0.55) {
+    const su = mix(C.salita[0], C.salita[1], tenuto * tenuto * 0.55 + tenuto * 0.45), giu = mix(C.scalata[0], C.scalata[1], t * t);
+    const spinta = k => interp(M.coppia, g(k)) * rap[k - 1] * t * C.finale * C.rendimento / (this.P.ruota.raggio * this.P.massa);
+    const regge = () => t <= 0.2 || g(this.marcia) >= C.salita[1] || this.accF - spinta(this.marcia) + spinta(this.marcia + 1) > -0.05;
+    if (this.marcia < rap.length && g(this.marcia) > su && this.tAttesa <= 0 && vAv > w * this.P.ruota.raggio * 0.55 && regge()) {
       this.marcia++; this.tCambio = C.tempoCambiata; this.tAttesa = C.attesaMinima; if (t > 0.7) this.scoppio = 1;
     } else if (this.marcia > 1 && g(this.marcia) < giu && g(this.marcia - 1) < C.salita[1] * 0.93 && this.tAttesa <= 0) {
       this.marcia--; this.tCambio = C.tempoCambiata * 0.7; this.tAttesa = C.attesaMinima;

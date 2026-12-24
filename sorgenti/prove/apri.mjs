@@ -2,12 +2,12 @@
 import { createRequire } from 'module';
 const { chromium } = createRequire(import.meta.url)('playwright'), PAGINA = new URL('../../index.html', import.meta.url).href;
 
-export async function apri(nome, larg, alt, { tocco = false, qualita = 0 } = {}) {
+export async function apri(nome, larg, alt, { tocco = false, qualita = 0, prima } = {}) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const x = await b.newContext({ viewport: { width: larg, height: alt }, deviceScaleFactor: 1, isMobile: tocco, hasTouch: tocco }), p = await x.newPage(), err = [], rete = []; let ko = 0;
   p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text().slice(0, 500))); p.on('request', r => /^https?:/.test(r.url()) && rete.push(r.url()));
   await p.addInitScript(q => { window.__fermaScala = true; if (!localStorage.getItem('ruggine.impostazioni')) localStorage.setItem('ruggine.impostazioni', JSON.stringify({ qualita: q })); }, qualita);
-  await p.goto(PAGINA); await p.waitForSelector('#avvio.pronto', { timeout: 90000 });
+  if (prima) await p.addInitScript(prima); await p.goto(PAGINA); await p.waitForSelector('#avvio.pronto', { timeout: 90000 });
   const g = {
     p, x, rete, w: ms => p.waitForTimeout(ms), S: () => p.evaluate(() => window.__gioco.stato()), imp: () => p.evaluate(() => JSON.parse(localStorage.getItem('ruggine.impostazioni'))),
     ok(n, v, s) { if (!v) ko++; console.log(v ? 'ok ' : 'KO ', `${nome}: ${n}`, s ?? ''); },

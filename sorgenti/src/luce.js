@@ -3,7 +3,7 @@ import * as T from 'three';
 import { SOLE } from './terreno.js';
 
 export const U = { // valori comuni agli shader
-  uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 511.5 }, uFoschia: { value: 0.00125 }, uTempo: { value: 0 }, uH: { value: null },
+  uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 511.5 }, uFoschia: { value: 0.00125 }, uTempo: { value: 0 }, uH: { value: null }, uInv: { value: new T.Vector2() },
   uAutoPos: { value: new T.Vector3() }, uAutoX: { value: new T.Vector3(1, 0, 0) }, uAutoZ: { value: new T.Vector3(0, 0, 1) },
 };
 
@@ -21,6 +21,11 @@ vec3 cielo(vec3 d) {
   return c + vec3(1.0, .66, .36) * pow(s, 26.) * .35 * exp(-h * 1.5);
 }`;
 
+// angoli più scuri, prima della resa dei toni: così il sole resta bianco anche in un angolo
+T.ShaderChunk.tonemapping_pars_fragment += '\nuniform vec2 uInv;';
+T.ShaderChunk.tonemapping_fragment = `#ifdef TONE_MAPPING
+if (uInv.x > 0.) { vec2 q = (gl_FragCoord.xy * uInv - vec2(.5, .54)) / vec2(.5, .54) * .7071; gl_FragColor.rgb *= mix(1., .45, clamp((length(q) - .55) / .45, 0., 1.)); }
+#endif\n` + T.ShaderChunk.tonemapping_fragment;
 T.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying vec3 vMondo;\n#endif';
 T.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vMondo = transpose(mat3(viewMatrix)) * mvPosition.xyz;\n#endif';
 T.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG

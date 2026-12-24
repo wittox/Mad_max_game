@@ -124,6 +124,8 @@ export class Terreno {
     for (let i = 0; i < 9000 && rocce.length < 230; i++) {
       const x = (r() - 0.5) * 960, z = (r() - 0.5) * 960, d = dd(x, z), o = [0, 0, 0, 0]; this.superficie(x, z, o);
       if (d < 8.5 || r() > 0.10 + o[3] * 0.9 - o[2] * 0.09) continue;
+      // niente massi incollati alle pareti
+      if (Math.hypot(this.altezza(x + 1.5, z) - this.altezza(x - 1.5, z), this.altezza(x, z + 1.5) - this.altezza(x, z - 1.5)) > 1.8) continue;
       let g = 0.35 + Math.pow(r(), 3.2) * 2.7; if (d < 14) g = Math.min(g, 0.9);
       rocce.push({ x, z, g, tipo: (r() * 5) | 0, rot: r() * 6.28, schiaccia: 0.62 + r() * 0.4, incl: (r() - 0.5) * 0.5, y: this.altezza(x, z) - g * (0.18 + r() * 0.2) });
     }

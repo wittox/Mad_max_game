@@ -6,7 +6,8 @@ const dita = matchMedia('(pointer: coarse)');
 export function misuraPalco() {
   const w = innerWidth, h = innerHeight, g = h > w && dita.matches, r = document.documentElement;
   palco.girato = g; palco.larg = g ? h : w; palco.alt = g ? w : h;
-  r.classList.toggle('girato', g); r.style.setProperty('--L', palco.larg + 'px'); r.style.setProperty('--A', palco.alt + 'px');
+  r.classList.toggle('girato', g); r.classList.toggle('basso', palco.alt < 440); // basso: impostazioni su due colonne
+  r.style.setProperty('--L', palco.larg + 'px'); r.style.setProperty('--A', palco.alt + 'px');
   return palco;
 }
 
