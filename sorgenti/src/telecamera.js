@@ -53,7 +53,7 @@ export class Telecamera {
       c.position.set(px.x + n1 * o * 2 * gr, px.y + n2 * 2 * gr, px.z - n1 * s * 2 * gr); c.up.set(0, 1, 0); c.lookAt(this.guar); c.rotateZ(n1 * .5);
       const f = 56 + Math.min(1, k / 170) ** 1.2 * 20; this.fov += (f - this.fov) * Math.min(1, dt * 2.5);
     }
-    if (Math.abs(c.fov - this.fov) > .01 || this._n !== c.near) { c.fov = this.fov; this._n = c.near; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    this.sfuma(dt); if (Math.abs(c.fov - this.fov) > .01 || this._n !== c.near) { c.fov = this.fov; this._n = c.near; c.updateProjectionMatrix(); } c.updateMatrixWorld();
   }
   /** Sposta la telecamera (px) e il punto guardato attorno al mezzo; non passa attraverso terreno, massi e costruzioni */
   attorno(dt, P, px) {
@@ -63,5 +63,25 @@ export class Telecamera {
     this.libO += (lib - this.libO) * (1 - Math.exp(-dt * (lib < this.libO ? 16 : 3))); const D = D0 * this.libO, w = G.w, x = P.x + ux * D, z = P.z + uz * D, y = Math.max(yc + uy * D, this.t.altezza(x, z) + .32), gx = this.guar;
     px.x += (x - px.x) * w; px.y += (y - px.y) * w; px.z += (z - px.z) * w; gx.x += (P.x - gx.x) * w; gx.y += (yc - gx.y) * w; gx.z += (P.z - gx.z) * w;
   }
-  subito() { this.rotta = null; this.y = undefined; this.lib = this.libO = 1; const g = this.g; g.a = g.b = g.w = g.va = g.vb = 0; g.z = 1; g.t = 9; g.torna = false; this.mostra = 0; }
+  // ---- a piedi: v = dove guarda (rotta nel mondo), i = su e giù, lontananza che si accorcia contro muri, terreno e mezzi
+  inPiedi(rotta) { this.pi = { v: rotta, i: -.10, z: 1, lib: 1, t: 9, y: null, va: 0, vi: 0, giu: false }; }
+  guardaPiedi(dx, dy, zoom = 1) { const p = this.pi, k = this.dentro ? 2.3 : 2.9; p.t = 0; p.v = avvolgi(p.v - dx * k); p.i = lim(p.i - dy * k * .62, -1.25, this.dentro ? 1.25 : .75); p.z = lim(p.z / zoom, .55, 2); }
+  /** P: posizione dei piedi; c: chi cammina (Piedi); segue: la visuale si allinea da sola a dove si va (con una mano sola non si può fare tutto) */
+  aPiedi(dt, P, c, segue) {
+    const C = this.c, p = this.pi, vo = Math.hypot(c.vx, c.vz); p.t += dt; this.tm += dt; if (p.y === null || Math.abs(P[1] - p.y) > 2.5) p.y = P[1]; p.y += (P[1] - p.y) * (1 - Math.exp(-dt * (c.aTerra ? 13 : 22)));
+    if (segue && p.t > .5 && vo > .8) { const d = avvolgi(Math.atan2(c.vx, c.vz) - p.v); p.v = avvolgi(p.v + Math.sin(d) * Math.min(1, vo / 5) * 1.5 * dt * Math.min(1, (p.t - .5) * 2)); p.i += (-.10 - p.i) * dt * .35; }
+    const ci = Math.cos(p.i), dx = Math.sin(p.v) * ci, dy = Math.sin(p.i), dz = Math.cos(p.v) * ci; C.up.set(0, 1, 0);
+    if (this.dentro) { C.near = .06; const o = Math.sin(this.tm * (6 + vo * 1.3)) * Math.min(1, vo / 4) * .016; C.position.set(P[0] + Math.sin(c.rotta) * .06, p.y + 1.64 + o, P[2] + Math.cos(c.rotta) * .06); this.guar.set(C.position.x + dx, C.position.y + dy, C.position.z + dz); this.fov += ((70 / Math.sqrt(p.z) > 85 ? 85 : 70 / Math.sqrt(p.z)) - this.fov) * Math.min(1, dt * 8); }
+    else {
+      // sopra la spalla destra: così il personaggio non copre quello che si guarda
+      C.near = .12; const h = p.y + 1.40, sp = .42, rx = -Math.cos(p.v), rz = Math.sin(p.v), s = this.fis ? this.fis.raggioTutto(P[0], h, P[2], rx * (sp + .2), 0, rz * (sp + .2), true) : -1, k = s < 0 ? sp : Math.max(0, (sp + .2) * s - .2), tx = P[0] + rx * k, tz = P[2] + rz * k, D = 3.2 * p.z + Math.min(1, vo / 6) * .4, f = this.fis ? this.fis.raggioTutto(tx, h, tz, -dx * (D + .3), -dy * (D + .3), -dz * (D + .3), true) : -1; let lib = f < 0 ? 1 : lim(((D + .3) * f - .3) / D, .10, 1);
+      for (let q = .25; q <= 1.001; q += .15) if (this.t.altezza(tx - dx * D * q, tz - dz * D * q) > h - dy * D * q - .16) { lib = Math.min(lib, Math.max(.10, q - .15)); break; } p.lib += (lib - p.lib) * (1 - Math.exp(-dt * (lib < p.lib ? 22 : 4))); const L = D * p.lib; p.vicino = L;
+      C.position.set(tx - dx * L, h - dy * L, tz - dz * L); this.guar.set(tx + dx * 6, h + dy * 6, tz + dz * 6); this.fov += (57 + Math.max(0, vo - 4) * 1.6 - this.fov) * Math.min(1, dt * 4);
+    }
+    C.lookAt(this.guar); this.sfuma(dt); C.fov = this.fov; this._n = C.near; C.updateProjectionMatrix(); C.updateMatrixWorld();
+  }
+  /** Da qui in poi la telecamera scivola dalla posizione di adesso a quella nuova */
+  passa(s = .75) { this.da = { p: this.c.position.clone(), q: this.c.quaternion.clone(), f: this.c.fov, t: 0, s }; }
+  sfuma(dt) { const d = this.da; if (!d) return; d.t += dt; const u = Math.min(1, d.t / d.s), k = u * u * (3 - 2 * u); this.c.position.lerpVectors(d.p, this.posa.copy(this.c.position), k); this.c.quaternion.slerpQuaternions(d.q, this.q.copy(this.c.quaternion), k); if (u >= 1) this.da = null; }
+  subito() { this.da = null; this.rotta = null; this.y = undefined; this.lib = this.libO = 1; const g = this.g; g.a = g.b = g.w = g.va = g.vb = 0; g.z = 1; g.t = 9; g.torna = false; this.mostra = 0; }
 }

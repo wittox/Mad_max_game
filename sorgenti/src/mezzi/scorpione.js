@@ -223,7 +223,7 @@ export default {
     { t: 'braccio', asse: 1, su: [.21, .68, -1.30], giu: [-.22, .12, -.05], r: .014 }, { t: 'braccio', asse: 1, su: [.12, .47, -1.15], giu: [-.20, 0, 0], r: .021 },
   ],
   volante: { p: [0, .935, .29], inc: .42, s: .9 }, strumenti: { p: [0, .955, .43], inc: .30, s: .85, max: 200, giri: 8 },
-  basso: [.60, .32], vista: { dist: 5.2, alt: 2.1, mira: 1.05, dentro: [0, 1.19, -.28], inc: .06 }, ombra: [.45, 1.6, .6, .7],
+  basso: [.60, .32], vista: { dist: 5.2, alt: 2.1, mira: 1.05, dentro: [0, 1.19, -.28], inc: .06, siede: { piedi: [.48, .44], schiena: .36 } }, ombra: [.45, 1.6, .6, .7],
   fiamme: [{ p: [.50, .945, -1.59], d: [.16, .42, -.89], r: .05, l: .55, quando: 'cambio', due: true }], fumo: [{ p: [.50, .945, -1.59], due: true, col: [.05, .045, .04], quanto: .6 }],
   prove: { t100: [3.8, 5.4], vmax: [160, 200], frena: [36, 52], pendenza: 26, gradino: .5 },
 };

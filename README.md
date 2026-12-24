@@ -4,9 +4,13 @@ Gioco di guida 3D nel deserto, in un solo file HTML. Si apre nel browser, su tel
 
 **Si gioca qui: https://wittox.github.io/Mad_max_game/**
 
-Deserto aperto di 2 x 2 km: strada spezzata, dune, gola di roccia, montagna, cava, lago di sale. Si parte con una vecchia auto; altri sei mezzi assurdi (corna, punte, sei ruote, sospensioni altissime) sono nascosti in giro per la mappa. **Dove c'è una colonna di fumo rosso c'è un mezzo da trovare**: ci si va vicino e da quel momento è tuo. Di fianco alle strade e sul lago di sale ci sono dodici rampe per saltare.
+Deserto aperto di 2 x 2 km: strada spezzata, dune, gola di roccia, montagna, cava, lago di sale. Si parte con una vecchia auto; altri sei mezzi assurdi (corna, punte, sei ruote, sospensioni altissime) sono nascosti in giro per la mappa. **Dove c'è una colonna di fumo rosso c'è un mezzo da trovare**: ci si va vicino, in auto o a piedi, e da quel momento è tuo. Di fianco alle strade e sul lago di sale ci sono dodici rampe per saltare.
+
+Si può scendere e andare in giro a piedi. Chi guida si sceglie nel garage: **Polvere** (spolverino, sciarpa rossa, casco con le corna) o **Lamiera** (casco saldato con corna d'ariete, tanica sulla schiena).
 
 ## Comandi
+
+### Al volante
 
 | | Telefono | PC |
 |---|---|---|
@@ -16,8 +20,18 @@ Deserto aperto di 2 x 2 km: strada spezzata, dune, gola di roccia, montagna, cav
 | Retromarcia | freno tenuto premuto da fermi | uguale |
 | Burnout | freno e acceleratore insieme, da fermi | uguale |
 | Guardare intorno | trascina il dito dove non ci sono comandi; due dita avvicinano | trascina col mouse; rotella |
+| Scendere | icona dell'omino in alto (in corsa prima frena) | E |
 
-In alto a destra: garage (mezzi trovati, indizi per gli altri e mappa), cambio visuale e impostazioni (qualità, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
+### A piedi
+
+| | Telefono | PC |
+|---|---|---|
+| Camminare e correre | leva a sinistra: poca cammina, tutta corre | WASD o frecce; Maiusc scatta |
+| Guardare intorno | trascina il dito a destra | mouse |
+| Saltare | tasto con la freccia in su | Spazio |
+| Risalire | tasto Sali, vicino a un mezzo | E |
+
+In alto a destra: garage (chi guida, mezzi trovati, indizi per gli altri e mappa; su PC tasto G), cambio visuale (tasto C) e impostazioni (qualità, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
 
 - I mezzi trovati restano salvati nel browser, e riaprendo la pagina si riparte da dove si era.
 - Se il mezzo resta incastrato o si capovolge, dopo qualche secondo torna da solo in strada.
@@ -29,6 +43,8 @@ In alto a destra: garage (mezzi trovati, indizi per gli altri e mappa), cambio v
 |---|---|
 | Valori di guida della prima auto (peso, motore, gomme, sospensioni, freni) | `src/parametri.js` |
 | Un mezzo: forma e valori di guida, tutto in un file | `src/mezzi/<nome>.js`, spiegato in `src/mezzi/LEGGIMI.md` |
+| Chi guida: forma, colori, movimenti | `src/pilota/` (`polvere.js`, `lamiera.js`, `mosse.js`), foto con `prove/studio_pilota.mjs` |
+| Camminata: velocità, salto, pendenze | `src/piedi.js` |
 | Un posto dove si trova un mezzo | `src/luoghi/<nome>.js`, spiegato in `src/luoghi/LEGGIMI.md` |
 | Terreno, strade, dove stanno i posti | `src/terreno.js` |
 
@@ -36,7 +52,7 @@ In alto a destra: garage (mezzi trovati, indizi per gli altri e mappa), cambio v
 cd sorgenti
 npm install
 npm run build        # riscrive index.html
-npm test             # guida, cambio, giro di tutte le strade e salti con ogni mezzo, uscita dagli incastri, guida a caso, frenate in curva, salite, suoni
+npm test             # guida, cambio, giro di tutte le strade e salti con ogni mezzo, uscita dagli incastri, guida a caso, frenate in curva, salite, camminate, suoni
 npm run test:browser # le stesse prove più quelle nel browser (serve Playwright), foto in prove/foto/
 ```
 

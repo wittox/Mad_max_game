@@ -249,7 +249,7 @@ export default {
     { t: 'braccio', asse: 1, su: [.18, .33, -1.28], giu: [-.18, -.09, .03], r: .024 }, { t: 'braccio', asse: 1, su: [.18, .33, -1.92], giu: [-.18, -.09, -.03], r: .024 },
   ],
   volante: { p: [0, .684, .07], inc: .46, s: .80 }, strumenti: { p: [0, .777, .300], inc: -.05, s: .9, max: 320, giri: 7 }, tergi: { x: [0, 0], y: .87, r: .26, z: -.12 }, cintura: .94, basso: [.52, .22],
-  vista: { dist: 6.8, alt: 1.95, mira: 1.02, dentro: [0, 1.0, -.27], inc: .06 }, ombra: [.72, 2.5],
+  vista: { dist: 6.8, alt: 1.95, mira: 1.02, dentro: [0, 1.0, -.27], inc: .06, siede: { piedi: [.40, .55], schiena: .55, giu: .06 } }, ombra: [.72, 2.5],
   fiamme: [{ p: [0, YT, -2.74], d: [0, 0, -1], r: .24, l: 3.4, quando: 'getto' }, { p: [.70, 1.085, -1.105], d: [.22, .80, -.55], r: .045, l: .50, quando: 'cambio', due: true }],
   fumo: [{ p: [.70, 1.10, -1.11], due: true, col: [.05, .045, .04], quanto: .7 }],
   prove: { t100: [4.2, 6.8], vmax: [250, 310], frena: [40, 56], pendenza: 14, gradino: .2 },

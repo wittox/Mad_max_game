@@ -230,7 +230,7 @@ export default {
   ],
   scorte: [{ p: [-.62, 1.897, -1.35], rot: [-.698, .3, Math.PI / 2], asse: 0 }, { p: [-.60, 1.868, -2.05], rot: [-.611, 0, Math.PI / 2], asse: 0 }],
   volante: { p: [.44, 1.72, .43], inc: .62, s: 1.1 }, strumenti: { p: [.44, 1.862, .6005], inc: .35, s: 1.08, max: 180, giri: 4 }, tergi: { x: [.38, -.37], y: 1.98, r: .27, z: .3 }, cintura: 1.90,
-  basso: [1.05, .50], vista: { dist: 10, alt: 4.1, mira: 1.55, dentro: [.42, 2.17, .15], inc: .125 }, ombra: [.80, 3.1],
+  basso: [1.05, .50], vista: { dist: 10, alt: 4.1, mira: 1.55, dentro: [.42, 2.17, .15], inc: .125, siede: { piedi: [1.30, .74], schiena: .16 } }, ombra: [.80, 3.1],
   fiamme: SCAR.flatMap((x, k) => [{ p: [x, CIMA[k] - .02, ZS], d: [0, 1, -.12], r: .06, l: .42, quando: 'gas', due: true }, ...(k % 2 ? [] : [{ p: [x, CIMA[k], ZS], d: [.05, 1, -.25], r: .08, l: .95, quando: 'cambio', due: true }])]),
   fumo: [{ p: [.56, 3.0, ZS], due: true, col: [.05, .045, .04], quanto: 1.2 }, { p: [.92, 2.8, ZS], due: true, col: [.05, .045, .04], quanto: 1 }],
   prove: { t100: [8.5, 11.5], vmax: [138, 168], frena: [48, 68], pendenza: 18, gradino: .5 },

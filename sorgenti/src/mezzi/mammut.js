@@ -263,7 +263,7 @@ export default {
   ],
   volante: { p: [1.36, 3.635, 2.15], inc: 1.0, s: 1.35 }, strumenti: { p: [1.36, 3.80, 2.44], inc: .45, s: 1.24, max: 120, giri: 2.5 }, tergi: { x: [1.50, 1.50], y: 3.76, r: .58, z: 2.6 },
   cintura: 3.94, basso: [1.9, .7],
-  vista: { dist: 14, alt: 6.6, mira: 2.5, dentro: [1.36, 4.22, 1.80], inc: .07 },
+  vista: { dist: 14, alt: 6.6, mira: 2.5, dentro: [1.36, 4.22, 1.80], inc: .07, siede: { piedi: [3.40, 2.38], schiena: .10 } },
   ombra: [1.35, 3.0, 1.2, .82],
   fumo: [{ p: [2.21, 5.0, -3.80], due: true, col: [.035, .032, .03], quanto: 1.6, r: .22 }],
   fiamme: [{ p: [2.21, 4.96, -3.76], d: [.05, 1, -.4], r: .11, l: .8, quando: 'cambio', due: true }],

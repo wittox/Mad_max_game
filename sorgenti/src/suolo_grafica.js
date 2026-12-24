@@ -23,14 +23,14 @@ export class SuoloGrafica {
         vec2 g = clamp(position.xz + aPezzo.xy, vec2(0.), vec2(${N - 1}.)); float h = float(texelFetch(uHv, ivec2(g + .5), 0).r) * ${d.altPasso.toExponential(8)} + ${d.altMin.toFixed(5)};
         vec3 transformed = vec3(g.x - ${t.meta}, h - position.y, g.y - ${t.meta}); vP = transformed;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ, uFermoPos, uFermoX, uFermoZ; uniform vec4 uAutoM, uFermoM; ${GLSL_STRATI} vec3 nMondo; float cava;`)
+        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ, uFermoPos, uFermoX, uFermoZ, uUomo; uniform vec4 uAutoM, uFermoM; ${GLSL_STRATI} vec3 nMondo; float cava;`)
         .replace('#include <map_fragment>', `
         vec2 mu = (vP.xz + ${t.meta} + .5) / ${N}.; vec4 geo = texture2D(uDatiT, mu); geo.xy = geo.xy * 2. - 1.; vec3 nG = normalize(vec3(geo.x, sqrt(max(.02, 1. - dot(geo.xy, geo.xy))), geo.y)); cava = geo.a * 1.1;
         vec4 su = texture2D(uSup, mu), zo = texture2D(uZona, mu); vec4 w = vec4(su.b, max(0., 1. - su.r - su.b - su.a), su.r, su.a); float dStr = (1. - su.g) * 8.;
         float dist = length(vViewPosition), lon = smoothstep(18., 75., dist); ombraOgg = dist > uOmbraDa ? mix(1., texture2D(uOmbreO, mu).r, smoothstep(uOmbraDa, uOmbraDa * 1.35, dist)) : 1.; // lontano: ombre dei relitti già disegnate
         vec2 p = vP.xz, dx = dFdx(p), dy = dFdy(p); vec3 px = dFdx(vP), py = dFdy(vP);
         float mac = textureLod(uCol, vec3(p / 173., 3.), 2.).a * .6 + textureLod(uCol, vec3(p.yx / 61. + .37, 1.), 3.).a * .4;
-        float rip = smoothstep(.80, .62, nG.y); w = mix(w, vec4(0., 0., 0., 1.), rip * step(su.r, .5));
+        float rip = (1. - smoothstep(.62, .80, nG.y)); w = mix(w, vec4(0., 0., 0., 1.), rip * step(su.r, .5));
         float sale = smoothstep(.30, .62, zo.a + (mac - .5) * .7); w *= 1. - sale;
         vec4 c; vec3 n; vec4 C[4]; vec3 M[4]; float hh[4]; float top = 0.;
         const vec4 TI = vec4(1. / 3.4, 1. / 3., 1. / 4., 1. / 7.);
@@ -58,14 +58,15 @@ export class SuoloGrafica {
         float ws = w.x / max(.001, w.x + w.y); al = mix(al, mix(terra, rena, ws), pista); al *= 1. - ciglio * .20 * (1. - ws * .6); det *= 1. - pista * (.35 + .4 * clamp(solco, 0., 1.));
         if (sale > .002) { // lago salato: crosta bianca a poligoni, con i bordi rialzati
           vec4 a1, a2; vec3 b1, b2; strato(4., p * .105, dx * .105, dy * .105, a1, b1); mat2 r = mat2(.80, .60, -.60, .80); strato(4., r * p * .031, r * dx * .031, r * dy * .031, a2, b2); float vic = 1. - smoothstep(14., 70., dist);
-          vec3 cs = vec3(.74, .70, .645) * (.74 + .30 * a1.a * (.35 + .65 * vic) + .20 * a2.a) * (.90 + mac * .22); cs = mix(cs, vec3(.50, .39, .30), smoothstep(.62, .40, mac + a2.a * .22) * .42); // chiazze umide e sporche
+          vec3 cs = vec3(.74, .70, .645) * (.74 + .30 * a1.a * (.35 + .65 * vic) + .20 * a2.a) * (.90 + mac * .22); cs = mix(cs, vec3(.50, .39, .30), (1. - smoothstep(.40, .62, mac + a2.a * .22)) * .42); // chiazze umide e sporche
           al = mix(al, cs, sale); det = mix(det, b1.xy * (.35 + .65 * vic) + (b2.xy * r) * .8, sale); }
         diffuseColor.rgb = al;
         nMondo = normalize(vec3(nG.x + det.x, nG.y, nG.z + det.y));
         // ombra morbida sotto la scocca del mezzo che si guida e di quello parcheggiato più vicino
         vec3 dA = vP - uAutoPos; vec2 qa = abs(vec2(dot(dA, uAutoX), dot(dA, uAutoZ))) - uAutoM.xy; float oa = length(max(qa, 0.)) + min(max(qa.x, qa.y), 0.);
-        cava *= mix(1., smoothstep(-.35, uAutoM.z, oa) * uAutoM.w + 1. - uAutoM.w, smoothstep(1.0, .15, abs(dA.y)));
-        dA = vP - uFermoPos; if (abs(dA.y) < 1.) { qa = abs(vec2(dot(dA, uFermoX), dot(dA, uFermoZ))) - uFermoM.xy; oa = length(max(qa, 0.)) + min(max(qa.x, qa.y), 0.); cava *= mix(1., smoothstep(-.35, uFermoM.z, oa) * uFermoM.w + 1. - uFermoM.w, smoothstep(1.0, .15, abs(dA.y))); }`)
+        cava *= mix(1., smoothstep(-.35, uAutoM.z, oa) * uAutoM.w + 1. - uAutoM.w, (1. - smoothstep(.15, 1.0, abs(dA.y))));
+        dA = vP - uFermoPos; if (abs(dA.y) < 1.) { qa = abs(vec2(dot(dA, uFermoX), dot(dA, uFermoZ))) - uFermoM.xy; oa = length(max(qa, 0.)) + min(max(qa.x, qa.y), 0.); cava *= mix(1., smoothstep(-.35, uFermoM.z, oa) * uFermoM.w + 1. - uFermoM.w, (1. - smoothstep(.15, 1.0, abs(dA.y)))); }
+        dA = vP - uUomo; cava *= 1. - .50 * (1. - smoothstep(.06, .42, length(dA.xz))) * (1. - smoothstep(.05, .9, abs(dA.y)));`)
         .replace('#include <lights_fragment_begin>', () => T.ShaderChunk.lights_fragment_begin.replace('ombraMondo()', 'ombraMondo() * ombraOgg'))
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.95, .80, asf), .66, sale);')
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(nMondo, 0.)).xyz); vec3 nonPerturbedNormal = normal;')
@@ -117,7 +118,7 @@ export class Arredo {
         vec3 an = pow(abs(vNL), vec3(4.)); an /= an.x + an.y + an.z; vec3 q = vL / 3.1; vec3 a = dFdx(q), b = dFdy(q); vec4 c1, c2, c3; vec3 n1, n2, n3;
         strato(3., q.zy, a.zy, b.zy, c1, n1); strato(3., q.xz, a.xz, b.xz, c2, n2); strato(3., q.xy, a.xy, b.xy, c3, n3);
         diffuseColor.rgb = (c1 * an.x + c2 * an.y + c3 * an.z).rgb * 1.08; perN = vec3(0., n1.y, n1.x) * an.x + vec3(n2.x, 0., n2.y) * an.y + vec3(n3.x, n3.y, 0.) * an.z;
-        float pol = smoothstep(.55, .95, normalize(vNW).y + perN.y * .3) * .6 + smoothstep(.1, -.35, vPiede) * .55; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .32, .19), clamp(pol, 0., .8));`)
+        float pol = smoothstep(.55, .95, normalize(vNW).y + perN.y * .3) * .6 + (1. - smoothstep(-.35, .1, vPiede)) * .55; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.50, .32, .19), clamp(pol, 0., .8));`)
         .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(perN * 1.5, 0.)).xyz);').replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= smoothstep(-.7, .5, vPiede) * .7 + .3;');
     }, 'rocce');
     // cinque sassi diversi: sfera spaccata da piani casuali, strati orizzontali più teneri scavati dal vento, rumore
@@ -144,12 +145,12 @@ export class Arredo {
     const mZ = vesti(new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: T.DoubleSide }), sh => { sh.uniforms.uCol = strati.col; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTempo; uniform vec3 uAutoPos, uAutoX, uAutoZ; uniform vec4 uAutoM; attribute float aStoffa; varying vec4 vZan;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vZan = vec4(position, aStoffa);
       vec3 bZ = instanceMatrix[3].xyz, dZ = bZ - uAutoPos; float fZ = bZ.x * .7 + bZ.z * .9; transformed.x += aStoffa * (.05 * sin(uTempo * 7. + fZ - aStoffa * 3.) + .03 * sin(uTempo * 11.3 + fZ)); transformed.y += aStoffa * .03 * sin(uTempo * 5.1 + fZ);
-      vec2 qZ = abs(vec2(dot(dZ, uAutoX), dot(dZ, uAutoZ))) - uAutoM.xy; float kZ = smoothstep(1.2, .15, length(max(qZ, 0.))) * step(abs(dZ.y), 3.); vec3 vZ = transpose(mat3(instanceMatrix)) * vec3(normalize(dZ.xz + vec2(1e-4)), 0.).xzy; transformed.xz += vZ.xz * position.y * kZ * .95; transformed.y *= 1. - .82 * kZ;`);
+      vec2 qZ = abs(vec2(dot(dZ, uAutoX), dot(dZ, uAutoZ))) - uAutoM.xy; float kZ = (1. - smoothstep(.15, 1.2, length(max(qZ, 0.)))) * step(abs(dZ.y), 3.); vec3 vZ = transpose(mat3(instanceMatrix)) * vec3(normalize(dZ.xz + vec2(1e-4)), 0.).xzy; transformed.xz += vZ.xz * position.y * kZ * .95; transformed.y *= 1. - .82 * kZ;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vZan; uniform highp sampler2DArray uCol;').replace('#include <color_fragment>', `#include <color_fragment>
       float zA = texture(uCol, vec3(vZan.y * .16 + .3, atan(vZan.z, vZan.x - .05) * .21 + vZan.x * .9, 3.)).a, zB = texture(uCol, vec3(vZan.xy * vec2(.9, .7) + vZan.z, 1.)).a, rosso = step(.25, vColor.r) * step(vColor.g, .1), osso = step(.4, vColor.g);
       if (vZan.w > .55 + zB * .75) discard; // orli strappati
-      diffuseColor.rgb *= mix(.50 + zA * .95, .62 + zA * .62, osso); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .20, .13) * (.6 + zB), rosso * smoothstep(.30, .72, zB) * .62 + osso * smoothstep(.62, .02, vZan.y) * .72);
-      diffuseColor.rgb *= 1. - osso * smoothstep(.50, .30, zA) * .45;`); }, 'paletti');
+      diffuseColor.rgb *= mix(.50 + zA * .95, .62 + zA * .62, osso); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .20, .13) * (.6 + zB), rosso * smoothstep(.30, .72, zB) * .62 + osso * (1. - smoothstep(.02, .62, vZan.y)) * .72);
+      diffuseColor.rgb *= 1. - osso * (1. - smoothstep(.30, .50, zA)) * .45;`); }, 'paletti');
     for (let k = 0; k < 2; k++) this.gruppo(paletto(k), mZ, t.paletti.filter(o => o.tipo === k).map(o => { e.set(o.incl, o.rot, o.incl2); q.setFromEuler(e); p.set(o.x, o.y, o.z); return { m: new T.Matrix4().compose(p, q, s.set(o.g, o.g, o.g)), x: o.x, y: o.y, z: o.z, r: 1 }; }), scena, 260, true);
     // bidoni
     const mB = this.mB = vesti(new T.MeshStandardMaterial({ color: 0xffffff, roughness: .6, metalness: .25, vertexColors: true }), sh => { sh.uniforms.uLam = { value: tex.lamiera }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aId; varying vec3 vL; varying float vId;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position; vId = aId;');

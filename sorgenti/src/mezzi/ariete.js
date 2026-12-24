@@ -248,7 +248,7 @@ export default {
   scorte: [{ p: [-.27, 1.20, -3.075], rot: [0, Math.PI / 2, 0], asse: 0, s: .9 }],
   volante: { p: [.37, 1.34, .43], inc: .42, s: 1.05 }, strumenti: { p: [.37, 1.382, .562], inc: -.12, s: 1.08, max: 200, giri: 6 }, tergi: { x: [.36, .36], y: 1.33, r: .36, z: .3 },
   cintura: 1.38, basso: [.82, .46],
-  vista: { dist: 7.8, alt: 2.9, mira: 1.15, dentro: [.37, 1.62, -.02], inc: .075 },
+  vista: { dist: 7.8, alt: 2.9, mira: 1.15, dentro: [.37, 1.62, -.02], inc: .075, siede: { piedi: [.93, .62], schiena: .20 } },
   ombra: [.72, 2.5],
   fiamme: TUBI.map((T, k) => ({ p: T[8], d: [.20, .80 - .04 * k, -.42], r: .055, l: .55 - .06 * k, quando: 'cambio', due: true })), fumo: [{ p: TUBI[0][8], due: true, col: [.05, .045, .04], quanto: 1 }],
   prove: { t100: [6, 8.8], vmax: [155, 195], frena: [46, 64], pendenza: 26, gradino: .5 },

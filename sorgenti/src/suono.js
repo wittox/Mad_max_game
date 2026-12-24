@@ -43,6 +43,14 @@ const somma = (...L) => { const o = new Float32Array(L[0][0].length); for (const
 function sassetti(s, quanti, fa, fb, seme) { const r = caso(seme), o = new Float32Array(s * FS | 0); for (let k = 0; k < quanti; k++) { const p = (r() * o.length) | 0, f = 6.28 * (fa + (fb - fa) * r()) / FS, d = (.0012 + r() * .005) * FS, a = Math.pow(r(), 2.5); for (let i = 0; i < d * 6; i++) o[(p + i) % o.length] += a * Math.sin(i * f) * Math.exp(-i / d); } return o; }
 function modi(s, L, seme, rum) { const r = caso(seme), o = new Float32Array(s * FS | 0); for (const [f, a, d] of L) { const w = 6.28318 * f / FS, ph = r() * 6; for (let i = 0; i < o.length; i++) o[i] += a * Math.sin(i * w + ph) * Math.exp(-i / (d * FS)); } if (rum) { let l = 0; for (let i = 0; i < o.length; i++) { l += (r() * 2 - 1 - l) * rum[1]; o[i] += l * rum[0] * Math.exp(-i / (rum[2] * FS)); } } for (let i = 0; i < 40; i++) o[i] *= i / 40; return norma(o, 1.1); }
 
+/** Un passo di stivale: tallone, poi punta. tipo: 0 duro, 1 terra, 2 sabbia, 3 lamiera */
+function passoSu(tipo, seme) {
+  const r = caso(seme), n = .30 * FS | 0, o = new Float32Array(n), un = (da, forte) => { const i0 = da * FS | 0, d = [.010, .034, .055, .012][tipo] * (.8 + r() * .5) * FS, t = (.016 + r() * .006) * FS, f0 = 6.283 * ([96, 78, 58, 120][tipo] * (.9 + r() * .25)) / FS; let l = 0, h = 0; const lp = [.55, .34, .24, .5][tipo];
+    for (let i = 0; i0 + i < n; i++) { const w = r() * 2 - 1; l += (w - l) * lp; h += (l - h) * .06; const e = (1 - Math.exp(-i / ([14, 60, 150, 14][tipo]))) * Math.exp(-i / d); o[i0 + i] += forte * ((l - h) * e * [1.1, 1.25, 1.35, .7][tipo] + Math.sin(i * f0) * Math.exp(-i / t) * [.75, .85, .50, .5][tipo]); }
+    const gr = [7, 26, 10, 3][tipo]; for (let k = 0; k < gr; k++) { const q = i0 + (r() * [.03, .10, .13, .03][tipo] * FS | 0), f = 6.283 * ([900, 700, 1400, 1200][tipo] + r() * [2600, 2900, 2600, 2000][tipo]) / FS, dd = (.0008 + r() * .0026) * FS, a = forte * [.30, .42, .13, .25][tipo] * r() * r(); for (let i = 0; i < dd * 6 && q + i < n; i++) o[q + i] += a * Math.sin(i * f) * Math.exp(-i / dd); }
+    if (tipo === 3) for (const [f, a, dd] of [[172, .5, .10], [406, .42, .13], [688, .30, .10], [1240, .16, .07], [2110, .08, .04]]) { const q = 6.283 * f * (.96 + r() * .08) / FS; for (let i = 0; i0 + i < n; i++) o[i0 + i] += forte * a * Math.sin(i * q) * Math.exp(-i / (dd * FS)); } };
+  un(0, 1); un(.062 + r() * .022, .55); for (let i = 0; i < 400; i++) o[n - 1 - i] *= i / 400; return norma(o, 1.0);
+}
 /** I 12 campioni del motore di un mezzo. */
 export function voceDi(id) { const S = {}, V = VOCI[id] || {}; (V.regimi || REGIMI).forEach((g, i) => { S['gas' + i] = campioneMotore(g, 1, 10 + i, V); S['ril' + i] = campioneMotore(g, 0, 40 + i, V); }); return S; }
 export function tuttiISuoni() { // nome -> Float32Array a 32 kHz
@@ -63,12 +71,15 @@ export function tuttiISuoni() { // nome -> Float32Array a 32 kHz
   for (let k = 0; k < 3; k++) S['sasso' + k] = modi(.12, [[640 + k * 410, 1, .010], [1420 + k * 530, .6, .012], [290 + k * 60, .5, .02]], 20 + k, [1.2, .6, .005]);
   S.sfiato = modi(.28, [[96, 1, .03], [71, .8, .05]], 30, [3.5, .5, .035]);
   S.getto = norma(ciclico(somma([filtra(w, 'b', 240, .4), 1], [filtra(w2, 'b', 1100, .35), .55], [filtra(w, 'l', 90), .9]), m), .9);
+  for (let t = 0; t < 4; t++) for (let k = 0; k < 4; k++) S['passo' + t + k] = passoSu(t, 300 + t * 10 + k);
+  { const a = modi(.55, [[84, 1, .045], [131, .8, .05], [208, .5, .045], [462, .22, .06], [731, .14, .05]], 61, [2.4, .35, .018]), b = modi(.55, [[1650, .5, .006], [2900, .35, .005], [980, .4, .010]], 62, [1.2, .7, .004]), o = new Float32Array(a.length); const d = .045 * FS | 0; for (let i = 0; i < o.length; i++) o[i] = a[i] * .9 + (i < b.length - d ? b[i] * .30 : 0) * (i < 900 ? 1 : 0) + (i >= d ? b[i - d] * .5 : 0); S.portiera = norma(o, 1.1); }
+  S.fruscio = norma(ciclico(filtra(filtra(bianco(.42, 71), 'b', 1500, .5).map((x, i, A) => x * Math.sin(Math.PI * Math.min(1, i / A.length)) ** 2), 'l', 4200), 200), .8); S.tonfo = modi(.4, [[52, 1, .05], [88, .6, .04]], 63, [2.2, .22, .045]);
   S.trovato = modi(2.6, [[73.4, 1, .9], [110, .8, .8], [146.8, .7, .7], [220, .35, .5], [293.7, .22, .4], [440, .10, .3]], 31, [1.4, .12, .10]);
   return S;
 }
 
 /** Se il browser non dà l'audio si gioca lo stesso, in silenzio. */
-export const MUTO = { c: { suspend: async () => {}, resume: async () => {} }, carica() {}, mezzo() {}, uno() {}, attiva() {}, volume() {}, aggiorna(dt, v) { for (const o of v.ruote) o.colpo = 0; } };
+export const MUTO = { c: { suspend: async () => {}, resume: async () => {} }, carica() {}, mezzo() {}, uno() {}, attiva() {}, volume() {}, motore() {}, passo() {}, aggiorna(dt, v) { for (const o of v.ruote) o.colpo = 0; } };
 
 export class Suono {
   constructor(vol) { const A = window.AudioContext || window.webkitAudioContext; this.c = new A({ latencyHint: 'interactive' }); this.pronto = false; const c = this.c; this.master = c.createGain(); this.master.gain.value = 0; this.vol = vol; const k = c.createDynamicsCompressor(); k.threshold.value = -15; k.ratio.value = 4; k.attack.value = .004; k.release.value = .18; this.master.connect(k).connect(c.destination); this.fuori = c.createBiquadFilter(); this.fuori.type = 'lowpass'; this.fuori.frequency.value = 9000; this.fuori.connect(this.master); }
@@ -85,9 +96,13 @@ export class Suono {
     // I campioni del motore partono insieme e girano sempre in fase, scoppio su scoppio: se no, sfumando, a bassi giri si cancellano fra loro.
     // vel[i] * giri = velocità di lettura; il rapporto toglie l'arrotondamento della lunghezza, che li farebbe sfasare in qualche minuto.
     this.vel = R.map((r, i) => { const L = B['gas' + i].length, ciclo = 120 / r * FS; return L / (Math.round(L / ciclo) * ciclo) / r; }); const g0 = this.gr = R[0] * 1.15, t0 = c.currentTime + .05;
-    this.mot = c.createGain(); this.mot.gain.value = .95 * (V.forte || 1); this.mot.connect(this.fuori); this.G = R.map((_, i) => ['gas', 'ril'].map(n => this.anello(B[n + i], this.mot, g0 * this.vel[i], t0, 0))); this.ca = 0; this.pronto = true; this.F = null; this.gira = 0;
+    this.mot = c.createGain(); this.mot.gain.value = this.spento ? 0 : .95 * (V.forte || 1); this.mot.connect(this.fuori); this.G = R.map((_, i) => ['gas', 'ril'].map(n => this.anello(B[n + i], this.mot, g0 * this.vel[i], t0, 0))); this.ca = 0; this.pronto = true; this.F = null; this.gira = 0;
     if (V.fischio) { const g = c.createGain(); g.gain.value = 0; g.connect(this.mot); const o = [1, 1.503].map((k, i) => { const x = c.createOscillator(); x.type = i ? 'sine' : 'triangle'; x.frequency.value = V.fischio.da * k; x.connect(g); x.start(); return x; }); this.F = { o, g: g.gain }; }
   }
+  /** Motore acceso o spento (quando si scende) */
+  motore(si) { this.spento = !si; if (this.mot) this.mot.gain.setTargetAtTime(si ? .95 * (this.V.forte || 1) : 0, this.c.currentTime + (si ? .18 : 0), si ? .10 : .28); }
+  /** Un passo: s superficie sotto il piede, forza 0..1, lamiera: si cammina su qualcosa di costruito */
+  passo(s, forza, lamiera) { const t = lamiera ? 3 : s[2] > .5 ? 2 : s[1] + s[4] > .5 ? 1 : 0; this.uno('passo' + t + (Math.random() * 4 | 0), (.16 + .5 * forza) * [.8, 1, .8, .8][t], .9 + Math.random() * .2, (Math.random() - .5) * .15); if (forza > .4 && Math.random() < .5) this.uno('fruscio', .10 * forza, .8 + Math.random() * .5); }
   attiva() { if (this.c.state !== 'running') this.c.resume().catch(() => {}); }
   volume(v) { this.vol = v; }
   uno(n, vol, rate = 1, pan = 0) { if (!this.pronto || vol < .01 || this.c.state !== 'running') return; const c = this.c, s = c.createBufferSource(); s.buffer = this.b[n]; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = Math.min(1.4, vol); let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = lim(pan, -1, 1); o = o.connect(p); } o.connect(this.fuori); s.start(); }

@@ -20,7 +20,8 @@ export default {
   tergi: { x: [.38,-.22], y: .93, r: .33, z: .02 },                    // facoltativo: archi puliti sul parabrezza (centri x, altezza dei perni, raggio, z minima)
   cintura: 1.02,                                                       // altezza del bordo basso dei vetri (sotto sono più sporchi)
   basso: [.62, .32],                                                   // zona bassa che prende più ruggine e polvere: da questa altezza in giù
-  vista: { dist: 5.7, alt: 2.02, mira: 1.02, dentro: [.37,1.125,-.33], inc: .075 }, // telecamera dietro (distanza, altezza, altezza guardata) e occhi del guidatore
+  vista: { dist: 5.7, alt: 2.02, mira: 1.02, dentro: [.37,1.125,-.33], inc: .075, // telecamera dietro (distanza, altezza, altezza guardata) e occhi del guidatore
+    siede: { piedi: [.49,.46], schiena: .42, giu: .04 } }, // dove tiene i piedi (altezza, avanti), quanto è sdraiato (radianti), di quanto abbassa la testa sotto il tetto
   ombra: [.62, 2.0],                                                   // mezza larghezza e mezza lunghezza dell'ombra scura sotto la pancia (circa carreggiata interna x passo)
   fiamme: [{ p, d, r, l, quando: 'cambio'|'gas'|'getto', due: true }], // 'cambio' = botto quando cambia, 'gas' = continua a tavoletta, 'getto' = turbina
   fumo: [{ p, due: true, col: [.05,.045,.04], quanto: 1 }],            // fumo nero dagli scarichi quando si accelera
@@ -76,6 +77,7 @@ Pezzi stirati a ogni fotogramma fra un punto della cassa (`su`, coordinate assol
 node prove/studio.mjs <id> <cartella> tre dietro fianco muso gioco dentro   # foto + controlli sulla geometria (5 secondi)
 node prove/studio.mjs <id> <cartella> "cam:x,y,z,mx,my,mz,fov" --w 900 --h 600   # da un punto qualsiasi
    altre opzioni: --su .3 (ruote compresse di .3 m), --incrocia (una su e una giù), --sterzo .5, --fiamme 1, --rovesci (facce al contrario in viola)
+node prove/studio_pilota.mjs <cartella> guida@lato guida@fronte guida@sopra --mezzo <id>   # chi guida, seduto al volante
 node prove/mezzo.mjs <id>                                                   # prova su strada, 3 secondi: tutto deve dire ok
 ```
 

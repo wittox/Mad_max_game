@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { U, ATMOSFERA } from './luce.js';
 import { SOLE } from './terreno.js';
-import { LIV } from './fisica.js';
+import { LIV, specchia } from './fisica.js';
 import { materialeLamiera, geo, creaFiamme, MezzoGrafica } from './mezzo_grafica.js';
 import { LUOGHI, OGGETTI } from './luoghi/tutti.js';
 import { mezzo } from './mezzi/tutti.js';
@@ -48,7 +48,7 @@ function creaFumi(posti, tex) { // fumo rosso da segnalazione: si vede da un chi
         vec4 c = viewMatrix * vec4(p, 1.); float d = -c.z, a = k + uTempo * .05 * sin(k * 3.), s = sin(a), o = cos(a); vRot = a; vQ = position.xy; c.xy += mat2(o, s, -s, o) * position.xy * r; float ti = floor(mod(k, 4.));
         vU = (position.xy * .5 + .5) * .5 + vec2(mod(ti, 2.), floor(ti * .5)) * .5; vT = t; vA = uAcc[int(aK + .5)] * min(1., t * 9.) * pow(1. - t, .7) * smoothstep(6., 45., d); vMondo = transpose(mat3(viewMatrix)) * c.xyz; gl_Position = vA < .004 ? vec4(2., 2., 2., 1.) : projectionMatrix * c; }`,
     fragmentShader: `varying vec2 vU, vQ; varying float vA, vRot, vT; varying vec3 vMondo; uniform sampler2D uT; ${ATMOSFERA}
-      void main(){ vec2 u = vec2(vU.x / 3., vU.y); float a = texture2D(uT, u + vec2(2. / 3., 0.)).r; a = smoothstep(.02, .8, a) * smoothstep(1., .25, length(vQ)) * vA * .72; if (a < .004) discard;
+      void main(){ vec2 u = vec2(vU.x / 3., vU.y); float a = texture2D(uT, u + vec2(2. / 3., 0.)).r; a = smoothstep(.02, .8, a) * (1. - smoothstep(.25, 1., length(vQ))) * vA * .72; if (a < .004) discard;
         float R = texture2D(uT, u).r, A = texture2D(uT, u + vec2(1. / 3., 0.)).r; vec3 L = (viewMatrix * vec4(uSole, 0.)).xyz; float s = sin(-vRot), k = cos(-vRot); L.xy = mat2(k, s, -s, k) * L.xy; float l = (L.x > 0. ? R : 1. - R) * abs(L.x) + (L.y > 0. ? A : 1. - A) * abs(L.y); l /= abs(L.x) + abs(L.y) + .001;
         vec3 c = mix(vec3(.62, .035, .018), vec3(.42, .075, .055), vT) * (vec3(2.4, 1.65, 1.1) * l + vec3(.42, .38, .37)); float dd = length(vMondo), f = 1. - exp(-dd * uFoschia * .20); c = mix(c, aria(vMondo), f); gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
@@ -60,7 +60,7 @@ function creaFumi(posti, tex) { // fumo rosso da segnalazione: si vede da un chi
 export class Posti {
   /** G: { luoghi, oggetti } forme già calcolate; ao: ombre di contatto per nome; trovati: Set dei mezzi già presi */
   constructor({ terreno, scena, fisica, tex, squadra, G, ao, trovati, prepara }) {
-    this.prepara = prepara; this.t = terreno; this.scena = scena; this.tex = tex; this.sq = squadra; this.ao = ao; this.trovati = trovati; this.cose = []; const q = new T.Quaternion(), su = new T.Vector3(0, 1, 0);
+    this.prepara = prepara; this.t = terreno; this.scena = scena; this.tex = tex; this.sq = squadra; this.fis = fisica; this.ao = ao; this.trovati = trovati; this.cose = []; const q = new T.Quaternion(), su = new T.Vector3(0, 1, 0);
     // luoghi
     const mL = materiale(tex, false); this.luoghi = []; this.lista = [];
     for (const p of terreno.posti) {
@@ -86,16 +86,19 @@ export class Posti {
   ombraDi(nome, f) { const a = this.ao[nome]; if (a && a.length !== f.p.length / 3) { console.warn('ombre di contatto da rifare:', nome); return null; } return a || null; }
   /** Il mezzo parcheggiato si costruisce quando ci si avvicina: i conti li fa la squadra, qui resta solo il montaggio. */
   async parcheggia(p) {
-    p.inCorso = true; if (this.prepara) this.prepara(p.mezzo); try { if (!p.def._g) p.def._g = await this.sq.fai('mezzo', p.def.id); if (this.trovati.has(p.mezzo)) return; const m = p.graf = new MezzoGrafica(p.def, this.tex, this.ao[p.def.id] || null, this.scena); m.g.position.set(p.x, this.t.altezza(p.x, p.z), p.z); m.g.rotation.y = p.rot; m.matC.u.uPolvere.value = .62; m.matR.u.uPolvere.value = .75; m.matC.u.uFari.value = 0; } catch (e) { console.warn('mezzo non costruito:', p.mezzo, e); p.guasto = true; }
+    p.inCorso = true; if (this.prepara) this.prepara(p.mezzo); try { if (!p.def._g) p.def._g = await this.sq.fai('mezzo', p.def.id); if (this.trovati.has(p.mezzo)) return; const m = p.graf = new MezzoGrafica(p.def, this.tex, this.ao[p.def.id] || null, this.scena); m.g.position.set(p.x, this.t.altezza(p.x, p.z), p.z); m.g.rotation.y = p.rot; m.matC.u.uPolvere.value = .62; m.matR.u.uPolvere.value = .75; m.matC.u.uFari.value = 0; if (this.fis && p.def.P.gusci) { const s = Math.sin(p.rot / 2), k = Math.cos(p.rot / 2); p.corpo = this.fis.creaFisso(p.def.P.gusci.map(specchia), m.g.position.x, m.g.position.y, m.g.position.z, [0, s, 0, k]); } /* chi arriva a piedi non ci passa attraverso */ } catch (e) { console.warn('mezzo non costruito:', p.mezzo, e); p.guasto = true; }
   }
   /** Ombra scura sotto la pancia del mezzo parcheggiato più vicino: senza, in ombra sembra appeso in aria */
   poggia(x, z) { let m = 1e9, q = null; for (const p of this.lista) if (p.graf) { const d = Math.hypot(p.x - x, p.z - z); if (d < m) { m = d; q = p; } } if (q === this.appoggiato) return; this.appoggiato = q; if (!q) { U.uFermoPos.value.set(0, -9999, 0); return; } const c = Math.cos(q.rot), s = Math.sin(q.rot), o = q.def.ombra || [.62, 2]; U.uFermoPos.value.copy(q.graf.g.position); U.uFermoX.value.set(c, 0, -s); U.uFermoZ.value.set(s, 0, c); U.uFermoM.value.set(o[0], o[1], o[2] ?? .62, o[3] ?? .82); }
-  togli(p) { if (p.graf) { p.graf.elimina(); p.graf = null; } const k = this.lista.indexOf(p); if (this.fumi) this.fumi.userData.acc[k] = Math.min(this.fumi.userData.acc[k], .999); }
+  /** Qualcuno ci sale: il modello passa a chi guida, il blocco solido sparisce */
+  prendi(p) { const g = p.graf; p.graf = null; p.libero = false; this.sgombera(p); return g; }
+  sgombera(p) { if (p.corpo) { this.fis.togli(p.corpo); p.corpo = null; } }
+  togli(p) { this.sgombera(p); p.libero = false; if (p.graf) { p.graf.elimina(); p.graf = null; } const k = this.lista.indexOf(p); if (this.fumi) this.fumi.userData.acc[k] = Math.min(this.fumi.userData.acc[k], .999); }
   /** -> il posto del mezzo appena raggiunto, oppure null */
   aggiorna(dt, x, z, cam, dett, tick) {
     let preso = null;
     this.lista.forEach((p, k) => {
-      const d = Math.hypot(p.x - x, p.z - z), t = this.trovati.has(p.mezzo); if (t) { const a = this.fumi.userData.acc; a[k] = Math.max(0, a[k] - dt * .25); if (p.graf) this.togli(p); return; }
+      const d = Math.hypot(p.x - x, p.z - z), t = this.trovati.has(p.mezzo); if (t) { const a = this.fumi.userData.acc; a[k] = Math.max(0, a[k] - dt * .25); if (p.graf) { if (!p.libero || d > 430) this.togli(p); else p.graf.g.visible = d < 235 * dett; } return; } // libero: trovato a piedi, resta lì finché non ci si sale
       if (d < 430 && !p.inCorso && !p.guasto) this.parcheggia(p); if (p.graf) p.graf.g.visible = d < 235 * dett; if (d < p.raggioPresa) preso = p; // più lontano di così sarebbe un puntino
     });
     this.poggia(x, z);

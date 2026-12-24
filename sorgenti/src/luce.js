@@ -4,6 +4,7 @@ import { SOLE } from './terreno.js';
 
 export const U = { // valori comuni agli shader
   uSole: { value: new T.Vector3(...SOLE) }, uDatiT: { value: null }, uMeta: { value: 1023.5 }, uZona: { value: null }, uFoschia: { value: 0.00092 }, uTempo: { value: 0 }, uH: { value: null }, uOmbreO: { value: null }, uOmbraDa: { value: 40 }, uInv: { value: new T.Vector2() },
+  uUomo: { value: new T.Vector3(0, -9999, 0) }, // piedi di chi cammina
   uFermoPos: { value: new T.Vector3(0, -9999, 0) }, uFermoX: { value: new T.Vector3(1, 0, 0) }, uFermoZ: { value: new T.Vector3(0, 0, 1) }, uFermoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo parcheggiato più vicino: anche lui ha l'ombra di contatto
   uAutoPos: { value: new T.Vector3() }, uAutoX: { value: new T.Vector3(1, 0, 0) }, uAutoZ: { value: new T.Vector3(0, 0, 1) }, uAutoM: { value: new T.Vector4(.62, 2, .62, .82) }, // mezzo del giocatore: posto, assi, ingombro dell'ombra di contatto
 };
@@ -58,7 +59,7 @@ export function creaCielo(texNuvole) {
         if (d.y > .015) { vec2 q = d.xz / (d.y + .10); float a = texture2D(uNuv, q * .055 + uTempo * .0004).r, b = texture2D(uNuv, q.yx * .17 + 3.).r; float n = smoothstep(.46, .95, a * .75 + b * .28) * smoothstep(.015, .16, d.y);
           float s = max(dot(d, uSole), 0.); c = mix(c, mix(vec3(.58, .50, .46), vec3(1.15, .86, .60), .35 + .65 * pow(s, 3.)) + pow(s, 24.) * vec3(1.2, .7, .35), n * .55); }
         float s = dot(d, uSole); c += uDisco * (vec3(26., 17., 8.5) * smoothstep(.99972, .99985, s) + vec3(1.6, .95, .45) * pow(max(s, 0.), 900.));
-        if (d.y < 0.) c = mix(aria(d), vec3(.30, .20, .13), smoothstep(0., -.25, d.y) * (1. - uDisco));
+        if (d.y < 0.) c = mix(aria(d), vec3(.30, .20, .13), (1. - smoothstep(-.25, 0., d.y)) * (1. - uDisco));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

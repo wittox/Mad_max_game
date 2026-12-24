@@ -1,0 +1,64 @@
+// Chi cammina: una capsula che si muove nel mondo fisico (il personaggio virtuale di Jolt). Sale i gradini, scivola lungo i muri, sta in piedi sulle pendenze.
+import { LIV, specchia } from './fisica.js';
+const lim = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, avvolgi = a => Math.atan2(Math.sin(a), Math.cos(a));
+export const PIEDI = { alto: 1.78, raggio: .28, cammina: 1.7, corre: 5.3, scatta: 6.3, salto: 1.0, pesa: 16, pendenza: 50, gradino: .42 }; // metri, m/s, gravità (più forte del vero: i salti non sembrano sulla luna), gradi
+
+/** Mezze misure (larghezza, lunghezza) e altezza di un mezzo, dai suoi blocchi solidi */
+export function ingombro(P) { if (P._ing) return P._ing; const q = (P.gusci || [[[.93, .3, 2.36], [.93, 1.3, -2.42]]]).flat(); return P._ing = { x: Math.max(...q.map(p => Math.abs(p[0]))), z0: Math.min(...q.map(p => p[2])), z1: Math.max(...q.map(p => p[2])), y: Math.max(...q.map(p => p[1])) }; }
+
+export class Piedi {
+  constructor(mondo) {
+    this.m = mondo; const J = this.J = mondo.J, { alto: H, raggio: R } = PIEDI, forma = new J.RotatedTranslatedShapeSettings(new J.Vec3(0, H / 2, 0), new J.Quat(0, 0, 0, 1), new J.CapsuleShapeSettings(H / 2 - R, R)).Create().Get(); forma.AddRef();
+    const s = new J.CharacterVirtualSettings(); s.mMass = 85; s.mMaxStrength = 260; s.mMaxSlopeAngle = PIEDI.pendenza * Math.PI / 180; s.mShape = forma; s.mBackFaceMode = J.EBackFaceMode_CollideWithBackFaces; s.mCharacterPadding = .02; s.mPenetrationRecoverySpeed = 1; s.mPredictiveContactDistance = .1; s.mSupportingVolume = new J.Plane(new J.Vec3(0, 1, 0), -R);
+    this._p = new J.RVec3(0, 0, 0); this._v = new J.Vec3(0, 0, 0); this._g = new J.Vec3(0, -PIEDI.pesa, 0); this.c = new J.CharacterVirtual(s, this._p, new J.Quat(0, 0, 0, 1), mondo.sis);
+    this.u = new J.ExtendedUpdateSettings(); this.u.mWalkStairsStepUp = new J.Vec3(0, PIEDI.gradino, 0); this._giu = new J.Vec3(0, -.45, 0); this._zero = new J.Vec3(0, 0, 0); this.bf = new J.BodyFilter(); this.sf = new J.ShapeFilter(); this.sup = [0, 1, 0, 0, 0]; this.pos = [0, 0, 0]; this.vel = [0, 0, 0]; this.azzera();
+  }
+  azzera() { this.vy = 0; this.vx = 0; this.vz = 0; this.rotta = 0; this.giro = 0; this.aTerra = true; this.tAria = 0; this.tSalto = 9; this.botta = 0; this.dy = 0; this.sulTerreno = true; this.lamiera = false; this.buono = null; this.tBuono = 0; this.tFermo = 0; this.qui = [0, 0]; this.saltato = false; }
+  metti(x, y, z, rotta) { this.azzera(); this._p.Set(x, y, z); this.c.SetPosition(this._p); this._v.Set(0, 0, 0); this.c.SetLinearVelocity(this._v); this.rotta = rotta; this.contatti(); this.leggi(); this.buono = [x, y, z]; this.qui = [x, z]; }
+  contatti() { const m = this.m, J = this.J; this.c.RefreshContacts(m._bpT, m._olT, this.bf, this.sf, m.jolt.GetTempAllocator()); void J; }
+  /** Quanto è incastrato in qualcosa, in metri (0 = libero) */
+  dentro() { const L = this.c.GetActiveContacts(); let q = 0; for (let i = 0; i < L.size(); i++) q = Math.max(q, -L.at(i).mDistance); return q; }
+  leggi() { const p = this.c.GetPosition(), x = p.GetX(), y = p.GetY(), z = p.GetZ(); this.pos = [x, y + this.dy, z]; this.vel = [this.vx, this.vy, this.vz]; if (this.sulTerreno) this.m.superficie(x, z, this.sup); else { this.sup.fill(0); this.sup[3] = 1; } }
+
+  /** com: { x: destra (-1..1), y: avanti (-1..1), scatto, salta }; vista: dove guarda la telecamera (rotta nel mondo) */
+  passo(dt, com, vista) {
+    const m = this.m, J = this.J, c = this.c, t = m.t, a = Math.sin(vista), b = Math.cos(vista); let wx = a * com.y - b * com.x, wz = b * com.y + a * com.x; const l = Math.hypot(wx, wz), M = Math.min(1, l); if (l > 1e-4) { wx /= l; wz /= l; }
+    // quanto forte si va: mezza leva cammina, tutta corre; sabbia e salita rallentano
+    const s = this.sup, p0 = c.GetPosition(), X = p0.GetX(), Z = p0.GetZ(), n = this.sulTerreno ? m.normale(X, Z) : [0, 1, 0], sale = lim(-(n[0] * wx + n[2] * wz) * 1.25, -.25, .55);
+    let vm = M < .06 ? 0 : M < .55 ? mix(.5, PIEDI.cammina, M / .55) : mix(PIEDI.cammina, com.scatto ? PIEDI.scatta : PIEDI.corre, (M - .55) / .45); vm *= (1 - .20 * (this.sulTerreno ? s[2] : 0)) * (1 - Math.max(0, sale) * .75);
+    const st = c.GetGroundState(), su = st === J.EGroundState_OnGround, gv = c.GetGroundVelocity(), gx = su ? gv.GetX() : 0, gz = su ? gv.GetZ() : 0, prima = this.aTerra;
+    const acc = (su ? (vm > Math.hypot(this.vx, this.vz) ? 13 : 22) : 5) * dt, dx = wx * vm - this.vx, dz = wz * vm - this.vz, d = Math.hypot(dx, dz), k = d > acc ? acc / d : 1; this.vx += dx * k; this.vz += dz * k;
+    // salto: vale anche un attimo dopo essere usciti da un bordo, o premuto un attimo prima di toccare terra
+    this.tAria = su ? 0 : this.tAria + dt; this.tSalto = com.salta && !this.eraSalto ? 0 : this.tSalto + dt; this.eraSalto = !!com.salta; let salta = false;
+    if (this.tSalto < .14 && this.tAria < .12 && !this.saltato && st !== J.EGroundState_OnSteepGround) { salta = true; this.saltato = true; this.vy = Math.sqrt(2 * PIEDI.pesa * PIEDI.salto); this.tSalto = 9; } else if (su && this.vy <= .1) { this.vy = gv.GetY(); this.saltato = false; } else this.vy = Math.max(-45, this.vy - PIEDI.pesa * dt);
+    const v0 = this.vy; this._v.Set(this.vx + gx, this.vy - (su && !salta ? PIEDI.pesa * dt : 0), this.vz + gz); c.SetLinearVelocity(st === J.EGroundState_OnSteepGround ? c.CancelVelocityTowardsSteepSlopes(this._v) : this._v);
+    this.u.mStickToFloorStepDown = this.vy > .1 ? this._zero : this._giu; c.ExtendedUpdate(dt, this._g, this.u, m._bpT, m._olT, this.bf, this.sf, m.jolt.GetTempAllocator());
+    const v = c.GetLinearVelocity(), p = c.GetPosition(); let x = p.GetX(), y = p.GetY(), z = p.GetZ(); const st2 = c.GetGroundState(), poggia = st2 === J.EGroundState_OnGround;
+    // contro un muro la velocità vera è quella rimasta
+    this.vx = v.GetX() - gx; this.vz = v.GetZ() - gz; if (!poggia) this.vy = Math.min(this.vy, Math.max(v.GetY(), this.vy - 30 * dt)); else if (this.vy < 0) this.vy = 0;
+    // il terreno che si vede ha più dettaglio di quello fisico: i piedi stanno su quello che si vede
+    if (poggia) { const id = c.GetGroundBodyID(); const l = m.bi.GetObjectLayer(id); this.sulTerreno = l === LIV.TERRENO; this.lamiera = !this.sulTerreno && (l === LIV.AUTO || l === LIV.OGGETTO || m.bi.GetUserData(id) === 1); } const v1 = poggia && this.sulTerreno ? lim(t.suolo(x, z) - y, -.35, .35) : 0; this.dy += (v1 - this.dy) * Math.min(1, dt * 14);
+    const M0 = (t.meta || 1e9) - 12; if (Math.abs(x) > M0 || Math.abs(z) > M0) { x = lim(x, -M0, M0); z = lim(z, -M0, M0); this._p.Set(x, y, z); c.SetPosition(this._p); }
+    this.aTerra = poggia || this.tAria < .10; this.botta = !prima && this.aTerra && v0 < -3 ? lim(-v0 / 14, .15, 1) : 0;
+    // mai sotto terra, mai bloccato: si torna nell'ultimo punto buono
+    if (!Number.isFinite(x + y + z) || y < t.altezza(x, z) - 1.6) { const q = this.buono || [0, t.altezza(0, 0) + .1, 0]; this.metti(q[0], Math.max(q[1], t.altezza(q[0], q[2])) + .05, q[2], this.rotta); return; }
+    if (Math.hypot(x - this.qui[0], z - this.qui[1]) > .6) { this.qui = [x, z]; this.tFermo = 0; if (poggia && (this.tBuono += 1) > 2) { this.tBuono = 0; this.prossimo && (this.buono = this.prossimo); this.prossimo = [x, y, z]; } } else if (M > .5 && !poggia) this.tFermo += dt; if (this.tFermo > 3) { this.tFermo = 0; const q = this.buono; if (q) this.metti(q[0], q[1] + .05, q[2], this.rotta); return; }
+    // ci si gira verso dove si va
+    const vo = Math.hypot(this.vx, this.vz); let g = 0; if (M > .06 && vo > .15) g = lim(avvolgi(Math.atan2(wx, wz) - this.rotta) * 11, -9, 9); this.giro += (g - this.giro) * Math.min(1, dt * 22); this.rotta = avvolgi(this.rotta + this.giro * dt);
+    this.leggi();
+  }
+  /** Velocità in avanti rispetto a dove è girato */
+  get avanti() { return this.vx * Math.sin(this.rotta) + this.vz * Math.cos(this.rotta); }
+
+  /** Distanza dal fianco di un mezzo fermo in pos con assi R (colonne) */
+  distanza(P, pos, R) { const I = ingombro(P), d = [this.pos[0] - pos[0], this.pos[1] + .9 - pos[1], this.pos[2] - pos[2]], q = k => d[0] * R[k * 3] + d[1] * R[k * 3 + 1] + d[2] * R[k * 3 + 2], x = Math.max(0, Math.abs(q(0)) - I.x), z = q(2), zz = Math.max(0, z - I.z1, I.z0 - z), y = q(1); return y > I.y + 2.2 || y < -2.5 ? 1e9 : Math.hypot(x, zz); }
+  /** Scende da un mezzo: prova accanto alla portiera, poi dall'altra parte, dietro e davanti; vuole un posto libero e quasi piano */
+  scendi(P, vista, pos, R) {
+    const I = ingombro(P), zd = vista && vista.dentro ? vista.dentro[2] : 0, lato = vista && vista.dentro && vista.dentro[0] < -.05 ? -1 : 1, w = I.x + .55, t = this.m.t; let meglio = null;
+    for (const f of [0, .7, 1.6]) for (const [a, b] of [[lato * w, zd], [-lato * w, zd], [lato * w, zd - 1.3], [-lato * w, zd - 1.3], [lato * w, zd + 1.3], [-lato * w, zd + 1.3], [0, I.z0 - .6], [0, I.z1 + .6]]) {
+      const fx = a + Math.sign(a) * f, fz = b + (a ? 0 : Math.sign(b) * f), h = Math.hypot(R[6], R[8]) || 1, cx = R[6] / h, cz = R[8] / h, x = pos[0] + cz * fx + cx * fz, z = pos[2] - cx * fx + cz * fz, y0 = Math.max(pos[1], t.altezza(x, z)) + 2.2, giu = this.m.raggioTutto(x, y0, z, 0, -7, 0); let y = giu >= 0 ? y0 - 7 * giu : t.altezza(x, z); y = Math.max(y, t.altezza(x, z)) + .03;
+      if (Math.abs(x) > (t.meta || 1e9) - 14 || Math.abs(z) > (t.meta || 1e9) - 14) continue; this.metti(x, y, z, Math.atan2(cx, cz)); const d = this.dentro(), costo = d * 40 + Math.max(0, Math.abs(y - pos[1]) - .6) * 3 + (1 - this.m.normale(x, z)[1]) * 6 + f; if (!meglio || costo < meglio.costo - .01) meglio = { costo, x, y, z, r: Math.atan2(cx, cz) }; if (costo < .5) break; }
+    const q = meglio || { x: pos[0], y: pos[1] + I.y + .1, z: pos[2], r: 0 }; this.metti(q.x, q.y, q.z, q.r); return q;
+  }
+}
+export { specchia };

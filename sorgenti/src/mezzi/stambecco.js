@@ -284,7 +284,7 @@ export default {
   scorte: [{ p: [0, 1.757 + H, -1.22], rot: [.873, P2, 0], asse: 0, s: .60 }],
   volante: { p: [.33, 1.985 + H, .385], inc: .5, s: .92 }, strumenti: { p: [.33, 2.005 + H, .534], inc: .22, s: .95, max: 180, giri: 6 },
   tergi: { x: [.10, -.52], y: 1.965 + H, r: .34, z: .40 }, cintura: 1.99 + H, basso: [1.60, 1.20],
-  vista: { dist: 7.8, alt: 3.3, mira: 1.80, dentro: [.33, 2.245 + H, .06], inc: .075 }, ombra: [.72, 1.9],
+  vista: { dist: 7.8, alt: 3.3, mira: 1.80, dentro: [.33, 2.245 + H, .06], inc: .075, siede: { piedi: [1.50, .52], schiena: .14 } }, ombra: [.72, 1.9],
   fiamme: [{ p: [-CAMINO[6][0], CAMINO[6][1] + H, CAMINO[6][2]], d: [0, .75, -.66], r: .055, l: .6, quando: 'cambio' }, { p: [.68, 1.085 + H, -.52], d: [.35, -.08, -1], r: .05, l: .45, quando: 'cambio' }],
   fumo: [{ p: [-CAMINO[6][0], CAMINO[6][1] + H, CAMINO[6][2]], col: [.05, .045, .04], quanto: 1 }],
   prove: { t100: [6.5, 9.5], vmax: [135, 168], pendenza: 34, gradino: .9 },

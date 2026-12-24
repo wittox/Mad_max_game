@@ -26,7 +26,7 @@ export function materialeLamiera(tex, ruota) {
 ${luogo ? `        vec2 uG = an.y > .5 ? vL.xz : vec2(vL.z * 1.13 + vL.x * .97, vL.y * .55); vec3 kG = texture2D(uLam, uG * .083 + .31).rgb, kC = texture2D(uLam, vec2((vL.z + vL.x) * .9, vL.y * .045) + .7).rgb; k = clamp(k * .55 + kG * .45 + (kG - .5) * .35 + (an.y > .5 ? vec3(0.) : (kC - .5) * .30), 0., 1.);
         k2 = clamp(k2 * .45 + texture2D(uLam, mat2(.80, .60, -.60, .80) * uG * .61 + .13).rgb * .55 + (kG - .5) * .15, 0., 1.);
 ` : ''}        float tipo = floor(vM.w * 4. + .5), ao = vAo; vec3 col = vC; rRuv = vM.x; rMet = vM.y; luceP = vec3(0.);
-        float basso = smoothstep(uBasso.x, uBasso.y, vL.y) * ${ruota ? '0.' : '1.'};
+        float basso = (1. - smoothstep(uBasso.y, uBasso.x, vL.y)) * ${ruota ? '0.' : '1.'};
         if (tipo < .5) { // vernice: sbiadita in alto, graffiata, arrugginita in basso e nelle pieghe
           float r = k.r + (k2.r - .5) * .22 + basso * .16 + (1. - ao) * .10 + vM.z * .5 - .20;
           float su = smoothstep(.55, 1., vNL.y); col = mix(col, vec3(dot(col, vec3(.35))) + vec3(.035, .030, .024), su * .42 + .10 * k2.b); rRuv = mix(rRuv, .62, su * .7) + k2.b * .10;
@@ -88,8 +88,8 @@ export function creaFiamme(L) {
     vertexShader: 'attribute vec3 aA, aB; attribute vec2 aF; uniform vec3 uF; uniform float uTempo; varying vec2 vU; varying vec3 vK; void main(){ float f = aF.x < .5 ? uF.x : aF.x < 1.5 ? uF.y : uF.z; f *= .82 + .18 * sin(uTempo * 61. + aF.y * 9.) * sin(uTempo * 37. + aF.y); vU = uv; vU.x *= 1.; vK = vec3(f, aF.y, aF.x); vec3 p = position + aA * uv.y * (.25 + .75 * f) + aB * uv.x; gl_Position = f < .02 ? vec4(2., 2., 2., 1.) : projectionMatrix * modelViewMatrix * vec4(p, 1.); }',
     fragmentShader: `varying vec2 vU; varying vec3 vK; uniform float uTempo; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 4375.5); } float r2(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1.)), f.x), f.y); }
       void main(){ float y = vU.y, x = abs(vU.x), a; vec3 c;
-        if (vK.z < 1.5) { float n = r2(vec2(vU.x * 1.8 + vK.y, y * 3.2 - uTempo * 11.)) * .6 + r2(vec2(vU.x * 4.5 + vK.y, y * 7. - uTempo * 19.)) * .4, w = mix(.34, .80, smoothstep(0., .45, y)) * (1. - smoothstep(.45, 1., y) * .75); a = smoothstep(w, w * .15, x + (n - .5) * .55 * y) * smoothstep(1., .35, y + (n - .5) * .7) * vK.x; c = mix(vec3(1.5, .95, .42), vec3(1.3, .24, .03), smoothstep(.05, .75, y + x * .5)); c = mix(vec3(.35, .5, 1.3), c, smoothstep(0., .16, y)); }
-        else { float w = mix(.60, .10, y), d = pow(abs(cos(y * 15.7)), 6.) * (1. - y), n = r2(vec2(vU.x * 3. + vK.y, y * 9. - uTempo * 30.)); a = smoothstep(w, w * .1, x) * (1. - y) * smoothstep(0., .08, y) * vK.x * (.7 + .5 * n); c = mix(vec3(.45, .65, 1.6), vec3(1.6, .55, .12), smoothstep(.0, .55, y + x)) + vec3(1.6, 1.1, .7) * d * smoothstep(.35, 0., x); }
+        if (vK.z < 1.5) { float n = r2(vec2(vU.x * 1.8 + vK.y, y * 3.2 - uTempo * 11.)) * .6 + r2(vec2(vU.x * 4.5 + vK.y, y * 7. - uTempo * 19.)) * .4, w = mix(.34, .80, smoothstep(0., .45, y)) * (1. - smoothstep(.45, 1., y) * .75); a = (1. - smoothstep(w * .15, w, x + (n - .5) * .55 * y)) * (1. - smoothstep(.35, 1., y + (n - .5) * .7)) * vK.x; c = mix(vec3(1.5, .95, .42), vec3(1.3, .24, .03), smoothstep(.05, .75, y + x * .5)); c = mix(vec3(.35, .5, 1.3), c, smoothstep(0., .16, y)); }
+        else { float w = mix(.60, .10, y), d = pow(abs(cos(y * 15.7)), 6.) * (1. - y), n = r2(vec2(vU.x * 3. + vK.y, y * 9. - uTempo * 30.)); a = (1. - smoothstep(w * .1, w, x)) * (1. - y) * smoothstep(0., .08, y) * vK.x * (.7 + .5 * n); c = mix(vec3(.45, .65, 1.6), vec3(1.6, .55, .12), smoothstep(.0, .55, y + x)) + vec3(1.6, 1.1, .7) * d * (1. - smoothstep(0., .35, x)); }
         gl_FragColor = vec4(c * a * 2.4, 0.);
         #include <tonemapping_fragment>
         gl_FragColor.a = 0.; }` });
@@ -129,7 +129,7 @@ export class MezzoGrafica {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vL, vNL; uniform sampler2D uLam; uniform float uPolvere, uTergiZ, uCint; uniform vec4 uTergi; float spo;').replace('#include <map_fragment>', `
         vec2 u = abs(vNL.x) < .6 ? vec2(vL.x, vL.y * 1.6) : vec2(vL.z, vL.y); vec3 k = texture2D(uLam, u * .9 + .13).rgb; float puli = 1.;
         if (vL.z > uTergiZ && uTergi.w > 0.) { float a = min(abs(length(vec2(vL.x - uTergi.x, (vL.y - uTergi.z) * 1.55)) - uTergi.w), abs(length(vec2(vL.x - uTergi.y, (vL.y - uTergi.z) * 1.55)) - uTergi.w)); puli = mix(.28, 1., smoothstep(.20, .25, a)); }
-        spo = clamp((.10 + uPolvere * .85) * (.25 + k.b * 1.15) * puli + smoothstep(uCint, uCint - .08, vL.y) * .25 * uPolvere, 0., .85); diffuseColor.rgb = mix(vec3(.012, .016, .016), vec3(.50, .37, .25), min(1., spo * 1.35)); diffuseColor.a = .26 + spo * .72;`)
+        spo = clamp((.10 + uPolvere * .85) * (.25 + k.b * 1.15) * puli + (1. - smoothstep(uCint - .08, uCint, vL.y)) * .25 * uPolvere, 0., .85); diffuseColor.rgb = mix(vec3(.012, .016, .016), vec3(.50, .37, .25), min(1., spo * 1.35)); diffuseColor.a = .26 + spo * .72;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.05, .7, spo);').replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(diffuseColor.a + max(totalSpecular.r, totalSpecular.b) * .6, 0., 1.);\n#include <opaque_fragment>');
     }, 'vetri')); v.renderOrder = 20; return v;
   }
