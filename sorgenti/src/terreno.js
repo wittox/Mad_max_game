@@ -173,7 +173,7 @@ export function genera(avanza = () => {}) {
   for (const p of posti) { const n = (p.raggio + 14) * 2, i0 = Math.round(p.x + M) - n / 2, j0 = Math.round(p.z + M) - n / 2, A = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) A[j * n + i] = T[lim(j0 + j, 0, N - 1) * N + lim(i0 + i, 0, N - 1)]; p.buio = { n, x: i0 - M, z: j0 - M, A }; }
   const pista = new Uint8Array(NN); for (let i = 0; i < NN; i++) pista[i] = Math.min(255, dist[i] * 5);
   const t = new Terreno({ N, grezzo: H, liscio: S, sup, sale, zona, ombra, dist: pista, strade: strade.map(s => ({ nome: s.nome, pt: s.pt.map(p => ({ x: p.x, z: p.z, tx: p.tx, tz: p.tz, l: p.l, y: p.y, w: p.w })) })), posti });
-  spargi(t); for (const o of t.d.oggetti) o.buio = T[Math.round(o.z + M) * N + Math.round(o.x + M)]; avanza(.95); Object.assign(t.d, perGrafica(S, T, ombra, t)); return t.d;
+  spargi(t); for (const o of t.d.oggetti) o.buio = T[Math.round(o.z + M) * N + Math.round(o.x + M)]; avanza(.95); Object.assign(t.d, perGrafica(S, T, ombra, t, dist)); return t.d;
 }
 
 /** Ombra del sole precalcolata: si cammina verso il sole portandosi dietro l'altezza dell'ombra. */
@@ -191,7 +191,7 @@ function ombre(L, sh) {
 }
 
 /** Tutto ciò che serve alla scheda grafica, già impacchettato: altezze a 16 bit, normali + ombra + cavità a 8 bit, altezze grossolane per la polvere. */
-function perGrafica(L, tmp, ombra, t) {
+function perGrafica(L, tmp, ombra, t, dist) {
   const NN = N * N, n2 = N / 2; let min = 1e9, max = -1e9; for (let i = 0; i < NN; i++) { const h = L[i]; if (h < min) min = h; if (h > max) max = h; } min -= .01; const k = 65535 / (max - min + .02), alt = new Uint16Array(NN); for (let i = 0; i < NN; i++) alt[i] = (L[i] - min) * k + .5;
   const m2 = new Float32Array(n2 * n2); for (let j = 0; j < n2; j++) for (let i = 0; i < n2; i++) { const r = j * 2 * N + i * 2; m2[j * n2 + i] = (L[r] + L[r + 1] + L[r + N] + L[r + N + 1]) / 4; }
   const sf = sfoca(m2, n2, 3, tmp), sf2 = sfoca(m2, n2, 9, tmp), d = new Uint8Array(NN * 4); let r = 12345; const b8 = x => { r = Math.imul(r, 1664525) + 1013904223 | 0; const v = x * 255 + (r >>> 16) / 65536; return v < 0 ? 0 : v > 255 ? 255 : v; }; // il grano nasconde i gradini degli 8 bit
@@ -200,8 +200,8 @@ function perGrafica(L, tmp, ombra, t) {
     const u = lim(i / 2 - .25, 0, n2 - 1.01), v = lim(j / 2 - .25, 0, n2 - 1.01), a = u | 0, b = v | 0, fa = u - a, fb = v - b, g = b * n2 + a, bl = A => (A[g] * (1 - fa) + A[g + 1] * fa) * (1 - fb) + (A[g + n2] * (1 - fa) + A[g + n2 + 1] * fa) * fb;
     d[q] = b8(-x * l * .5 + .5); d[q + 1] = b8(-z * l * .5 + .5); d[q + 2] = ombra[id]; d[q + 3] = 255 / 1.1 * lim(1 - (bl(sf) - L[id]) * .16 - (bl(sf2) - L[id]) * .035, .35, 1.08);
   }
-  // superfici per il disegno: il canale verde diventa "pista battuta" (la terra è ciò che resta)
-  const s = new Uint8Array(t.d.sup); for (let i = 0; i < NN; i++) { const q = t.d.dist[i]; s[i * 4 + 1] = q >= 255 ? 0 : 255 * (1 - liscia(3.2, 6.6, q / 5)); }
+  // superfici per il disegno: il canale verde diventa la distanza dal centro della strada, 255 in mezzo e 0 a otto metri (la terra è ciò che resta)
+  const s = new Uint8Array(t.d.sup); for (let i = 0; i < NN; i++) s[i * 4 + 1] = 255 * Math.max(0, 1 - dist[i] / 8);
   for (const p of t.posti) if (p.terra !== false) { const R = p.raggio, x0 = Math.round(p.x + M), z0 = Math.round(p.z + M); for (let j = z0 - R; j <= z0 + R; j++) for (let i = x0 - R; i <= x0 + R; i++) { const q = (j * N + i) * 4 + 1, r = Math.hypot(i - x0, j - z0) + fbm(i / 9, j / 9, 2) * 9; s[q] = Math.max(s[q], 200 * (1 - liscia(R * .45, R * .92, r))); } }
   const mezze = new Uint16Array(n2 * n2); for (let i = 0; i < mezze.length; i++) mezze[i] = mezzo(m2[i]);
   const pezzi = new Float32Array(1024 * 2); for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { let a = 1e9, b = -1e9; for (let y = j * 64; y <= Math.min(N - 1, j * 64 + 64); y += 2) for (let x = i * 64; x <= Math.min(N - 1, i * 64 + 64); x += 2) { const h = L[y * N + x]; if (h < a) a = h; if (h > b) b = h; } pezzi[(j * 32 + i) * 2] = a; pezzi[(j * 32 + i) * 2 + 1] = b; }
@@ -256,6 +256,10 @@ function spargi(t) {
   for (let i = 0; i < 9; i++) { const p = metti('traliccio', S.est, 2000 + i * 105, 42 + (i % 3) * 3, i % 2 ? .1 : -.06); void p; } for (let i = 0; i < 7; i++) metti('traliccio', S.ovest, 430 + i * 115, -40, i % 3 * .1);
   d.oggetti = ogg.filter(q => { q.y = t.altezza(q.x, q.z); return Math.max(Math.abs(q.x), Math.abs(q.z)) < 990 && (q.tipo === 'rampa' || q.tipo === 'cartello' || piano(q.x, q.z, 3) < 3.2) && libero(q.x, q.z, 2); });
   const R = { rampa: 9, autobus: 8, relitto: 4.5, furgone: 5, serbatoio: 6, container: 6, copertoni: 3.5, traliccio: 5, totem: 2.5, cartello: 2.5 }, corsia = (q, x, z, m) => { const c = Math.cos(q.rot), s = Math.sin(q.rot), dx = x - q.x, dz = z - q.z, b = dx * s + dz * c; return q.tipo === 'rampa' && Math.abs(dx * c - dz * s) < 3.8 + m && b > -45 && b < 150; }, lontano = (x, z, m) => d.oggetti.every(q => Math.hypot(x - q.x, z - q.z) > (R[q.tipo] || 3) + m && !corsia(q, x, z, m)); // libere anche la rincorsa e l'atterraggio delle rampe
+  // paletti lungo gli sterrati, un po' di qua e un po' di là; sul monte sempre dalla parte del burrone, sopra l'argine
+  const pal = d.paletti = []; d.strade.forEach(s => { const pt = s.pt; for (let i = 14; i < pt.length - 8; i += 17) { const p = pt[i], k = i / 17 | 0; if (p.w[0] > .4 || (s.nome === 'anello' && p.w[2] > .8)) continue; const alt = l => t.altezza(p.x + p.tz * l, p.z - p.tx * l), giu = s.nome === 'monte' ? p.y - Math.min(alt(15), alt(-15)) : 0, ripida = giu > 4; if (!ripida && k % 2) continue;
+    const lato = ripida ? (alt(15) < alt(-15) ? 8.3 : -8.3) : (k % 4 ? -1 : 1) * (6 + r() * .8), x = p.x + p.tz * lato, z = p.z - p.tx * lato; if (dd(x, z) < 5.2 || !libero(x, z, 1) || !lontano(x, z, .8) || piano(x, z, 1) > 1.6) continue;
+    pal.push({ x, z, y: t.altezza(x, z) - .05, tipo: k % 6 === 2 || r() < .22 ? 1 : 0, rot: Math.atan2(p.tx, p.tz) + (lato > 0 ? Math.PI : 0) + (r() - .5) * .7, incl: (r() - .5) * .28, incl2: (r() - .5) * .28, g: .9 + r() * .35 }); } });
   d.rocce = rocce.filter(q => lontano(q.x, q.z, q.g + 1)); d.cespugli = cesp.filter(q => lontano(q.x, q.z, 0)); d.bidoni = bid.filter(q => lontano(q[0], q[1], 1) && libero(q[0], q[1], 0)); d.pali = pali.filter(q => lontano(q.x, q.z, 1));
 }
 
@@ -263,7 +267,7 @@ function spargi(t) {
 export class Terreno {
   constructor(dati = genera()) {
     this.d = dati; this.N = dati.N; this.passo = 1; this.meta = (this.N - 1) / 2; this.dati = true; this.grezzo = dati.grezzo; this.liscio = dati.liscio; this.sup = dati.sup;
-    this.strade = dati.strade; this.percorso = dati.strade[0].pt; this.lunghezza = this.percorso[this.percorso.length - 1].l + 1; this.posti = dati.posti; for (const k of ['rocce', 'cespugli', 'bidoni', 'pali', 'oggetti']) this[k] = dati[k];
+    this.strade = dati.strade; this.percorso = dati.strade[0].pt; this.lunghezza = this.percorso[this.percorso.length - 1].l + 1; this.posti = dati.posti; for (const k of ['paletti', 'rocce', 'cespugli', 'bidoni', 'pali', 'oggetti']) this[k] = dati[k];
     this.punti = dati.strade.flatMap(s => s.pt.filter((_, i) => i % 4 === 0));
   }
   distanza(x, z) { const N = this.N, i = Math.round(x + this.meta), j = Math.round(z + this.meta); if (i < 0 || j < 0 || i >= N || j >= N) return 99; const d = this.d.dist[j * N + i]; return d >= 255 ? 99 : d / 5; } // metri dalla strada più vicina
