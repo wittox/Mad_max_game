@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a110b"><meta name="description" content="Ruggine: guida nel deserto, su asfalto rotto, terra, sabbia e roccia.">
+<title>Ruggine</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a110b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23c4622d' stroke-width='5'/%3E%3C/svg%3E">
+<style>
+:root{--dim:1;--lato:0px;--alto:0px;--opac:.72;--chiaro:#ead9b8;--ruggine:#c4622d;--sx:env(safe-area-inset-left,0px);--dx:env(safe-area-inset-right,0px);--giu:env(safe-area-inset-bottom,0px);--su:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#1a110b;color:var(--chiaro);font-family:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#palco{position:fixed;left:0;top:0;width:var(--L,100vw);height:var(--A,100vh);overflow:hidden}
+.girato #palco{transform-origin:0 0;transform:translateX(var(--A)) rotate(90deg)}
+.girato{--sx:env(safe-area-inset-top,0px);--dx:env(safe-area-inset-bottom,0px);--su:env(safe-area-inset-right,0px);--giu:env(safe-area-inset-left,0px)}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#velo{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(18,9,4,.42) 100%)}
+#comandi,#alto,#cruscotto{opacity:0;transition:opacity .5s}
+.gioca #comandi,.gioca #alto,.gioca #cruscotto{opacity:1}
+#comandi{position:fixed;inset:0;pointer-events:none;touch-action:none}
+.k{position:absolute;bottom:calc(14px + var(--alto) + var(--giu));opacity:var(--opac);--p:0;width:calc(var(--w)*var(--dim)*1px);height:calc(var(--h)*var(--dim)*1px);perspective:420px}
+.k canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 calc(7px*(1 - var(--p))) 6px rgba(0,0,0,.5)) brightness(calc(1 - .16*var(--p)))}
+#sx,#dx{--w:96;--h:104}
+#sx{left:calc(18px + var(--lato) + var(--sx))}#dx{left:calc(18px + var(--lato) + var(--sx) + 106px*var(--dim))}
+#sx canvas,#dx canvas{transform:translateY(calc(3px*var(--p))) scale(calc(1 - .05*var(--p)))}
+#freno{--w:118;--h:122;right:calc(18px + var(--lato) + var(--dx) + 92px*var(--dim))}#gas{--w:76;--h:176;right:calc(18px + var(--lato) + var(--dx))}
+#freno canvas,#gas canvas{transform-origin:50% 100%;transform:rotateX(calc(4deg + 30deg*var(--p)))}
+#alto{position:fixed;top:calc(8px + var(--su));right:calc(10px + var(--dx));display:flex;gap:6px}
+#alto button{width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:rgba(22,14,9,.42);color:var(--chiaro);cursor:pointer;touch-action:manipulation}
+#alto svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#cruscotto{position:fixed;left:50%;bottom:calc(10px + var(--giu));transform:translateX(-50%);pointer-events:none;text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.65);font-variant-numeric:tabular-nums}
+#vel{font-size:46px;font-weight:600;line-height:.9;letter-spacing:-.01em}#cruscotto small{display:block;font-size:13px;opacity:.75;margin-top:3px}
+#avvio{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;background:#1a110b;transition:opacity .6s,background 1s;z-index:5;cursor:pointer}
+#avvio.pronto{background:linear-gradient(rgba(20,11,6,.30),rgba(20,11,6,.62))}#avvio.via{opacity:0;pointer-events:none}
+h1{margin:0;font-size:clamp(54px,calc(var(--A,100vh)*.17),132px);font-weight:700;letter-spacing:-.02em;line-height:.9;color:#e7c79a;text-shadow:0 2px 22px rgba(0,0,0,.5)}
+#carico{width:min(calc(var(--L,100vw)*.46),260px);height:3px;margin-top:22px;background:rgba(234,217,184,.18)}#barra{height:100%;background:var(--ruggine);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s}
+#tocca{display:none;margin-top:18px;font-size:22px}.pronto #tocca{display:block}.pronto #carico{display:none}
+#pannello{position:fixed;z-index:4;top:calc(58px + var(--su));right:calc(10px + var(--dx));width:min(330px,calc(var(--L,100vw) - 20px));max-height:calc(var(--A,100vh) - 68px - var(--su));overflow:auto;touch-action:pan-x pan-y;padding:16px 18px 18px;border-radius:14px;background:rgba(26,17,11,.93);font-size:17px;transition:background .25s}#pannello.vetro{background:rgba(26,17,11,.22)}
+#pannello[hidden]{display:none}#pannello .r{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:42px}#pannello .r>span:first-child{flex:none}
+#pannello input[type=range]{flex:1;min-width:0;max-width:170px;height:30px;accent-color:var(--ruggine);touch-action:none}#pannello input[type=checkbox]{width:24px;height:24px;accent-color:var(--ruggine)}
+.seg{display:flex;border-radius:9px;overflow:hidden;background:rgba(234,217,184,.10)}.seg button,#azzera,#chiudi{font:inherit;color:inherit;background:none;border:0;padding:8px 13px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ruggine);color:#fff}
+#azzera,#chiudi{background:rgba(234,217,184,.12);border-radius:9px;margin-top:8px}#chiudi{background:var(--ruggine);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--chiaro);outline-offset:2px}
+#errore{position:fixed;inset:auto 0 0;padding:16px 20px;background:#7c2616;z-index:9;font-size:18px;user-select:text;-webkit-user-select:text}#errore[hidden]{display:none}
+@media (max-height:330px){.k{--dim2:.85}#vel{font-size:36px}}
+</style>
+</head>
+<body>
+<div id="palco">
+<canvas id="tela"></canvas><div id="velo"></div>
+<div id="cruscotto"><div id="vel">0</div><small>km/h</small></div>
+<div id="comandi"><div class="k" id="sx"><canvas></canvas></div><div class="k" id="dx"><canvas></canvas></div><div class="k" id="freno"><canvas></canvas></div><div class="k" id="gas"><canvas></canvas></div></div>
+<div id="alto"><button id="occhio" aria-label="Cambia visuale"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="ingranaggio" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+<div id="pannello" hidden>
+<div class="r"><span>Qualità</span><span class="seg"><button data-q="0">Bassa</button><button data-q="1">Media</button><button data-q="2">Alta</button></span></div>
+<label class="r"><span>Volume</span><input type="range" id="i_volume" min="0" max="1" step=".05"></label>
+<label class="r"><span>Aiuto stabilità</span><input type="checkbox" id="i_aiuto"></label>
+<label class="r"><span>Vibrazione</span><input type="checkbox" id="i_vibra"></label>
+<label class="r"><span>Grandezza comandi</span><input type="range" id="i_dim" min=".7" max="1.4" step=".05"></label>
+<label class="r"><span>Dal bordo</span><input type="range" id="i_lato" min="0" max="120" step="4"></label>
+<label class="r"><span>Altezza</span><input type="range" id="i_alto" min="0" max="110" step="4"></label>
+<label class="r"><span>Opacità</span><input type="range" id="i_opac" min=".25" max="1" step=".05"></label>
+<div class="r"><button id="azzera">Comandi come prima</button><button id="chiudi">Chiudi</button></div>
+</div>
+<div id="avvio"><h1>Ruggine</h1><div id="carico"><div id="barra"></div></div><div id="tocca">Tocca per partire</div></div>
+<div id="errore" hidden></div>
+</div>
+<script>/*__GIOCO__*/</script>
+</body>
+</html>

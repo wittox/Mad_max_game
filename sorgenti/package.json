@@ -1,0 +1,20 @@
+{
+  "name": "ruggine",
+  "version": "1.0.0",
+  "description": "Gioco di guida nel deserto, in un solo file HTML",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node prove/prova_guida.mjs && node prove/prova_curve.mjs && node prove/giro.mjs && node prove/suoni.mjs && node prove/scala.mjs"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "jolt-physics": "^1.1.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "type": "module",
+  "private": true
+}

@@ -1,0 +1,7 @@
+// Unisce tutto in un solo file: ../index.html
+import { build } from 'esbuild'; import { readFileSync, writeFileSync } from 'fs';
+const r = await build({ entryPoints: ['src/principale.js'], bundle: true, minify: true, format: 'iife', target: 'es2021', platform: 'browser', external: ['fs', 'path', 'crypto', 'node:*', 'module', 'url', 'worker_threads'], loader: { '.webp': 'dataurl', '.bin': 'binary' }, define: { 'import.meta.url': '"file:///"' }, write: false, legalComments: 'none', logLevel: 'warning' });
+// La licenza MIT delle librerie deve accompagnare ogni copia: va in testa alla pagina.
+const licenze = '<!--\n' + [['three.js', 'three'], ['Jolt Physics / JoltPhysics.js', 'jolt-physics']].map(([n, d]) => n + '\n' + readFileSync('node_modules/' + d + '/LICENSE', 'utf8').trim().replace(/--/g, '- -')).join('\n\n') + '\n-->';
+const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'), html = readFileSync('src/pagina.html', 'utf8').replace('/*__GIOCO__*/', () => js).replace('<head>', () => '<head>\n' + licenze);
+writeFileSync('../index.html', html); console.log('index.html', (html.length / 1048576).toFixed(1), 'MB');

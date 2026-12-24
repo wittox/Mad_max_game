@@ -1,0 +1,14 @@
+// Un pilota automatico fa un giro intero della pista vera, senza grafica: controlla che non ci si incastri.
+import initJolt from 'jolt-physics'; import { Terreno } from '../src/terreno.js'; import { creaFisica } from '../src/fisica.js'; import { Veicolo } from '../src/veicolo.js'; import { AUTO, PASSO } from '../src/parametri.js';
+const t = new Terreno(), m = await creaFisica(initJolt, t), P = t.percorso, np = P.length, v = new Veicolo(m, AUTO, P[8].x, P[8].z, Math.atan2(P[8].tx, P[8].tz)), ritmo = +process.argv[2] || 1;
+for (const [x, z] of t.bidoni) m.creaBidone(x, t.altezza(x, z) + .46, z, .29, .88, 24);
+let j = 8, T = 0, vm = 0, reset = 0, aria = 0, fermo = 0, passi = 0, giro = false, su = 1; const per = [[], [], [], []], t0 = performance.now(); let t100 = null, colpi = 0;
+while (T < 420 && !giro) {
+  let md = 1e9, jj = j; for (let k = -10; k < 60; k++) { const q = P[(j + k + np) % np], d = (q.x - v.pos[0]) ** 2 + (q.z - v.pos[2]) ** 2; if (d < md) { md = d; jj = (j + k + np) % np; } } if (jj < 50 && j > np - 200) giro = true; j = jj;
+  const vv = Math.max(4, v.velocita), w = P[(j + 5 + Math.round(vv * .55)) % np], dx = w.x - v.pos[0], dz = w.z - v.pos[2], a = Math.atan2(dx * v.R[0] + dz * v.R[2], dx * v.R[6] + dz * v.R[8]);
+  let cur = 0; for (let k = 5; k < 70; k += 5) { const p = P[(j + k) % np], q = P[(j + k + 12) % np]; cur = Math.max(cur, Math.abs(p.tx * q.tz - p.tz * q.tx) / 12 * Math.max(.3, 1 - k / 160)); } const s = P[j].w, mu = s[0] * .98 + s[1] * .7 + s[2] * .5 + s[3] * .8, vt = Math.min(48, Math.sqrt(mu * 9.81 * .72 / Math.max(cur, .0012))) * ritmo;
+  v.passo(PASSO, { sterzo: a > .05 ? -1 : a < -.05 ? 1 : 0, gas: v.velocita < vt ? 1 : 0, freno: v.velocita > vt * 1.12 ? .6 : 0 }); m.avanza(PASSO); m.urti.forEach(u => { if (u.nuovo && u.vn > 1.5) colpi++; }); m.urti.length = 0; T += PASSO; passi++;
+  if (t100 === null && v.kmh >= 100) t100 = T; vm = Math.max(vm, v.kmh); if (v.tRovescia > 2.19) reset++; if (v.ruote.every(o => !o.aTerra)) aria += PASSO; fermo = v.kmh < 3 && T > 3 ? fermo + PASSO : 0; su = Math.min(su, v.R[4]); per[s.indexOf(Math.max(...s))].push(v.kmh);
+  if (fermo > 6) { console.log('INCASTRATO a', v.pos.map(x => x.toFixed(0)).join(), 'punto', j); process.exit(1); } if (!isFinite(v.pos[0]) || v.pos[1] < t.altezza(v.pos[0], v.pos[2]) - 1.5) { console.log('SOTTO TERRA', v.pos); process.exit(1); }
+}
+console.log(giro ? 'giro completo' : 'NON FINITO', T.toFixed(0) + ' s', '| 0-100 sulla strada vera', t100?.toFixed(1), 's | max', vm.toFixed(0), 'km/h | media per superficie', per.map(a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(0)).join('/'), '| in volo', aria.toFixed(1), 's | ribaltata', reset, '| inclinazione max', (Math.acos(su) * 57.3).toFixed(0) + '°', '| colpi', colpi, '| fisica', ((performance.now() - t0) / passi).toFixed(3), 'ms/passo'); process.exit(giro ? 0 : 1);
