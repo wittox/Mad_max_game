@@ -6,12 +6,13 @@ Nessun file preso da fuori: tutto è generato dal codice di questo progetto.
 
 | Cosa | Come nasce | File |
 |---|---|---|
-| I sette mezzi: carrozzeria, ruote, interni | modelli costruiti dal codice, disegni inventati | `sorgenti/src/modello_auto.js`, `sorgenti/src/mezzi/` |
+| Gli otto mezzi: carrozzeria, ruote, interni | modelli costruiti dal codice, disegni inventati | `sorgenti/src/modello_auto.js`, `sorgenti/src/mezzi/` |
 | Luoghi, relitti, cartelli | modelli costruiti dal codice, disegni inventati | `sorgenti/src/luoghi/` |
 | Terreno, rocce, strada, lago di sale, fumo | generati dal codice | `sorgenti/src/terreno.js`, `sorgenti/src/suolo_grafica.js`, `sorgenti/src/sale.js`, `sorgenti/src/posti.js` |
 | Texture (sabbia, terra, asfalto, roccia, lamiera, polvere, cespugli, cielo) | generate da uno script | `sorgenti/strumenti/genera_texture.py` → `sorgenti/dati/*.webp` |
 | Ombre di contatto di mezzi e luoghi | calcolate da uno script | `sorgenti/strumenti/genera_ao.mjs` → `sorgenti/dati/ao_*.bin` |
 | Ritratti dei mezzi nel garage | fotografie dei modelli fatte da uno script | `sorgenti/strumenti/miniature.mjs` → `sorgenti/dati/mini_*.webp` |
+| Camminata, corsa, posa sulla moto | calcolate dal codice, sulle curve note della biomeccanica del passo | `sorgenti/src/pilota/mosse.js` |
 | Suoni (motori, gomme, vento, urti) | sintetizzati all'avvio | `sorgenti/src/suono.js` |
 
 ## Librerie dentro il gioco
