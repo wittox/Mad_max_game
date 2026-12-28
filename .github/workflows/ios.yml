@@ -9,7 +9,8 @@ permissions:
   contents: read
 jobs:
   compila:
-    runs-on: macos-latest
+    strategy: { fail-fast: false, matrix: { mac: [macos-latest, macos-15-intel] } } # due tipi di Mac: spesso uno dei due è occupato
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +39,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: foto
+          name: foto-${{ matrix.mac }}
           path: /tmp/foto
           if-no-files-found: ignore
