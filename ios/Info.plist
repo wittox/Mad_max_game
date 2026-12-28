@@ -11,8 +11,6 @@
 		<key>UIColorName</key>
 		<string>Sfondo</string>
 	</dict>
-	<key>UIRequiresFullScreen</key>
-	<true/>
 	<key>UIStatusBarHidden</key>
 	<true/>
 </dict>

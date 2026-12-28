@@ -101,7 +101,7 @@ for (const n of ['murena', 'madre']) { const B = BESTIE[n], posa = B.posa; if (!
 
 /** Le bestie finte, nel formato del contratto (BESTIE.md), mosse dal copione */
 export class Bestie {
-  constructor(f, forme) { this.f = f; this.finte = { attivi: [], eventi: [] }; const { scena, tex, eff, terreno } = f.g; this.mg = new MostriGrafica({ scena, tex, forme, eff, terreno }); this.n = 0; }
+  constructor(f, forme) { this.f = f; this.finte = { attivi: [], eventi: [], finte: true /* la telecamera del gioco non le guarda */ }; const { scena, tex, eff, terreno } = f.g; this.mg = new MostriGrafica({ scena, tex, forme, eff, terreno }); this.n = 0; }
   async pronte() { for (let i = 0; i < 400 && !this.mg.parti; i++) await new Promise(r => setTimeout(r, 5)); }
   crea(d) { const f = this.f; if (d.via) d.via = d.via.map(([t, p]) => [t, dove(f, p).slice(0, 3)]); if (d.salti) d.salti = d.salti.map(q => q); const b = { id: 1e6 + ++this.n, tipo: d.bestia, x: 0, y: 0, z: 0, rotta: 0, vx: 0, vy: 0, vz: 0, su: [0, 1, 0], stato: 'insegue', t: 0, salute: 1, seme: d.seme ?? this.n * .37 % 1, notte: 1, passi: 0, alza: 1, apre: 0, colpo: 0, brucia: 0, spina: null, scocca: d.scocca || 'taxi', sabbia: 0, sfere: [], grande: d.grande || 0, testaM: new Float32Array(16), come: d.come, _cade: d.cade, d }; return b; }
   /** d.via: [[t, [x, z, dal suolo?] | { c, s, l, a, h }], ...]; d.stati: [[t, nome], ...]; d.piste: { alza, apre, brucia, sabbia, colpo, u, quota }; d.eventi: [[t, cosa, forza?, come?], ...]

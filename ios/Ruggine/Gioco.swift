@@ -40,9 +40,11 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
     static let schema = "ruggine"
     static let inizio = URL(string: "ruggine://gioco/index.html")!
     private let vibrazione = Vibrazione()
+    private var cadute: [Date] = []
 
     /// Corre prima del gioco. I salvataggi stanno anche nell'app: iOS può svuotare la memoria di una pagina, non questa.
-    func preparazione() -> String {
+    /// leggero: la pagina è caduta due volte di fila per poca memoria, si riparte in qualità Bassa e senza filmato.
+    func preparazione(leggero: Bool = false) -> String {
         var salvati: [String: String] = [:]
         for (chiave, valore) in UserDefaults.standard.dictionaryRepresentation() where chiave.hasPrefix("ruggine.") {
             if let testo = valore as? String { salvati[chiave] = testo }
@@ -53,7 +55,10 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
         (() => {
           window.__app = 'ios';
           const manda = m => window.webkit.messageHandlers.app.postMessage(m), S = \(json);
-          try { for (const k in S) if (localStorage.getItem(k) === null) localStorage.setItem(k, S[k]); } catch (e) {}
+          try {
+            for (const k in S) if (localStorage.getItem(k) === null) localStorage.setItem(k, S[k]);
+            if (\(leggero)) for (const [k, v] of [['ruggine.impostazioni', { qualita: 0 }], ['ruggine.garage', { storia: true }]]) localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || '{}'), ...v }));
+          } catch (e) {}
           const metti = Storage.prototype.setItem;
           Storage.prototype.setItem = function (k, v) { metti.call(this, k, v); if (this === window.localStorage && String(k).startsWith('ruggine.')) manda({ cosa: 'salva', k: String(k), v: String(v) }); };
           Object.defineProperty(navigator, 'vibrate', { configurable: true, value: q => { manda({ cosa: 'vibra', ms: [].concat(q).map(Number) }); return true; } });
@@ -98,7 +103,18 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
         return schema == Ponte.schema || schema == "about" ? .allow : .cancel
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.becomeFirstResponder()   // la tastiera arriva subito al gioco, senza aspettare un tocco
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        let ora = Date()
+        cadute = cadute.filter { ora.timeIntervalSince($0) < 90 } + [ora]
+        if cadute.count > 1 {
+            let mani = webView.configuration.userContentController
+            mani.removeAllUserScripts()
+            mani.addUserScript(WKUserScript(source: preparazione(leggero: true), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         webView.load(URLRequest(url: Ponte.inizio))
     }
 }

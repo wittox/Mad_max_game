@@ -99,6 +99,8 @@ export class Partita {
 /** Dalla memoria si prende solo ciò che ha senso: { [id]: { dadi: 0..3, tempo } } */
 export function leggiSalvati(L) { let s = {}; const o = {}; try { s = JSON.parse(localStorage.getItem(CHIAVE)) || {}; } catch { /* memoria non disponibile */ } for (const l of L) { const q = s[l.id]; if (q && Number.isFinite(q.dadi) && Number.isFinite(q.tempo) && q.tempo > 0) o[l.id] = { dadi: lim(Math.round(q.dadi), 0, 3), tempo: q.tempo }; } return o; }
 
+/** Contro la Madre sono troppo poco: due morsi e sono a pezzi. Si parte con il mezzo del livello */
+const LEGGERI = new Set(['ruggine', 'moto', 'cerasta', 'scorpione']);
 export class Motore {
   /** gioco: ciò che serve dal gioco (vedi principale.js); segni: la grafica (o null); Schermo: la classe delle schermate */
   constructor({ livelli, gioco, segni, Schermo }) {
@@ -115,7 +117,7 @@ export class Motore {
   esplora() { this.n++; this.schermo.lista(false); if (this.attivo) this.esci(); else this.g.parti(false); }
   menu() { this.n++; if (this.attivo) this.esci(); this.schermo.lista(true); }
   /** Il mezzo di un livello: dove si sceglie, quello che chi gioca guida di solito (Ruggine no: contro la Madre è troppo poco) */
-  mezzoDi(l) { if (!l.sceglie) return l.mezzo; const q = this.attivo && this.tornoA ? this.tornoA : this.g.ricorda ? this.g.ricorda() : null, id = q && q.def && q.def.id; return id && id !== 'ruggine' ? id : l.mezzo; }
+  mezzoDi(l) { if (!l.sceglie) return l.mezzo; const q = this.attivo && this.tornoA ? this.tornoA : this.g.ricorda ? this.g.ricorda() : null, id = q && q.def && q.def.id; return id && !LEGGERI.has(id) ? id : l.mezzo; }
   prepara(l) { return this.g.prepara([this.mezzoDi(l) || l.vicino, ...(l.avversari || []).map(a => a.mezzo)]); }
   async scegli(id) { // la lista resta aperta finché il mezzo è pronto e si è fatto buio: sotto c'è ancora il titolo; conta solo l'ultima targa toccata
     const l = this.L.find(l => l.id === id); if (!l || !this.aperti().has(id)) return; const n = ++this.n; try { await this.prepara(l); } catch (e) { console.warn('livello:', e); if (n === this.n) this.schermo.dillo('Non è partito, riprova'); return; } if (n !== this.n) return;

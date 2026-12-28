@@ -58,7 +58,7 @@ export class MostriGrafica {
   aggiorna(dt, mostri, cam, dett = 1, k = 1) {
     const t = this.tick++, L = this.lista, c = cam.position, lontano = dett < .6 ? .7 : 1; L.length = 0; for (const b of mostri.attivi) { const o = this.memoria(b); o.visto = t; o.d = Math.hypot(b.x - c.x, b.y - c.y, b.z - c.z); L.push(o); } L.sort((a, b) => a.d - b.d);
     if (this.mem.size > L.length) for (const [id, o] of this.mem) if (o.visto !== t) this.mem.delete(id);
-    this.tel = cam.userData.tel; if (dt) for (const e of mostri.eventi) this.evento(e); if (dt && this.tel) this.davanti(L, cam);
+    this.tel = mostri.finte ? null : cam.userData.tel; if (dt) for (const e of mostri.eventi) this.evento(e); if (dt && this.tel) this.davanti(L, cam);
     if (this.parti) {
       for (const q of this.tutte) { q.i = q.om = 0; q.vicino = 1e9; } if (this.caldo && --this.caldo === 0) for (const q of this.scalda) q.m.visible = false;
       this._m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._f.setFromProjectionMatrix(this._m); const N = nitido(cam.fov, innerHeight, dett) / (dett < .6 ? 2.2 : 1), poco = dett < .6 ? .055 : 0, h = (k - 1) * PASSO;

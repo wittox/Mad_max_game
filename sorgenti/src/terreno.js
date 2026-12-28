@@ -384,7 +384,7 @@ function spargi(t) {
   // ogni mucchio è diverso: piramidi piccole e grandi, una fila di traverso, bidoni sparsi. dove: 0 nel tratto della gara (di lato, il centro resta libero), 1 sul resto della strada grande (a volte copertoni o una barriera storta, sempre con metà strada libera), 2 sulle altre strade
   const rp = caso(909), mucchio = (pt, i, dove) => { const l = rp() < .5 ? -1 : 1, q = rp(), p = pt[i], qui = (a, b) => bid.push([p.x + p.tz * b + p.tx * a, p.z - p.tx * b + p.tz * a]), solo = rampe.every(q => ipo(q.x - p.x, q.z - p.z) > 78);
     if (!dove) return pila(pt, i, l * (2.6 + rp() * .6), q < .5 ? 3 : 4);
-    if (dove === 1 && solo && q > .62) { const a = pt[Math.max(0, i - 60)], b = pt[Math.min(pt.length - 1, i + 45)]; if (a.tx * b.tx + a.tz * b.tz < .985) { pila(pt, i, l * 2.2, 3); return; } /* in curva si scivola larghi: lì solo bidoni, che volano via */ q > .82 ? prova('copertoni', pt, i, l * 3.7, 0, [0, 12, -12], 3) : prova('barriera', pt, i, l * 4.3, l * 1.05, [0, 12, -12], 3); return; }
+    if (dove === 1 && solo && q > .62) { q > .82 ? prova('copertoni', pt, i, l * 3.7, 0, [0, 12, -12], 3) : prova('barriera', pt, i, l * 4.3, l * 1.05, [0, 12, -12], 3); return; }
     if (solo && q < .16) { const n = 4 + rp() * 3 | 0; for (let k = 0; k < n; k++) qui(rp() * .5, l * (-.4 + k * .95)); return; }
     if (solo && q < .32) { const n = 5 + rp() * 4 | 0; for (let k = 0; k < n; k++) qui(k * 3.2 + rp() * 1.5, (rp() - .5) * 6.4); return; }
     pila(pt, i, l * (1.8 + rp() * 1.1), q < .5 ? 3 : 4); };
@@ -406,6 +406,11 @@ function spargi(t) {
     const lato = ripida ? (alt(15) < alt(-15) ? 8.3 : -8.3) : ((nuda ? k % 2 : k % 4) ? -1 : 1) * (6 + r() * .8), x = p.x + p.tz * lato, z = p.z - p.tx * lato; if (dd(x, z) < 5.2 || !libero(x, z, 1) || !lontano(x, z, .8) || piano(x, z, 1) > 1.6) continue;
     pal.push({ x, z, y: t.altezza(x, z) - .05, tipo: k % 6 === 2 || r() < .22 ? 1 : 0, rot: Math.atan2(p.tx, p.tz) + (lato > 0 ? Math.PI : 0) + (r() - .5) * .7, incl: (r() - .5) * .28, incl2: (r() - .5) * .28, g: .9 + r() * .35 }); } });
   d.rocce = rocce.filter(q => !rincorsa(q.x, q.z, q.g * 1.4 + .5) && lontano(q.x, q.z, q.g + 1) && !sottoArco(q.x, q.z, 0)); d.cespugli = cesp.filter(q => lontano(q.x, q.z, 0)); d.bidoni = bid.filter(q => lontano(q[0], q[1], 1) && libero(q[0], q[1], 0)); d.pali = pali.filter(q => !rincorsa(q.x, q.z, 1) && lontano(q.x, q.z, 1));
+  // in curva si scivola larghi: lì le cose dure messe sulla carreggiata della strada grande vanno fuori dal ciglio. Per ultimo, così il resto del mondo non si sposta
+  for (const q of d.oggetti) if (q.tipo === 'copertoni' || q.tipo === 'barriera') {
+    let m = 1e9, i = 0; Gr.forEach((p, k) => { const e = ipo(p.x - q.x, p.z - q.z); if (e < m) { m = e; i = k; } }); if (m > 5.5) continue; const p = Gr[i], a = Gr[Math.max(0, i - 60)], b = Gr[Math.min(Gr.length - 1, i + 45)]; if (a.tx * b.tx + a.tz * b.tz > .985) continue;
+    const l = (q.x - p.x) * p.tz - (q.z - p.z) * p.tx < 0 ? -1 : 1; for (const e of [8.4, 9.6, 11]) { const x = p.x + p.tz * l * e, z = p.z - p.tx * l * e; if (d.oggetti.some(o => o !== q && ipo(o.x - x, o.z - z) < (R[o.tipo] || 3) + 2.6) || piano(x, z, 2) > 2) continue; q.x = x; q.z = z; q.y = t.altezza(x, z); break; }
+  }
 }
 
 // ------------------------------------------------------------------ interrogazioni

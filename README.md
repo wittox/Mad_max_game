@@ -69,7 +69,7 @@ In alto a destra: livelli (bandierina; su PC tasto L; in un livello serve per us
 - Se il mezzo resta incastrato o si capovolge, dopo qualche secondo torna da solo in strada.
 - La vibrazione funziona su Android; su iPhone il browser non la permette, l'app sì.
 
-## Su iPhone e iPad
+## App per iPhone
 
 Nella cartella `ios/` c'è il progetto Xcode dell'app: stesso gioco, a schermo intero, senza internet, con la vibrazione. Come si apre e si firma è spiegato in [ios/LEGGIMI.md](ios/LEGGIMI.md).
 

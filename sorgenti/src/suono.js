@@ -178,7 +178,9 @@ const VOCI_INSIEME = 20;
 export const MUTO = { c: { suspend: async () => {}, resume: async () => {} }, orecchio: { p: [0, 0, 0], destra: [-1, 0, 0] }, film: false, carica() {}, aggiungi() {}, mezzo() {}, uno() {}, attiva() {}, volume() {}, motore() {}, passo() {}, da() {}, tieni() {}, musica: async () => {}, aggiorna(dt, v) { for (const o of v.ruote) o.colpo = 0; } };
 
 export class Suono {
-  constructor(vol) { const A = window.AudioContext || window.webkitAudioContext; this.c = new A({ latencyHint: 'interactive' }); this.pronto = false; const c = this.c; this.master = c.createGain(); this.master.gain.value = 0; this.vol = vol; const k = c.createDynamicsCompressor(); k.threshold.value = -15; k.ratio.value = 4; k.attack.value = .004; k.release.value = .18; this.master.connect(k);
+  /** iPhone: con l'interruttore del silenzioso i suoni di una pagina tacciono. Chi ha il volume del gioco alzato vuole sentirlo; a zero si lascia suonare la musica di altre app */
+  sessione(v) { const q = v > .001 ? 'playback' : 'ambient'; if (navigator.audioSession && navigator.audioSession.type !== q) try { navigator.audioSession.type = q; } catch { /* non permesso */ } }
+  constructor(vol) { this.sessione(vol); const A = window.AudioContext || window.webkitAudioContext; this.c = new A({ latencyHint: 'interactive' }); this.pronto = false; const c = this.c; this.master = c.createGain(); this.master.gain.value = 0; this.vol = vol; const k = c.createDynamicsCompressor(); k.threshold.value = -15; k.ratio.value = 4; k.attack.value = .004; k.release.value = .18; this.master.connect(k);
     // ultima difesa: sotto .7 non tocca niente, sopra piega le punte invece di spezzarle (motore, doppietta, bidone e la madre insieme arrivano a 1.8)
     const meta = c.createGain(), piega = c.createWaveShaper(), C = new Float32Array(2049); meta.gain.value = 1 / 3; for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 3, a = Math.abs(x); C[i] = a < .7 ? x : Math.sign(x) * (.7 + .27 * Math.tanh((a - .7) / .5)); } piega.curve = C; k.connect(meta).connect(piega).connect(c.destination);
     this.fuori = c.createBiquadFilter(); this.fuori.type = 'lowpass'; this.fuori.frequency.value = 9000; this.fuori.connect(this.master);
@@ -257,7 +259,7 @@ export class Suono {
   }
   zitta(M) { clearInterval(M.orologio); if (this.mus === M) this.mus = null; M.g.gain.setTargetAtTime(0, this.c.currentTime, .3); setTimeout(() => { for (const s of M.vive) try { s.stop(); } catch { /* mai partita */ } M.g.disconnect(); }, 2200); }
   attiva() { if (this.c.state !== 'running') this.c.resume().catch(() => {}); }
-  volume(v) { this.vol = v; this.palco.gain.setTargetAtTime(v, this.c.currentTime, .08); }
+  volume(v) { this.sessione(v); this.vol = v; this.palco.gain.setTargetAtTime(v, this.c.currentTime, .08); }
   uno(n, vol, rate = 1, pan = 0) { if (!this.pronto || vol < .01 || !this.b[n] || this.c.state !== 'running') return; const c = this.c, s = c.createBufferSource(); s.buffer = this.b[n]; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = Math.min(1.4, vol); let o = s.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = lim(pan, -1, 1); o = o.connect(p); } o.connect(this.fuori); s.start(); }
   aggiorna(dt, v, urti, dentro, muto) {
     if (!this.pronto) return; const t = this.c.currentTime; this.spazza(t); const set = (p, x, k = .035) => p.setTargetAtTime(x, t, k); set(this.master.gain, muto ? 0 : this.vol, .08); set(this.fuori.frequency, dentro ? 2400 : 11000, .1);

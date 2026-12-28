@@ -31,7 +31,7 @@ class Ondate {
   }
 }
 /** Conta le bestie morte, ognuna una volta. come: 'urto' = valgono solo quelle investite */
-const contatore = (P, d) => { const v = { k: 0, no: 0, ultima: 0 }; v.passo = () => { if (P.mostri) for (const b of P.mostri.attivi) if (b.stato === 'muore' && !b._contata) { b._contata = true; if (d.tipo && b.tipo !== d.tipo) continue; if (d.come && b.come !== d.come) { v.no++; continue; } v.k++; P.dice('uccisa'); } return v.k; }; return v; };
+const contatore = (P, d) => { const v = { k: 0, no: 0, ultima: 0 }; v.passo = () => { if (P.mostri) for (const b of P.mostri.attivi) if (b.stato === 'muore' && !b._contata) { b._contata = true; const vale = d.tipo && b.tipo !== d.tipo ? d.vale && d.vale[b.tipo] || 0 : 1; if (!vale) continue; if (d.come && b.come !== d.come) { v.no++; continue; } v.k += vale; P.dice('uccisa'); } return v.k; }; return v; };
 /** La più vicina: prima quelle del tipo che serve */
 const vicina = (P, tipo) => { let m = 1e9, r = null; if (P.mostri) for (const b of P.mostri.attivi) { if (!viva(b) || tipo && b.tipo !== tipo || b.stato === 'finto') continue; const d = P.lontano(b.x, b.z); if (d < m) { m = d; r = b; } } return r; };
 /** Al massimo n pulci alla volta sopra il mezzo: le altre girano attorno e aspettano (così si possono prendere) */
@@ -40,7 +40,7 @@ const addosso = P => P.v && P.mostri ? P.mostri.attivi.reduce((n, b) => n + (b.s
 
 export const PASSI = {
   uccidi(P, d) {
-    const O = new Ondate(P, d.ondate, d.sempre), C = contatore(P, { tipo: d.bersaglio, come: d.come }); let sporca = 0; for (const q of d.gia || []) metti(P, q);
+    const O = new Ondate(P, d.ondate, d.sempre), C = contatore(P, { tipo: d.bersaglio, come: d.come, vale: d.vale }); let sporca = 0; for (const q of d.gia || []) metti(P, q);
     return { bestie: true, vicina: () => vicina(P, d.bersaglio), punto: () => { const b = vicina(P, d.bersaglio); return b ? [b.x, b.z] : null; }, get conto() { return [min(C.k, d.quanti), d.quanti]; },
       get avviso() { return O.avviso || (O.t < sporca ? 'Valgono solo investite' : addosso(P) > 1 ? 'Sterza forte e scrollale via' : d.aiuto && C.k < 1 && O.t > 4 ? d.aiuto : null); },
       passo(dt) { const no = C.no; O.passo(dt, C.passo()); if (d.addosso) frena(P, d.addosso); if (d.arena && P.mostri) for (const b of P.mostri.attivi) if (b.tipo === 'murena') { if (b.stato === 'tuffo' && b._volata) { b._volata = false; P.mostri.stordisci(b, d.arena); } else if (b.stato === 'aria') b._volata = true; b._cool = min(b._cool, 2.2); b._attesa = b.stato === 'sotto' ? (b._attesa || 0) + dt : 0; const dx = P.pos[0] - b.x, dz = P.pos[2] - b.z, e = ip(dx, dz); if (b._attesa > 5 && e > 10 && e < 36 && P.mostri.approdo(b, dx, dz)) { b.stato = 'attacca'; b.t = 0; b._preso = false; b._d = e; P.mostri.ev('attacca', b, null, .9); } } if (C.no > no) sporca = O.t + 2; return C.k >= d.quanti; } };
