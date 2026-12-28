@@ -15,9 +15,10 @@ const MOLLA = 450; // un dito che stava ancora sterzando non deve premere i bott
 
 export class Schermo {
   /** livelli: l'elenco; salvati: { [id]: { dadi, tempo } }; immagini: { [mezzo]: url, piedi: url }; aperto(livello, indice, salvati, livelli): se manca vale apertoBase; nomi: { [mezzo]: nome } per chi ascolta.
+   *  gruppi: [{ id, nome }]: un titolo sopra i livelli con quel gruppo (livelli in ordine di gruppo); mezzoDi(livello): il mezzo da mostrare, se non è sempre lo stesso
    *  alEsplora(), alLivello(id), alRiprova(), alAvanti(), alMenu() come nel piano. In più, se servono: alEsci() (uscito a metà; se manca, alMenu), alPannello(aperto) (la griglia copre il gioco: fermarlo), alDado(n) (il dado n si stringe adesso: rumore) */
-  constructor({ livelli = [], salvati = {}, immagini = {}, nomi = {}, aperto = apertoBase, ...al }) {
-    this.livelli = livelli; this.salvati = salvati; this.immagini = immagini; this.nomi = nomi; this.aperto = aperto; this.al = al; this.v = {}; this.tDadi = []; this.dito = matchMedia('(pointer: coarse)').matches;
+  constructor({ livelli = [], salvati = {}, immagini = {}, nomi = {}, aperto = apertoBase, gruppi = [], mezzoDi = l => l.mezzo, ...al }) {
+    this.gruppi = gruppi.filter(g => livelli.some(l => l.gruppo === g.id)); this.mezzoDi = mezzoDi; this.livelli = livelli; this.salvati = salvati; this.immagini = immagini; this.nomi = nomi; this.aperto = aperto; this.al = al; this.v = {}; this.tDadi = []; this.dito = matchMedia('(pointer: coarse)').matches;
     this.minuti = display($('minuti'), 1, false, 0); this.secondi = display($('secondi'), 2, false, 0); disegnaPiastra($('azione').firstElementChild, 92, 92, (p, w, h) => { const x = w / 2, y = h * .25, R = w * .12, n = w * .045; p.moveTo(x + n, y - R * .92); p.arc(x, y, R, -1.18, 4.32); p.lineTo(x - n, y); p.lineTo(x + n, y); p.closePath(); p.rect(x - n, y + R * .9, n * 2, h * .13); }, -1, 44);
     this.monta(); this.ascolta();
   }
@@ -35,23 +36,29 @@ export class Schermo {
 
   // ---- la griglia
   monta() { // una targa per livello; il contenuto lo mette carte()
-    const G = $('targhe'); G.textContent = ''; this.el = this.livelli.map((l, i) => {
-      const b = crea('button', 'targa'), n = crea('b', '', l.nome), c = crea('small', '', l.cosa), giu = crea('span', 'giu'), d = crea('span', 'dadi'), t = crea('i', 'record'), u = this.immagini[l.mezzo || 'piedi']; b.style.setProperty('--m', `${-(i * 137) % 420}px ${-(i * 71) % 260}px`); d.innerHTML = [0, 1, 2].map(() => usa('dado')).join(''); const q = crea('span', 'esce'); q.append(d, t); giu.append(q); if (u) { const im = new Image(); im.src = u; im.alt = ''; im.draggable = false; if (!l.mezzo) im.className = 'piedi'; giu.append(im); }
-      const s = crea('span', 'serrato'); s.innerHTML = usa('lucchetto'); b.append(n, c, giu, s, crea('i', 'numero', i + 1)); b.onclick = () => this.tocca(i); G.append(b); return { b, d, t, s };
+    const G = $('targhe'), D = this.gruppi.length > 1 ? this.gruppi : []; G.textContent = ''; let ora = null, num = 0; this.el = this.livelli.map((l, i) => {
+      const g = D.find(g => g.id === l.gruppo); if (g && g !== ora) { ora = g; num = 0; const h = crea('div', 'gruppo'), t = crea('h2', '', g.nome), q = D[(D.indexOf(g) + 1) % D.length], v = crea('button', 'salta', q.nome); h.append(t, g.conto = crea('span')); v.innerHTML += `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${D.indexOf(q) > D.indexOf(g) ? 'M12 4v15M5 12.5l7 7 7-7' : 'M12 20V5M5 11.5l7-7 7 7'}"/></svg>`; v.tabIndex = -1; v.setAttribute('aria-label', 'Vai a ' + q.nome); v.onclick = () => this.alGruppo(q); h.append(v); g.el = h; G.append(h); } num++;
+      const b = crea('button', 'targa'), n = crea('b', l.nome.split(' ').some(q => q.length > 10) ? 'lungo' : '', l.nome), c = crea('small', '', l.cosa), giu = crea('span', 'giu'), d = crea('span', 'dadi'), t = crea('i', 'record'), u = this.immagini[l.mezzo || 'piedi']; b.style.setProperty('--m', `${-(i * 137) % 420}px ${-(i * 71) % 260}px`); d.innerHTML = [0, 1, 2].map(() => usa('dado')).join(''); const q = crea('span', 'esce'); q.append(d, t); giu.append(q); if (u) { const im = new Image(); im.src = u; im.alt = ''; im.draggable = false; if (!l.mezzo) im.className = 'piedi'; giu.append(im); }
+      const s = crea('span', 'serrato'); s.innerHTML = usa('lucchetto'); b.append(n, c, giu, s, crea('i', 'numero', num)); b.onclick = () => this.tocca(i); G.append(b); return { b, d, t, s, num, im: giu.querySelector('img') };
     }); $('bandiera').hidden = !this.livelli.length; this.carte(this.salvati);
   }
   carte(salvati) {
     this.salvati = salvati; let dadi = 0; this.livelli.forEach((l, i) => {
-      const { b, d, t } = this.el[i], r = salvati[l.id], k = r ? r.dadi || 0 : 0, su = this.aperto(l, i, salvati, this.livelli); dadi += k; b.classList.toggle('chiusa', !su); b.classList.toggle('fatta', k > 0); b.setAttribute('aria-disabled', !su); [...d.children].forEach((e, j) => { e.firstElementChild.setAttribute('href', j < k ? '#dado' : '#vuoto'); }); const tempo = r && Number.isFinite(r.tempo) ? orologio(r.tempo) : ''; t.textContent = tempo;
-      const chi = l.mezzo ? this.nomi[l.mezzo] || l.mezzo : 'a piedi'; b.setAttribute('aria-label', su ? `${i + 1}. ${l.nome}. ${l.cosa}. ${chi}. ` + (k ? `${k} ${k > 1 ? 'dadi' : 'dado'} su 3` : 'Da fare') + (tempo ? `, record ${tempo}` : '') : `${i + 1}. ${l.nome}. Chiuso`);
+      const { b, d, t, num, im } = this.el[i], r = salvati[l.id], k = r ? r.dadi || 0 : 0, su = this.aperto(l, i, salvati, this.livelli); dadi += k; b.classList.toggle('chiusa', !su); b.classList.toggle('fatta', k > 0); b.setAttribute('aria-disabled', !su); [...d.children].forEach((e, j) => { e.firstElementChild.setAttribute('href', j < k ? '#dado' : '#vuoto'); }); const tempo = r && Number.isFinite(r.tempo) ? orologio(r.tempo) : ''; t.textContent = tempo;
+      const m = this.mezzoDi(l), chi = m ? this.nomi[m] || m : 'a piedi', u = m && this.immagini[m]; if (im && u && m !== l.mezzo !== !!im.dataset.m) { im.src = u; im.dataset.m = m !== l.mezzo ? m : ''; } b.setAttribute('aria-label', su ? `${num}. ${l.nome}. ${l.cosa}. ${chi}. ` + (k ? `${k} ${k > 1 ? 'dadi' : 'dado'} su 3` : 'Da fare') + (tempo ? `, record ${tempo}` : '') : `${num}. ${l.nome}. Chiuso`);
     });
+    for (const g of this.gruppi) if (g.conto) { const Q = this.livelli.filter(l => l.gruppo === g.id); g.conto.textContent = `${Q.filter(l => salvati[l.id] && salvati[l.id].dadi).length} di ${Q.length}`; }
     const n = this.livelli.length, f = this.fatti; $('l_conto').textContent = `${f} di ${n}`; $('l_dadi').lastElementChild.textContent = `${dadi} / ${n * 3}`; $('l_dadi').setAttribute('aria-label', `${dadi} dadi su ${n * 3}`); if ($('s_fatti')) $('s_fatti').textContent = f ? `${f} di ${n} fatti` : `${n} prove da fare`;
   }
-  tocca(i) { const l = this.livelli[i], b = this.el[i].b; if (b.getAttribute('aria-disabled') === 'true') { this.dillo('Prima finiscine un altro'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } this.dillo('Preparo il mezzo...', 20000); this.chiama('alLivello', l.id); } // la lista la chiude il motore, quando il mezzo è pronto: chiuderla subito fa rivedere il titolo, come se il tocco non avesse funzionato
+  /** Porta in cima un gruppo, e il fuoco sul suo primo livello */
+  alGruppo(g) { const G = $('targhe'), i = this.daFare(g.id); this.el[i].b.focus({ preventScroll: true }); G.scrollTo({ top: g.el.offsetTop - G.offsetTop, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+  /** Il primo aperto e ancora da fare (di un gruppo, se detto), altrimenti il primo */
+  daFare(...g) { const q = l => !g.length || l.gruppo === g[0], i = this.livelli.findIndex((l, i) => q(l) && this.el[i].b.getAttribute('aria-disabled') !== 'true' && !(this.salvati[l.id] && this.salvati[l.id].dadi)); return i >= 0 ? i : g.length ? this.livelli.findIndex(q) : 0; }
+  tocca(i) { const l = this.livelli[i], b = this.el[i].b; if (b.getAttribute('aria-disabled') === 'true') { this.dillo('Prima finiscine un altro'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } this.ultimo = l; this.dillo('Preparo il mezzo...', 20000); this.chiama('alLivello', l.id); } // la lista la chiude il motore, quando il mezzo è pronto: chiuderla subito fa rivedere il titolo, come se il tocco non avesse funzionato
   dillo(t, ms = 2600) { const e = $('l_dico'); e.textContent = t; clearTimeout(this.tDico); this.tDico = setTimeout(() => { e.textContent = ''; }, ms); }
   lista(aperta) {
     if (aperta === this.inLista) return; const L = $('livelli'); L.hidden = !aperta; for (const n of ['alto', 'comandi']) $(n).inert = aperta; $('l_dico').textContent = ''; const av = this.titolo;
-    if (aperta) { if (!$('pannello').hidden) $('chiudi').click(); this.lascia(false); this.togliEsito(); $('l_esci').textContent = av ? 'Indietro' : 'Esplora'; this.carte(this.salvati); let i = this.livelli.findIndex((l, i) => this.el[i].b.getAttribute('aria-disabled') !== 'true' && !(this.salvati[l.id] && this.salvati[l.id].dadi)); if (i < 0) i = 0; const b = this.el[i] && this.el[i].b; $('targhe').scrollTop = 0; if (b) { b.focus({ preventScroll: true }); const G = $('targhe'), giu = b.offsetTop - G.offsetTop + b.offsetHeight - G.clientHeight; if (giu > 0) G.scrollTop = giu + 8; } }
+    if (aperta) { if (!$('pannello').hidden) $('chiudi').click(); this.lascia(false); this.togliEsito(); $('l_esci').textContent = av ? 'Indietro' : 'Esplora'; this.carte(this.salvati); const u = this.ultimo, i = u && this.gruppi.length > 1 ? this.daFare(u.gruppo) : this.daFare(); const b = this.el[i] && this.el[i].b; $('targhe').scrollTop = 0; if (b) { b.focus({ preventScroll: true }); const G = $('targhe'), giu = b.offsetTop - G.offsetTop + b.offsetHeight - G.clientHeight; if (giu > 0) G.scrollTop = giu + 8; } }
     else if (av && !this.dito) this.scegli(this.scelto || 0);
     if (!av) this.chiama('alPannello', aperta);
   }
@@ -124,7 +131,7 @@ export class Schermo {
   }
   /** Con le frecce al bottone più vicino da quella parte */
   sposta(dove, [vx, vy]) {
-    const B = [...dove.querySelectorAll('button')].filter(b => b.offsetParent), ora = document.activeElement, q = b => { const r = b.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; }; if (!B.includes(ora)) return B[0] && B[0].focus(); const [x, y] = q(ora); let m = null, md = 1e9;
+    const B = [...dove.querySelectorAll('button')].filter(b => b.offsetParent && b.tabIndex >= 0), ora = document.activeElement, q = b => { const r = b.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; }; if (!B.includes(ora)) return B[0] && B[0].focus(); const [x, y] = q(ora); let m = null, md = 1e9;
     for (const b of B) { if (b === ora) continue; const [a, c] = q(b), av = (a - x) * vx + (c - y) * vy, lato = Math.abs((a - x) * vy) + Math.abs((c - y) * vx); if (av < 4) continue; const d = av + lato * 3; if (d < md) { md = d; m = b; } } if (m) { m.focus(); m.scrollIntoView({ block: 'nearest' }); }
   }
 }

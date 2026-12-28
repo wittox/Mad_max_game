@@ -1,9 +1,12 @@
 // Il pilota che si vede: una pelle sola che segue le ossa, mosse da Mosse.
 import * as T from 'three';
-import { OSSA, OCCHI } from './pilota/scheletro.js';
-import { Mosse } from './pilota/mosse.js';
+import { OSSA, OSSO, OCCHI } from './pilota/scheletro.js';
+import { Mosse, impugna, nellaMano } from './pilota/mosse.js';
+import { INMANO } from './armi/forme.js';
 import { materialePilota as LAMIERA } from './pilota/lamiera_materiale.js';
 
+for (const id in INMANO) impugna(id, INMANO[id]);
+const UNO = new T.Vector3(1, 1, 1), _p = new T.Vector3(), _q = new T.Quaternion(), _m = new T.Matrix4();
 /** Il posto di guida di un mezzo: dove va l'origine del pilota (gli occhi stanno dove li mette la visuale interna) e lo stato da dare a Mosse */
 export function postoDi(def) {
   const m = def.vista.siede; if (m && m.moto) return { r: [0, 0, 0], S: { dt: 0, bici: { ...m, perno: def.manubrio ? def.manubrio.perno : m.perno, inc: def.manubrio ? def.manubrio.inc : m.inc }, sterzo: 0, piega: 0, v: 0, vy: 0, aTerra: true, siede: 1, testa: [0, 0], suolo: null, volante: null } }; // in sella: le coordinate del pilota sono quelle della moto
@@ -25,6 +28,10 @@ export class PilotaGrafica {
     const m = S.moto, g = this.g.parent; if (m && g) { const p = g.position, o = this.prima, h = Math.max(S.dt || 0, .004); m.q = [g.quaternion.x, g.quaternion.y, g.quaternion.z, g.quaternion.w]; m.vel = o ? [(p.x - o[0]) / h, (p.y - o[1]) / h, (p.z - o[2]) / h] : [0, 0, 0]; if (m.vel.some(x => Math.abs(x) > 90)) m.vel = [0, 0, 0]; this.prima = [p.x, p.y, p.z]; } // per quando la moto è per terra: come sta nel mondo e quanto striscia
     this.mosse.grosso = this.grosso; const a = this.mosse.passo(S); this.applica(a); this.giu = !!(this.mosse.cad && this.mosse.cad.w > .3); return a;
   }
+  /** Dove la mano destra tiene l'arma, nel mondo: l'origine è la presa, +Z la canna, +Y l'alto. id: di quale arma (se manca, quella impugnata adesso) */
+  mano(id, m = this._mano ||= new T.Matrix4()) { const k = nellaMano(id || (this.mosse.K && this.mosse.K.id)), o = this.ossa[OSSO.manoD]; o.updateWorldMatrix(true, false); return m.multiplyMatrices(o.matrixWorld, _m.compose(_p.set(...k.p), _q.set(...k.q), UNO)); }
+  /** Come mano(), ma già pronta per il modello di INMANO: basta darla all'oggetto (matrixAutoUpdate = false) */
+  arma(id, m = this._arma ||= new T.Matrix4()) { const k = nellaMano(id || (this.mosse.K && this.mosse.K.id)); return m.copy(this.mano(id)).multiply(_m.makeTranslation(-k.presa[0], -k.presa[1], -k.presa[2])); }
   applica(a) { const q = a.q; this.ossa.forEach((b, i) => b.quaternion.set(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3])); this.ossa[0].position.set(this.base.x + a.radice[0], this.base.y + a.radice[1], this.base.z + a.radice[2]); }
   /** Dagli occhi del pilota la sua testa non si deve vedere (ma quando la moto è per terra si guarda da fuori) */
   testa(si) { si = si || this.giu; for (const b of this.ossa) if (b.name === 'testa' || b.name === 'collo') b.scale.setScalar(si ? 1 : .001); }

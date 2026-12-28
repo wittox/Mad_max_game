@@ -1,11 +1,12 @@
 // I livelli giocati da una persona finta: tasti sì/no, un po' di ritardo, la mano che ogni tanto sbaglia. Il pilota di livelli.mjs dice se un livello si può fare, questo dice se una persona ci riesce.
 // node prove/umano.mjs [principiante | medio | fermo] [id...] [--semi 1,2,3] [--traccia secondi]     senza parole le fa tutte e tre
-// principiante: almeno una volta su tre nei primi quattro livelli. medio: almeno due su tre in tutti quelli di guida. fermo: chi non tocca niente non vince mai.
+// Nei livelli con le bestie spara e investe anche (vedi aiuto_caccia.mjs); --armi no: come se Spara non ci fosse. bravo: solo lì, i tre dadi si devono poter fare almeno una volta su tre.
+// principiante: almeno una volta su tre nei primi quattro livelli e in quelli con le bestie. medio: almeno due su tre in tutti quelli di guida. fermo: chi non tocca niente non vince mai.
 // Si smette appena il conto è deciso. Tre tentativi sono pochi, e basta un urto diverso per cambiarne uno: se al medio va male si arriva a nove, e ne servono cinque.
-import { mondo, crea, opzioni, PASSO } from './mondo.mjs'; import { ciSono } from '../src/livelli/elenco.js'; import { Partita } from '../src/livelli/motore.js'; import { Autista, linea, dove, piuVicino } from '../src/livelli/autista.js'; import { mezzo } from '../src/mezzi/tutti.js'; import { Piedi } from '../src/piedi.js';
-const o = opzioni({ semi: '1,2,3', traccia: 0 }), { t, m } = await mondo(), TUTTI = ciSono(t, mezzo), FERMO = { sterzo: 0, gas: 0, freno: 0 }, FRENA = { sterzo: 0, gas: 0, freno: 1 };
+import { mondo, crea, opzioni, PASSO } from './mondo.mjs'; import { ciSono } from '../src/livelli/elenco.js'; import { Partita } from '../src/livelli/motore.js'; import { Autista, linea, dove, piuVicino } from '../src/livelli/autista.js'; import { mezzo } from '../src/mezzi/tutti.js'; import { Piedi } from '../src/piedi.js'; import { CacciaFinta, Dito, Cacciatore, Fante, Mappa } from './aiuto_caccia.mjs';
+const o = opzioni({ semi: '1,2,3', traccia: 0, armi: 'si' }), { t, m, posti } = await mondo(), TUTTI = ciSono(t, mezzo), FERMO = { sterzo: 0, gas: 0, freno: 0 }, FRENA = { sterzo: 0, gas: 0, freno: 1 };
 /** rit: secondi fra vedere e fare; ritmo: quanto va forte; err: ogni quanti secondi sbaglia un tasto; largo: di quanti metri manca la linea */
-const CHI = { principiante: { rit: .3, ritmo: .62, err: 6, largo: 1.6, passo: .8 }, medio: { rit: .25, ritmo: .78, err: 9, largo: 1, passo: 1 }, fermo: null };
+const CHI = { principiante: { rit: .3, ritmo: .62, err: 6, largo: 1.6, passo: .8, trema: .16, gira: 2.6, legna: .3, attento: 1.1 }, medio: { rit: .25, ritmo: .78, err: 9, largo: 1, passo: 1, trema: .08, gira: 4, legna: .5, attento: .92 }, bravo: { rit: .14, ritmo: .95, err: 25, largo: .4, passo: 1, trema: .04, gira: 6, legna: .4, attento: .92 }, fermo: null };
 const caso = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }, verso = (v, w) => { const R = v.R, dx = w.x - v.pos[0], dz = w.z - v.pos[2]; return Math.atan2(dx * R[0] + dz * R[2], dx * R[6] + dz * R[8]); };
 
 /** Le mani: decide dieci volte al secondo, i tasti arrivano in ritardo, i pedali salgono e scendono come in comandi.js */
@@ -27,6 +28,8 @@ class Mani {
     const l = (x, k) => Math.max(0, Math.min(1, x + k * dt)); this.gas = l(this.gas, this.o[1] ? 4.5 : -8); this.freno = l(this.freno, this.o[2] ? 4.5 : -9); return { sterzo: this.o[0], gas: this.gas, freno: this.freno };
   }
 }
+/** Nei livelli con le bestie: vero se adesso c'è da inseguire */
+const P0 = G => { const o = G.P.ora; if (!o.vicina || o.trespoli) return false; const a = (G.cac ||= new Cacciatore(G.P, { ritmo: G.C.ritmo, seme: G.seme })).scegli(); if (a) G.visto = null; return !!a; };
 /** Chi dice dove andare: per i salti prende la rincorsa, si gira e mira alla rampa; altrimenti segue la via, va alle cose da prendere, insegue chi deve speronare */
 class Guida {
   constructor(P, C, seme) { this.P = P; this.C = C; this.seme = seme; this.a = null; this.visto = null; }
@@ -37,6 +40,7 @@ class Guida {
     if (R[6] * u.x + R[8] * u.z < .3) via.push(...[[-16, 10], [-34, 20], [-54, 20], [-66, 8], [-58, -3], [-40, 0]].map(([a, l]) => A(qui + a, l))); return linea(t, [...via, A(qui + 30, 0), A(100, 0)]);
   }
   scegli() {
+    if (P0(this)) return this.cac.a;
     const { P, C } = this, s = P.ora, d = P.liv.passi[P.k], cosa = s.cose || s.file, p = cosa && s.punto(), salto = d.tipo === 'salta' && d.vuoto, u = salto && s.verso, dritto = u && !u.gira && P.v.R[6] * u.x + P.v.R[8] * u.z > .95, id = P.k + ':' + (cosa ? p : salto ? [u.gira, dritto, u.x > 0] : s.viva ? P.avv.indexOf(s.viva()) : ''); if (id === this.visto && !(cosa && this.a.j >= this.a.L.length - 8)) return this.a; this.visto = id;
     if (s.viva) { const b = s.viva(); if (b) this.nuovo(null, { umore: 'insegue', bersaglio: b.v, ritmo: Math.min(1, C.ritmo + .15), vmax: d.tutti ? 13 : 90 }); return this.a; }
     if (cosa && p) { // lungo la via se è lontana, poi dritto
@@ -48,19 +52,19 @@ class Guida {
 }
 function gioca(l, chi, seme) {
   const C = CHI[chi], r = caso(seme * 7919 + l.id.length * 31), q = dove(t, l.parte), v = l.mezzo ? crea(m, l.mezzo, q.x, q.z, q.rot) : null, piedi = v ? null : new Piedi(m), dt = PASSO; if (piedi) piedi.metti(q.x, t.altezza(q.x, q.z) + .05, q.z, q.rot);
-  const P = new Partita({ liv: l, t, fis: m, v, piedi, crea: (id, x, z, r) => crea(m, id, x, z, r) }), G = C && v && new Guida(P, C, seme), M = G && new Mani(C, r); let vmax = 0, mancate = 0;
+  const K = new CacciaFinta({ t, m, posti, liv: l, seme }), P = new Partita({ liv: l, t, fis: m, v, piedi, crea: (id, x, z, r) => crea(m, id, x, z, r), mostri: K.mostri, armi: K.armi, vita: K.vita }), D = C && o.armi === 'si' && new Dito(C), pq = piedi && l.gruppo && t.posti.find(p => p.id === 'citta'), F = C && piedi && new Fante(P, C, r, new Mappa(t, m, pq.x, pq.z)), G = C && v && new Guida(P, C, seme), M = G && new Mani(C, r); let vmax = 0, mancate = 0; K.collega(P); const davanti = () => v ? [v.R[6], v.R[7], v.R[8]] : [Math.sin(q.rot), 0, Math.cos(q.rot)];
   for (let k = 0; k < 40; k++) { P.prima(dt, false); if (v) v.passo(dt, FRENA); m.avanza(dt); if (v) { v.leggi(); v.marcia = 1; v.tRetro = 0; } P.dopo(dt, false); }
-  while (!P.fine) {
+  let mano = null; while (!P.fine) {
     m.urti.length = 0; P.prima(dt);
-    if (G) { const a = G.scegli(), d = l.passi[P.k], c = a.passo(dt, P.veicoli); if (d.fermo && P.lontano(...P.ora.punto()) < d.raggio * .9) { c.gas = 0; c.freno = v.velocita > .7 ? 1 : 0; } v.passo(dt, M.passo(dt, v, a, c)); } else if (v) v.passo(dt, FERMO); else piedi.passo(dt, { x: 0, y: 0, scatto: false, salta: false }, q.rot);
-    m.avanza(dt); if (v) v.leggi(); P.dopo(dt); vmax = Math.max(vmax, P.kmh); for (const x of P.voci) if (x === 'saltata') mancate++; P.voci.length = 0;
-    if (+o.traccia && Math.floor(P.tempo / o.traccia) !== Math.floor((P.tempo - dt) / o.traccia)) console.log(`   ${P.tempo.toFixed(0)} s  ${P.pos.map(x => x.toFixed(0))}  ${P.kmh.toFixed(0)} km/h  passo ${P.k} ${P.ora.conto || ''} ${P.ora.avviso || ''} ${P.salute === null ? '' : 'salute ' + P.salute.toFixed(2)} ${P.avv.map(a => `${P.lontano(a.v.pos[0], a.v.pos[2]).toFixed(0)} m ${a.fuori ? 'fuori' : (a.amm.salute * 100).toFixed(0) + '%'}`).join(' | ')}`);
+    if (G) { const a = G.scegli(), d = l.passi[P.k], c = a.passo(dt, P.veicoli); if (d.fermo && P.lontano(...P.ora.punto()) < d.raggio * .9) { c.gas = 0; c.freno = v.velocita > .7 ? 1 : 0; } v.passo(dt, M.passo(dt, v, a, c)); } else if (v) v.passo(dt, FERMO); else if (F) { mano = F.passo(dt, K); P.azione = mano.azione; piedi.passo(dt, mano.com, mano.vista); } else piedi.passo(dt, { x: 0, y: 0, scatto: false, salta: false }, q.rot);
+    m.avanza(dt); if (v) v.leggi(); K.passo(dt, F ? { guarda: F.guarda, spara: mano.spara } : { guarda: davanti(), spara: v && D && D.passo(dt, K.armi) }); P.dopo(dt); vmax = Math.max(vmax, P.kmh); for (const x of P.voci) if (x === 'saltata') mancate++; P.voci.length = 0;
+    if (+o.traccia && Math.floor(P.tempo / o.traccia) !== Math.floor((P.tempo - dt) / o.traccia)) console.log(`   ${P.tempo.toFixed(0)} s  ${P.pos.map(x => x.toFixed(0))}  ${P.kmh.toFixed(0)} km/h  passo ${P.k} ${P.ora.conto || ''} ${P.ora.avviso || ''}  ${G && G.cac && G.cac.b ? G.cac.b.tipo + ' ' + G.cac.b.stato + ' ' + P.lontano(G.cac.b.x, G.cac.b.z).toFixed(0) + ' m ' + (G.cac.b.salute * 100).toFixed(0) + '%' : ''} ${l.gruppo ? K.testo() : ''} ${P.salute === null ? '' : 'salute ' + P.salute.toFixed(2)} ${P.avv.map(a => `${P.lontano(a.v.pos[0], a.v.pos[2]).toFixed(0)} m ${a.fuori ? 'fuori' : (a.amm.salute * 100).toFixed(0) + '%'}`).join(' | ')}`);
   }
-  const f = P.fine; P.elimina(); if (v) v.elimina(); return { si: f.riuscito, testo: `${f.riuscito ? `${f.dadi} dadi` : `NO ${f.motivo}${f.quanto ? ` (${f.quanto})` : ''}`} ${f.tempo.toFixed(0)} s, ${vmax.toFixed(0)} km/h${mancate ? `, porte mancate ${mancate}` : ''}` };
+  const f = P.fine, extra = l.gruppo ? ` [${K.testo()}]` : ''; P.elimina(); if (v) v.elimina(); return { si: f.riuscito && (chi !== 'bravo' || f.dadi === 3), testo: `${f.riuscito ? `${f.dadi} dadi` : `NO ${f.motivo}${f.quanto ? ` (${f.quanto})` : ''}`} ${f.tempo.toFixed(0)} s, ${vmax.toFixed(0)} km/h${mancate ? `, porte mancate ${mancate}` : ''}${extra}` };
 }
 const parole = o._.filter(p => p in CHI), ids = o._.filter(p => !(p in CHI)), semi = String(o.semi).split(',').map(Number); let ko = 0; const t0 = Date.now();
 for (const chi of parole.length ? parole : Object.keys(CHI)) for (const l of TUTTI) {
-  if (ids.length ? !ids.includes(l.id) : chi === 'principiante' && TUTTI.indexOf(l) > 3) continue; if (chi !== 'fermo' && !l.mezzo) continue; // a piedi non si guida: ci pensa livelli.mjs
+  if (ids.length ? !ids.includes(l.id) : chi === 'principiante' && TUTTI.indexOf(l) > 3 && !l.gruppo || !ids.length && chi === 'bravo' && !l.gruppo) continue; if (chi !== 'fermo' && !l.mezzo && !l.gruppo) continue; // a piedi non si guida: ci pensa livelli.mjs
   const serve = chi === 'fermo' ? 1 : chi === 'medio' ? Math.ceil(semi.length * 2 / 3) : Math.ceil(semi.length / 3), R = []; let si = 0, no = 0;
   for (const s of chi === 'fermo' ? [1] : semi) { const r = gioca(l, chi, s); R.push(r.testo); if (r.si) si++; else no++; if (!+o.traccia && !ids.length && (si >= serve || no > semi.length - serve)) break; }
   let bene = chi === 'fermo' ? !si : si >= serve; if (!bene && chi === 'medio' && !+o.traccia) { for (let s = 11; si + no < 9 && si < 5 && no < 5; s++) { const r = gioca(l, chi, s); R.push(r.testo); if (r.si) si++; else no++; } bene = si >= 5; }

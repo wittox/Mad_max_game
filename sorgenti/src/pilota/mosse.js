@@ -61,7 +61,7 @@ export class Mosse {
   constructor(grosso = false) { this.grosso = grosso; this.q = new Float32Array(N * 4); for (let i = 0; i < N; i++) this.q[i * 4 + 3] = 1; this.radice = [0, 0, 0]; this.piede = null; this.dove = [0, 0]; this.azzera(); }
   /** Dimentica tutto e riparte da fermo in piedi (da chiamare quando il pilota compare in un altro posto) */
   azzera() {
-    this.bici = this.cad = null; this.fatto = false;
+    this.bici = this.cad = this.K = null; this.yGiu = this.zGiu = 0; this.fatto = false;
     this.nuovo = true; this.t = 0; this.fase = 0; this.X = 0; this.Z = 0; this.A = 0; this.mv = M0(); this.mg = M0(); this.acc = 0; this.va = false; this.mu = 0; this.c1 = this.s1 = this.c2 = this.s2 = 0; this.aria = 0; this.volo = 0; this.vy = 0; this.aT = true; this.terra = 1; this.coda = []; this.s = 0;
     this.colpo = M0(); this.scossa = M0(); this.lar = M0(); this.peso = M0(1); this.pesoV = 1; this.pesoT = 5; this.t0 = 0; this.gesto = M0(); this.gestoT = 14; this.sg = [M0(), M0()]; this.vaga = M0(); this.vagaV = 0; this.vagaT = 3; this.yb = M0(); this.pend = [M0(), M0()]; this.giu = 0; this.px = M0(); this.nuca = 0; this.pz = M0(); this.incl = M0(); this.lato = M0(); this.pen = M0(); this.seme = 7; this.sistema = false; this.gv = M0(); this.pb = null; this.vb = [0, 0, 0]; this.ab = [0, 0, 0];
     this.p = LATI.map(([l, s]) => ({ l, s, st: 'terra', x: 0, z: 0, a: 0, gx: 0, gz: 0, dh: 0, dy: 0, u: 0, lp: 0, lx: 0, lz: 0, la: 0, lg: [0, 0], ldh: 0, tx: 0, tz: 0, ta: 0, pi: 0, da: 9, A: [M0(), M0(), M0(), M0()], fp: 0, b: [0, 0, 0], ya: 0, era: 'terra', resto: 0 }));
@@ -80,34 +80,35 @@ export class Mosse {
   tocca(q) { q.st = 'terra'; q.da = 0; q.u = 1; this.coda.push(q); this.scossa.v -= mix(.02, .26, sm(1.2, 5, abs(this.mv.x))); }
 
   /** S: { dt, v: velocità in avanti (m/s), aTerra, vy, giro: rad/s (positivo a sinistra), testa: [girata, alzata], suolo(x, z): altezza del terreno rispetto ai piedi in coordinate del pilota,
+   *       lato: m/s di fianco (positivo a sinistra), conta solo mentre si mira; arma: null o { id, mira: 0..1, su, giro (rad, rispetto a dove è girato il corpo), sparo: 0..1 appena sparato }; ferito: 0..1 appena colpito, steso: 0..1 a terra, da: [x, z] da che parte è arrivato il colpo;
    *       botta: 0..1 quando atterra, siede: 0..1, volante: { c, inc, r, giro }, pedali: [y, z] facoltativo, schiena: quanto è sdraiato (rad) facoltativo }
    *  Risultato: this.q (rotazione di ogni osso rispetto al padre), this.radice (spostamento del bacino), this.piede: 'S' o 'D' nel momento in cui un piede tocca terra, se no null; this.dove = [x, z] di quel piede */
   passo(S) {
     if (S.bici) return this.inSella(S);
-    const dt = lim(num(S.dt, 1 / 60), 1e-4, .05), V = lim(num(S.v), -4, 9), G = lim(num(S.giro), -12, 12), vy = lim(num(S.vy), -40, 20), siedeV = lim(num(S.siede), 0, 1), f0 = S.suolo; this.suolo = f0 ? (x, z) => lim(num(f0(x, z)), -3, 3) : () => 0; const suolo = this.suolo; this.t += dt; this.dt = dt; const t = this.t;
+    const dt = lim(num(S.dt, 1 / 60), 1e-4, .05), V0 = lim(num(S.v), -4, 9), G0 = lim(num(S.giro), -12, 12), K = this.combatte(S, lim(num(S.dt, 1 / 60), 1e-4, .05), V0, G0), V = K ? K.V : V0, G = K ? K.G : G0, L = K ? K.L : 0, tv = K ? K.tv.x : 0, gt = K ? K.tv.v : 0, vy = lim(num(S.vy), -40, 20), siedeV = lim(num(S.siede), 0, 1), f0 = S.suolo; this.suolo = !f0 ? () => 0 : tv ? (x, z) => { const c = cos(tv), s = sin(tv); return lim(num(f0(x * c + z * s, z * c - x * s)), -3, 3); } : (x, z) => lim(num(f0(x, z)), -3, 3); const suolo = this.suolo; this.t += dt; this.dt = dt; const t = this.t;
     this.s = this.nuovo ? siedeV : this.s + lim(siedeV - this.s, -3.2 * dt, 3.2 * dt); const siede = this.s * this.s * (3 - 2 * this.s), aTerra = S.aTerra !== false || siedeV > .5;
     // ---- dove siamo nel mondo, e quanto in fretta andiamo
-    this.A += G * dt * .5; this.X += sin(this.A) * V * dt; this.Z += cos(this.A) * V * dt; this.A += G * dt * .5; if (abs(this.A) > 50) { const k = TAU * Math.round(this.A / TAU); this.A -= k; for (const q of this.p) { q.a -= k; q.la -= k; q.ta -= k; } }
-    const v = molla(this.mv, V, 11, 1, dt), g = molla(this.mg, G, 10, 1, dt), va = abs(v), dir = (abs(V) > .3 ? V : v) < 0 ? -1 : 1; this.acc = lim(this.mv.v, -14, 14); const acc = molla(this.pen, this.acc, 9, .9, dt), vf = max(va, .55 * abs(V));
-    const corsa = sm(1.9, 3.1, va), G1 = this.grosso ? 1 : 0, cad = tab(CAD, max(va, .8 * abs(V))) * (1 - .05 * G1), D = tab(APP, vf) - .10 * abs(this.pend[0].x), indietro = dir < 0;
+    this.A += G * dt * .5; this.X += sin(this.A) * V * dt; this.Z += cos(this.A) * V * dt; if (L) { this.X += cos(this.A) * L * dt; this.Z -= sin(this.A) * L * dt; } this.A += G * dt * .5; if (abs(this.A) > 50) { const k = TAU * Math.round(this.A / TAU); this.A -= k; for (const q of this.p) { q.a -= k; q.la -= k; q.ta -= k; } }
+    const v = molla(this.mv, V, 11, 1, dt), g = molla(this.mg, G, 10, 1, dt), Va = L ? hypot(V, L) : abs(V), va = L ? hypot(v, L) : abs(v), dir = (abs(V) > .3 ? V : v) < 0 ? -1 : 1; this.acc = lim(this.mv.v, -14, 14); const acc = molla(this.pen, this.acc, 9, .9, dt), vf = max(va, .55 * Va);
+    const corsa = sm(1.9, 3.1, va), G1 = this.grosso ? 1 : 0, cad = tab(CAD, max(va, .8 * Va)) * (1 - .05 * G1) * (K ? 1 + K.mi.x * (.30 * abs(L) / max(.5, Va) + (dir < 0 ? .22 * sm(1, 2, Va) : 0)) : 1), D = tab(APP, vf) - .10 * abs(this.pend[0].x), indietro = dir < 0;
     // ---- a terra o in aria
     if (!aTerra) { if (this.aT) { this.volo = 0; for (const q of this.p) this.inAria(q); } this.volo += dt; this.vy = vy; }
     else if (!this.aT) { const b = max(num(S.botta), sm(1.5, 11, -this.vy) * .9); this.atterra(b); } else if (S.botta > .02) this.colpo.v -= lim(num(S.botta), 0, 1) * 4.2;
     this.aT = aTerra; this.aria += ((aTerra ? 0 : 1) - this.aria) * (1 - exp(-dt * (aTerra ? 9 : 13))); const aria = this.aria; molla(this.colpo, 0, 9.5, .82, dt); this.colpo.x = max(this.colpo.x, -.36); molla(this.scossa, 0, 26, .55, dt); this.terra = aTerra ? this.terra + dt : 0; const schiac = lim(-this.colpo.x / .28, -.3, 1.25);
     const cade = sm(3, -3.5, this.vy), lungo = sm(-5, -10, this.vy) * sm(.35, .8, this.volo);
     // ---- cammina o sta fermo
-    const era = this.va; if (siede > .02 || !aTerra) this.va = false; else if (this.va) { if (abs(V) < .12 && va < .55) this.va = false; } else if (abs(V) > .22) this.va = true;
+    const era = this.va; if (siede > .02 || !aTerra) this.va = false; else if (this.va) { if (Va < .12 && va < .55) this.va = false; } else if (Va > .22) this.va = true;
     if (this.va && !era) this.parte(D, dir); if (this.nuovo) { this.nuovo = false; for (const q of this.p) { const c = this.casa(q, 0); [q.x, q.z, q.a] = c; const l = this.dentro(q.x, q.z);[q.gx, q.gz, q.dh] = this.poggia(l[0], l[1], q.a - this.A); } }
     if (this.va) this.fase = (this.fase + cad * dt) % 1; this.mu += ((this.va ? sm(.05, 1.1, va) : 0) - this.mu) * (1 - exp(-dt * 9)); const mu = this.mu, f = this.fase, kf = 1 - exp(-dt * 34); { const a = f * TAU + 9.4 / 34; this.c1 += (mu * cos(a) - this.c1) * kf; this.s1 += (mu * sin(a) - this.s1) * kf; this.c2 += (mu * cos(2 * a) - this.c2) * kf; this.s2 += (mu * sin(2 * a) - this.s2) * kf; }
     const o1 = p => this.c1 * cos(p * TAU) + this.s1 * sin(p * TAU), o2 = p => this.c2 * cos(p * 2 * TAU) + this.s2 * sin(p * 2 * TAU), calmo = (1 - mu) * (1 - aria); // onde del passo: massime quando la fase vale p
-    this.piedi(dt, V, G, v, g, cad, D, corsa, dir, siede, cade, lungo); this.piede = null; if (this.coda.length) { const q = this.coda.shift(); this.piede = siede > .5 ? null : q.l; const l = this.dentro(q.x, q.z); this.dove = [l[0], l[1]]; }
+    this.piedi(dt, V, G, v, g, cad, D, corsa, dir, siede, cade, lungo); this.piede = null; if (this.coda.length) { const q = this.coda.shift(); this.piede = siede > .5 ? null : q.l; const l = this.dentro(q.x, q.z); this.dove = tv ? [l[0] * cos(tv) + l[1] * sin(tv), l[1] * cos(tv) - l[0] * sin(tv)] : [l[0], l[1]]; }
     // ---- fermo: il peso passa da una gamba all'altra, ogni tanto si guarda attorno o si ripara gli occhi dal sole
-    const ozio = calmo > .9 && siede < .1 && abs(G) < .1; this.t0 = ozio ? this.t0 + dt : 0; if ((this.pesoT -= dt) < 0) { this.pesoV = -Math.sign(this.pesoV || 1) * mix(.65, 1, this.caso()); this.pesoT = mix(5, 11, this.caso()); } const peso = molla(this.peso, this.pesoV, 2.6, .95, dt) * calmo;
+    const ozio = calmo > .9 && siede < .1 && abs(G) < .1 && !K; this.t0 = ozio ? this.t0 + dt : 0; if ((this.pesoT -= dt) < 0) { this.pesoV = -Math.sign(this.pesoV || 1) * mix(.65, 1, this.caso()); this.pesoT = mix(5, 11, this.caso()); } const peso = molla(this.peso, this.pesoV, 2.6, .95, dt) * calmo;
     if ((this.vagaT -= dt) < 0) { this.vagaV = this.caso() < .35 ? 0 : (this.caso() - .5) * 1.1; this.vagaT = mix(1.8, 5, this.caso()); } const vaga = molla(this.vaga, this.t0 > 2 ? this.vagaV : 0, 2.4, 1, dt) * calmo;
     if (ozio && this.t0 > 4) this.gestoT -= dt; if (!ozio) this.gestoT = max(this.gestoT, 5); if (this.gestoT < -4.2) this.gestoT = mix(16, 30, this.caso()); const riparo = lim(molla(this.gesto, this.gestoT < 0 && ozio ? 1 : 0, 5.2, 1, dt), 0, 1), respiro = sin(t * mix(1.55, 4.2, corsa * mu)), fiato = mix(.55, 1, corsa) * respiro;
-    const tg = lim(num(S.testa && S.testa[0]), -1.45, 1.45), ta = lim(num(S.testa && S.testa[1]), -.8, .8), sgY = molla(this.sg[0], tg + lim(g * .16, -.4, .4) * (1 - siede), 11, 1, dt), sgX = molla(this.sg[1], ta, 11, 1, dt);
+    const tg = lim(num(S.testa && S.testa[0]), -1.45, 1.45), ta = lim(num(S.testa && S.testa[1]), -.8, .8), sgY = molla(this.sg[0], tg + lim((g - gt) * .16, -.4, .4) * (1 - siede), 11, 1, dt) - tv, sgX = molla(this.sg[1], ta, 11, 1, dt);
     // ---- terreno in salita o in discesa, curva, spinta
-    const pend = molla(this.pend[0], lim((suolo(0, .4) - suolo(0, -.4)) / .8, -.9, .9) * (aTerra ? 1 : 0), 7, 1, dt), piega = molla(this.incl, lim(-Math.atan(v * g / 9.81) * .65, -.27, .27), 9, 1, dt), spinta = lim(acc * .030, -.24, .26) * (1 - aria), salita = max(0, pend), scende = max(0, -pend);
+    const pend = molla(this.pend[0], lim((suolo(0, .4) - suolo(0, -.4)) / .8, -.9, .9) * (aTerra ? 1 : 0), 7, 1, dt), piega = molla(this.incl, lim(-Math.atan(v * (g - gt) / 9.81) * .65, -.27, .27), 9, 1, dt), spinta = lim(acc * .030, -.24, .26) * (1 - aria), salita = max(0, pend), scende = max(0, -pend);
     // ---- bacino
     const [pS, pD] = this.p, zM = (pS.b[2] + pD.b[2]) / 2, xM = (pS.b[0] + pD.b[0]) / 2, passoA = this.va ? 1 : 0; molla(this.pz, passoA ? mix(.022, .046, corsa) : lim(zM, -.3, .3) * .8 * (1 - aria), 7, 1, dt); molla(this.px, passoA ? 0 : lim(xM, -.12, .12) * .8 * (1 - aria), 7, 1, dt);
     const rimb = mix(mix(.010, BAC[0][1], sm(.4, 1.5, va)), mix(.030, BAC[1][1], sm(3, 5, va)), corsa), alta = mix(-BAC[0][0], -BAC[1][0], corsa) - mix(.0165, .016, corsa), cima = mix(BAC[0][2], BAC[1][2], corsa), chino = .015 + mix(.028, .135, corsa) * mu * dir * (indietro ? .6 : 1) + spinta + salita * .22 - scende * .24;
@@ -116,6 +117,7 @@ export class Mosse {
     // busto: gira al contrario del bacino, compensa le inclinazioni; da stanco sta un po' curvo
     const cy = mix(mix(.05, .105, sm(.4, 1.4, va)), .125, corsa) * dir * o1(.04) + this.yb.x * .45 + g * .05 + sgY * .16 + vaga * .22 - calmo * peso * .05, cz = mix(-.022 + .05 * G1, -.03, corsa) * o1(.2) - peso * .080 + piega * 1.15 + g * -.012 - riparo * .03, cx = chino * 1.05 + .070 * calmo + schiac * .55 + aria * mix(.16, .10, cade) - lungo * .15 + fiato * -.008 + .014 * o2(.18) + salita * .10 - this.scossa.x * 2.2;
     let Qb = qE(bx, by, bz), Qc = qE(cx, cy, cz), Qt = qE(-sgX * .92 + cx * .12 + schiac * .12 - aria * cade * -.16 + calmo * .02 + lungo * .1, sgY + vaga * .9 + cy * .10, cz * .25 - vaga * .05 + piega * .3 + sgY * sgX * .1);
+    if (K) [Qb, Qc, Qt] = this.posaBusto(K, Qb, Qc, Qt, { mu, corsa, fiato, cy, cz });
     // da seduto: busto un po' sdraiato, occhi inchiodati nel loro punto
     const sch = lim(num(S.schiena, .24), 0, .8), W = this.volante(S.volante, siede); this.nuca += ((W ? sm(.53, .66, hypot(W.c[2] - .02, W.c[1] - 1.43)) * siede : 0) - this.nuca) * (1 - exp(-dt * 8)); // volante lontano: testa indietro e spalle avanti
     if (siede > 0) { const gv = lim(W ? W.g : 0, -1, 1) * .035; Qb = qM(Qb, qE(-sch * 1.45, 0, 0), siede); Qc = qM(Qc, qE(-sch * .72 + fiato * -.004, gv + sgY * .10, gv * .6), siede); Qt = qM(Qt, qE(-sgX * .92, sgY, sgY * .04), siede); }
@@ -131,12 +133,16 @@ export class Mosse {
     const ped = Array.isArray(S.pedali) ? S.pedali : [.52, .65]; for (const p of this.p) this.gamba(p, q, Qb, an(rad, p), siede, ped, dt);
     // ---- braccia
     this.braccia(q, { mu, corsa, o1, aria, cade, lungo, schiac, siede, W, calmo, peso, riparo, fiato, acc, Qc, Qb, dir, dt, scossa: this.scossa.x, g });
+    if (K) {
+      let Q = [Qb, Qc, Qt]; if (K.st > 0) Q = this.terra_(q, K, { Qb, Qc, Qt }); if (K.ar.x > .002 && K.id) this.bracciaArma(q, K, { Qc: Q[1], mu, corsa, o1, o2 }); this.stoffa(q, { dt, v: V, vy: aTerra ? 0 : vy, g: g - gt, siede: K.st > .5 ? .3 : siede, Qb: Q[0], Qc: Q[1], aria, corsa });
+      const U = qE(0, tv, 0); q.bacino = qPer(U, q.bacino); const b = qV(U, add(O('bacino'), this.radice)); this.radice = sub(b, O('bacino')); return this.chiudi(q, dt);
+    }
     this.stoffa(q, { dt, v: V, vy: aTerra ? 0 : vy, g, siede, Qb, Qc, aria, corsa });
     return this.chiudi(q, dt);
   }
   /** Rete di sicurezza: nessun osso scatta */
   chiudi(q, dt) {
-    for (const n in q) { const i = OSSO[n], k = i * 4, a = this.q, b = q[n]; if (!Number.isFinite(b[0] + b[1] + b[2] + b[3])) { this.azzera(); break; } if (this.fatto) { const c = abs(a[k] * b[0] + a[k + 1] * b[1] + a[k + 2] * b[2] + a[k + 3] * b[3]), an = 2 * Math.acos(min(1, c)), M = TETTO[i] * dt; if (an > M) { a.set(qM([a[k], a[k + 1], a[k + 2], a[k + 3]], b, M / an), k); continue; } } a.set(b, k); } this.fatto = true; return this;
+    for (const n in q) { const i = OSSO[n], k = i * 4, a = this.q, b = q[n]; if (!Number.isFinite(b[0] + b[1] + b[2] + b[3])) { this.azzera(); break; } if (this.fatto) { const c = abs(a[k] * b[0] + a[k + 1] * b[1] + a[k + 2] * b[2] + a[k + 3] * b[3]), an = 2 * Math.acos(min(1, c)), M = TETTO[i] * dt * (this.K && this.K.st > 0 && i < 5 ? 2.4 : 1); if (an > M) { a.set(qM([a[k], a[k + 1], a[k + 2], a[k + 3]], b, M / an), k); continue; } } a.set(b, k); } this.fatto = true; return this;
   }
 
   /** In sella alla moto. Le coordinate sono quelle della moto (origine a terra, +Z avanti), e la moto si porta dietro chi guida.
@@ -195,7 +201,7 @@ export class Mosse {
   }
 
   /** Dove starebbe comodo un piede da fermo (nel mondo): mai simmetrico, uno un po' avanti e più aperto dell'altro */
-  casa(q, an) { const s = q.s, [x, z, y] = s > 0 ? [.125, .075, .20] : [-.135, -.055, -.34], A = this.A + an, c = cos(A), k = sin(A); return [this.X + x * c + z * k, this.Z - x * k + z * c, A + y]; }
+  casa(q, an) { const s = q.s, m = this.K ? this.K.mi.x : 0, [x, z, y] = s > 0 ? [.125 + .015 * m, .075 + .10 * m, .20 + .10 * m] : [-.135 - .015 * m, -.055 - .12 * m, -.34 + .06 * m], A = this.A + an, c = cos(A), k = sin(A); return [this.X + x * c + z * k, this.Z - x * k + z * c, A + y]; }
   /** Si comincia a camminare: parte il piede già in aria, oppure quello rimasto indietro */
   parte(D, dir) { const [a, b] = this.p, vola = this.p.find(q => q.st === 'volo'); let q = vola; if (!q) { const za = this.dentro(a.x, a.z)[1] * dir, zb = this.dentro(b.x, b.z)[1] * dir; q = za < zb ? a : b; } const p = vola ? D + q.u * (1 - D) : D; if (vola) { q.lp = lim((p - q.u) / max(.05, 1 - q.u), 0, .9); } this.fase = (p - (q.s > 0 ? 0 : .5) + 1) % 1; for (const k of this.p) k.fp = (this.fase + (k.s > 0 ? 0 : .5)) % 1; }
   inAria(q) { const a = q.b; q.st = 'aria'; [q.A[0].x, q.A[1].x, q.A[2].x, q.A[3].x] = [a[0], a[1], a[2], q.ya]; for (const m of q.A) m.v = 0; q.avanti = q.b[2]; q.gx = q.gz = 0; if (q === this.p[1]) { const [S, D] = this.p; this.testaS = S.avanti >= D.avanti ? 1 : -1; } }
@@ -203,7 +209,7 @@ export class Mosse {
 
   /** I piedi: piantati, in volo verso il prossimo appoggio, oppure in aria con tutto il corpo. Alla fine q.b è il punto a terra sotto la caviglia (coordinate del pilota) e q.ya quanto è girato */
   piedi(dt, V, G, v, g, cad, D, corsa, dir, siede, cade, lungo) {
-    const va = abs(v), [CA, CO] = PASSI, forte = mix(.72, 1, sm(2.8, 5, va)), passo = (n, k) => mix(leggi(CA[n], k), leggi(CO[n], k), corsa), P = this.p, suolo = this.suolo, passi = this.va; if (this.attesa > 0) this.attesa -= dt; const lento = sm(.15, 1.3, va), ind = dir < 0;
+    const L = this.K ? this.K.L : 0, va = L ? hypot(v, L) : abs(v), [CA, CO] = PASSI, forte = mix(.72, 1, sm(2.8, 5, va)), passo = (n, k) => mix(leggi(CA[n], k), leggi(CO[n], k), corsa), P = this.p, suolo = this.suolo, passi = this.va; if (this.attesa > 0) this.attesa -= dt; const lento = sm(.15, 1.3, va), ind = dir < 0;
     for (const q of P) {
       const altro = P[q.s > 0 ? 1 : 0]; q.da += dt; let pT = 0, vel = 13; const fp = (this.fase + (q.s > 0 ? 0 : .5)) % 1, tallone = .34 * lento;
       if (q.st === 'aria') { // gambe raccolte salendo, che cercano terra scendendo
@@ -221,8 +227,8 @@ export class Mosse {
         q.dy *= exp(-dt * 22); const l = this.dentro(q.x, q.z); y = suolo(l[0], l[1]) + q.dh + q.dy; q.b = [l[0], y, l[1]]; q.ya = avv(q.a - this.A); const c = cos(this.A), s = sin(this.A); q.g = [q.gx * c - q.gz * s, q.gx * s + q.gz * c];
         if (passi && fp < D) { let k = fp / D; if (!ind) { k = min(1, k + .30 * lim(this.pend[0].x, 0, .6) * sm(.3, .7, k)); pT = passo('terra', k) * mix(.35, 1, lento); } else pT = tallone * (1 - sm(0, .35, k)) - .22 * lento * sm(.72, 1, k); } vel = 24;
       } else { // ---- in volo: dal punto lasciato al punto previsto, calcolato nel mondo
-        const k = q.u; let X, Z, A; if (passi) { const tr = max(0, 1 - fp) / cad, tm = tr + D / cad / 2, vp = mix(v, V, .75), gp = mix(g, G, .6) * .9, th = this.A + gp * tm, lar = (mix(.074, .045, corsa) + (this.grosso ? .020 : 0)) * (ind ? 1.25 : 1) + (1 - lento) * .02, zc = (ind ? -.05 : tab(CEN, va)) - lim(this.pen.x, -7, 7) * .010 + this.pend[0].x * .26, m = this.A + gp * tm / 2; X = this.X + sin(m) * vp * tm + cos(th) * q.s * lar + sin(th) * zc; Z = this.Z + cos(m) * vp * tm - sin(th) * q.s * lar + cos(th) * zc; A = th + q.s * mix(.11, .05, corsa); }
-        else { const T = .3, c = this.casa(q, lim(G * (T * (1 - k) + .16), -1.1, 1.1)); [X, Z, A] = c; }
+        const k = q.u; let X, Z, A; if (passi) { const tr = max(0, 1 - fp) / cad, tm = tr + D / cad / 2, vp = mix(v, V, .75), gp = mix(g, G, .6) * .9, th = this.A + gp * tm, lar = (mix(.074, .045, corsa) + (this.grosso ? .020 : 0)) * (ind ? 1.25 : 1) * (L ? 1 + .8 * abs(L) / max(.6, va) : 1) + (1 - lento) * .02, zc = (ind ? -.05 : tab(CEN, va)) - lim(this.pen.x, -7, 7) * .010 + this.pend[0].x * .26, m = this.A + gp * tm / 2; X = this.X + sin(m) * vp * tm + cos(th) * q.s * lar + sin(th) * zc; Z = this.Z + cos(m) * vp * tm - sin(th) * q.s * lar + cos(th) * zc; A = th + q.s * mix(.11, .05, corsa); }
+        else { const T = .3, c = this.casa(q, lim(G * (T * (1 - k) + .16), -1.1, 1.1)); [X, Z, A] = c; } if (L && passi) { const tm = max(0, 1 - fp) / cad + D / cad / 2; X += cos(this.A) * L * tm; Z -= sin(this.A) * L * tm; }
         { const l = this.dentro(X, Z), a = A - this.A; if (this.poggia(l[0], l[1], a)[2] > .05) for (const d of [-.05, .05, -.10, .10, -.15, .15]) if (this.poggia(l[0] + sin(a) * d, l[1] + cos(a) * d, a)[2] < .03) { X += sin(A) * d; Z += cos(A) * d; break; } } // a cavallo di uno spigolo? un po' più indietro o più avanti, dove lo scarpone ci sta tutto
         if (q.nuova) { q.nuova = false; q.tx = X; q.tz = Z; q.ta = A; } else { const r = 1 - exp(-dt * mix(26, 9, sm(.5, 1, k))); q.tx += (X - q.tx) * r; q.tz += (Z - q.tz) * r; q.ta += (A - q.ta) * r; }
         const sale = q.sale || 0, h = sale > 0 ? Math.pow(k, 1 + sale) : k, m0 = passi ? mix(.55, 1.0, corsa) * lento : 0, m1 = passi ? .25 * corsa : 0, k2 = h * h, k3 = k2 * h, avanza = passi && !ind, e = avanza ? passo('e', h) : 3 * k2 - 2 * k3 + m0 * (k3 - 2 * k2 + h) + m1 * (k3 - k2); q.x = mix(q.lx, q.tx, e); q.z = mix(q.lz, q.tz, e); q.a = q.la + (q.ta - q.la) * sm(0, .95, k);
@@ -252,7 +258,7 @@ export class Mosse {
     let Qp = qPer(this.piano(p), qAsse([1, 0, 0], p.pi)); const toe = this.dita(p); let pt = -max(0, p.pi) * toe;
     const ap = lim(p.ya * .55, -.7, .7) + s * .07 + s * (this.colpo.x < 0 ? -this.colpo.x * 1.1 : 0); let polo = nor([sin(ap), .06, cos(ap)]);
     if (siede > 0) { const inc = -.62 + (s < 0 ? .10 : 0), Qs = qE(inc, s * .16, 0), pal = [s * (s < 0 ? .125 : .15), ped[0], ped[1]], cs = add(pal, qV(Qs, sub(C0, [0, 0, PALLA[2]]))); cs[1] += .01; c = vm(c, cs, siede); c[1] += sin(siede * Math.PI) * .10; Qp = qM(Qp, Qs, siede); pt *= 1 - siede; polo = nor(vm(polo, [s * .16, .75, .6], siede)); }
-    const [q1, q2, gi] = arto(O('coscia' + l), O('ginocchio' + l), O('caviglia' + l), [0, 0, 1], h, c, polo); q['coscia' + l] = qPer(qInv(Qb), q1); q['ginocchio' + l] = qPer(qInv(q1), q2); q['caviglia' + l] = qPer(qInv(q2), Qp); q['punta' + l] = qE(pt, 0, 0); p.h = h; p.gi = gi; p.c = c;
+    const [q1, q2, gi] = arto(O('coscia' + l), O('ginocchio' + l), O('caviglia' + l), [0, 0, 1], h, c, polo); q['coscia' + l] = qPer(qInv(Qb), q1); q['ginocchio' + l] = qPer(qInv(q1), q2); q['caviglia' + l] = qPer(qInv(q2), Qp); q['punta' + l] = qE(pt, 0, 0); p.h = h; p.gi = gi; p.c = c; p.Q = Qp;
   }
   /** Mette in fila bacino, vita, petto, collo e testa a partire dalle loro rotazioni nel mondo */
   tronco(Qb, Qc, Qt, r) {
@@ -316,4 +322,93 @@ export class Mosse {
       molla(o.r, lim(aX * -.045 + sin(t * 3.1) * .05 * min(1, va), -.5, .5), 8, .35, e.dt); const Q1 = qE(a.x, yy, o.r.x), Q2 = qE(b.x, yy, o.r.x * 1.5 + sin(t * 7 + 1) * .06 * min(1, va * .4)); q.sciarpa = qPer(qInv(Qc), Q1); q.sciarpa2 = qPer(qInv(Q1), Q2);
     }
   }
+
+  // ==== CHI COMBATTE: uno strato sopra camminata e corsa. Senza arma, colpi e cadute this.K è null e non cambia una virgola
+  /** Prima dei conti: quanto mira, da che parte girano le gambe, colpi presi. Dà { V, L: velocità in avanti e di fianco viste dalle gambe, G, tv: quanto le gambe sono girate rispetto al corpo } */
+  combatte(S, dt, V, G) {
+    const A = S.arma && num(S.siede) < .5 && MISURE[S.arma.id] ? S.arma : null, fe = lim(num(S.ferito), 0, 1), st = lim(num(S.steso), 0, 1); let K = this.K;
+    if (!K) { if (!A && !(fe > 0) && !(st > 0)) return null; K = this.K = { mi: M0(), ar: M0(), tv: M0(), ind: false, id: null, prima: null, k: 1, su: M0(), gi: M0(), rin: M0(), alza: M0(), sparo: 0, trema: 0, lan: 9, fe: 0, f: [M0(), M0(), M0()], st: 0, giu: 0, verso: 0, prono: 0, V: 0, L: 0 }; }
+    if (A && A.id !== K.id) { K.prima = K.ar.x > .1 ? K.id : null; K.id = A.id; K.k = K.prima ? 0 : 1; if (A.id === 'molotov') K.lan = 9; } K.k = min(1, K.k + dt / .34);
+    const mi = lim(molla(K.mi, A && !st ? lim(num(A.mira), 0, 1) : 0, 15, 1, dt), 0, 1); molla(K.ar, A ? 1 : 0, 13, 1, dt); molla(K.su, A ? lim(num(A.su), -1.1, 1.1) : 0, 26, 1, dt); molla(K.gi, A ? lim(num(A.giro), -1.2, 1.2) : 0, 26, 1, dt);
+    // ---- un colpo appena partito: 'sparo' sale di scatto. Il cannello invece resta acceso e trema
+    const sp = A ? lim(num(A.sparo), 0, 1) : 0, m = MISURE[K.id] || {}; if (sp > K.sparo + .12 && !m.continua) { K.rin.v += (m.calcio ?? 1) * 2.6 * mix(.6, 1, sp); K.alza.v += (m.calcio ?? 1) * 3.4 * mix(.6, 1, sp); if (K.id === 'molotov') K.lan = 0; } K.sparo = sp; K.lan += dt; molla(K.rin, 0, 24, .75, dt); molla(K.alza, 0, 17, .7, dt); K.rin.x = lim(K.rin.x, -.02, .07); K.trema += ((m.continua ? sp : 0) - K.trema) * (1 - exp(-dt * 14));
+    // ---- ferito: il busto scappa dalla parte opposta al colpo e torna. da: [x, z] verso chi ha colpito, in coordinate del pilota (se manca, da davanti)
+    const da = Array.isArray(S.da) && hypot(num(S.da[0]), num(S.da[1])) > .01 ? S.da : [0, 1], dl = hypot(da[0], da[1]), dx = da[0] / dl, dz = da[1] / dl; if (fe > K.fe + .06) { const q = mix(.45, 1, fe); K.f[0].v -= dz * 10.5 * q; K.f[2].v += dx * 10 * q; K.f[1].v -= (abs(dx) > .15 ? Math.sign(dx) : -1) * 7 * q; this.colpo.v -= 1.5 * q; } K.fe = fe; for (const o of K.f) { molla(o, 0, 10, .5, dt); o.x = lim(o.x, -.55, .55); }
+    // ---- a terra: da che parte si cade si decide una volta sola
+    if (st > 0 && K.st <= 0) { const a = Math.atan2(dx, dz); K.prono = abs(a) > 1.9 ? 1 : 0; K.verso = K.prono ? avv(a - Math.PI) : a; } K.st = st; K.giu = st; if (st <= 0) K.verso *= exp(-dt * 6);
+    // ---- le gambe vanno verso dove ci si muove, il busto resta sulla mira: avanti o all'indietro, con le anche girate finché è comodo e il resto in passi di lato
+    const L0 = lim(num(S.lato), -6, 6) * sm(0, .5, mi), va = hypot(V, L0); let tv = 0; if (va > .25) { const a = Math.atan2(L0, V); if (K.ind ? abs(a) < 1.25 : abs(a) > 1.9) K.ind = !K.ind; tv = K.ind ? avv(a - Math.PI) : a; tv = lim(tv, -1.10, .72) * sm(0, .5, mi) - .16 * mi * (m.una ? .3 : 1) * (1 - sm(.1, .7, abs(tv))); } else tv = -.46 * mi; molla(K.tv, tv, mi > .02 || abs(K.tv.x) > .01 ? 10 : 30, 1, dt); K.tv.v = lim(K.tv.v, -9, 9);
+    if (!A && !mi && K.ar.x < .003 && abs(K.tv.x) < 1e-3 && !st && !fe && K.f.every(o => abs(o.x) + abs(o.v) < 2e-3)) { this.K = null; return null; }
+    const c = cos(K.tv.x), s = sin(K.tv.x); K.V = V * c + L0 * s; K.L = L0 * c - V * s; if (abs(K.tv.x) < 1e-4) { K.V = V; K.L = L0; } if (st > .05) K.V = K.L = 0; K.G = G + K.tv.v; return K;
+  }
+  /** Busto e testa di chi mira o prende un colpo (rotazioni nelle coordinate delle gambe) */
+  posaBusto(K, Qb, Qc, Qt, e) {
+    const mi = K.mi.x, m = MISURE[K.id] || MISURE.balestra, tv = K.tv.x, ay = K.gi.x - tv, su = K.su.x; let bl = m.busto, chi = m.chino; if (K.id === 'molotov') { const t = K.lan; bl = tab([[0, -.85], [.10, -.25], [.20, .42], [.38, .50], [.75, 0], [1.05, -.85]], t); chi = tab([[0, -.12], [.10, .02], [.22, .34], [.40, .36], [.75, .10], [1.05, -.12]], t); }
+    if (mi > .001) { const r = e.mu * mix(.35, .5, e.corsa), Q = qE(chi - su * .42 - K.rin.x * 1.7 + e.fiato * .010 + e.corsa * .06, ay + bl + e.cy * r, e.cz * .4 + (m.una ? 0 : .02)); Qc = qM(Qc, Q, mi); Qb = qM(Qb, qPer(Qb, qE(.02 - su * .10, lim((ay + bl) * .22, -.3, .3), 0)), mi); Qt = qM(Qt, qE(-su * .96 + m.testa[0], ay + m.testa[1], m.testa[2]), mi); }
+    const [fx, fy, fz] = K.f.map(o => o.x); if (abs(fx) + abs(fy) + abs(fz) > 1e-4) { const c = cos(tv), s = sin(tv), X = fx * c + -fz * s, Z = fz * c + fx * s, gobba = .5 * (abs(fx) + abs(fz)); Qc = qPer(qE(X + gobba * .5, fy, Z), Qc); Qb = qPer(qE(X * .35, fy * .35, Z * .35), Qb); Qt = qPer(qE(X * .3 + gobba * .4, -fy * .4, Z * 1.25), Qt); }
+    return [Qb, Qc, Qt];
+  }
+  /** Dove sta l'arma: posizione della presa, direzione della canna e alto, nelle coordinate delle gambe. Per la bottiglia la 'canna' è il collo */
+  posaArma(K, id, e) {
+    const m = MISURE[id], w = this.mondo, Pe = w[OSSO.petto], Te = w[OSSO.testa], tv = K.tv.x, mi = K.mi.x, corsa = e.corsa * e.mu, U = qE(0, -tv, 0), alPetto = a => add(Pe.p, qV(Pe.q, sub(a, O('petto')))), cor = corsa * (1 - mi);
+    // in giro: attaccata al petto; di corsa più di traverso, e dondola con le spalle
+    const P0 = vm(m.porta[0], m.corre[0], cor), d0 = nor(vm(m.porta[1], m.corre[1], cor)), u0 = vm(m.porta[2], m.corre[2], cor), on = e.o1(.10), dond = [on * mix(.008, .034, corsa) * e.mu, e.o2(.20) * mix(.004, .014, corsa) * e.mu, 0]; let p = alPetto(add(P0, dond)), Q = qPer(qM(Pe.q, qE(0, 0, 0), .25), qGuarda(d0, u0));
+    if (mi > .001) {
+      const g = K.gi.x - tv, tr = K.trema, t = this.t; let su = K.su.x + K.alza.x * .5 + tr * sin(t * 41) * .006, gg = g + tr * sin(t * 33 + 1) * .006; const dir = [sin(gg) * cos(su), sin(su), cos(gg) * cos(su)], ds = [sin(gg), 0, cos(gg)], lat = [cos(gg), 0, -sin(gg)]; let Pm, Qa;
+      if (id === 'molotov') { // caricata dietro la spalla, poi il braccio frusta: su, avanti, giù di traverso
+        const v = (a, b, c) => [-.155 + a, b, c], F = [[0, v(-.17, 1.60, -.30), [.05, .45, -.90], [.1, .9, .45]], [.09, v(-.17, 1.80, .02), [-.05, .95, -.25], [0, .2, 1]], [.17, v(-.06, 1.76, .42), [0, .62, .80], [0, -.8, .62]], [.30, v(.16, 1.16, .52), [.25, -.75, .60], [.2, -.6, -.75]], [.45, v(.20, .98, .40), [.35, -.80, .45], [.2, -.45, -.85]], [.85, v(-.13, 1.18, .22), [.05, .98, .10], [0, .1, -1]], [1.15, v(-.17, 1.60, -.30), [.05, .45, -.90], [.1, .9, .45]]]; let i = 0; const T = K.lan; while (i < F.length - 2 && T > F[i + 1][0]) i++; const a = F[i], b = F[i + 1], h = lim((T - a[0]) / (b[0] - a[0]), 0, 1), z = i < 2 ? h : h * h * (3 - 2 * h);
+        const pp = vm(a[1], b[1], z), R = qE(-su * .5, gg, 0), sp = [Pe.p[0], 0, Pe.p[2]]; Pm = add(sp, qV(R, [pp[0], 0, pp[2]])); Pm[1] += pp[1] + (Pe.p[1] - O('petto')[1]); Qa = qPer(qE(0, gg, 0), qM(qGuarda(a[2], a[3].map(x => -x)), qGuarda(b[2], b[3].map(x => -x)), z));
+      } else if (m.fianco) { Pm = add(add([Pe.p[0], Pe.p[1] - .22 + su * .10, Pe.p[2]], lat, -.235), ds, .16); Qa = qGuarda(dir, [0, 1, 0]); }
+      else { const eo = add(Te.p, qV(Te.q, add(sub(OCCHI, O('testa')), [-.031, 0, 0]))), up = nor(vx(dir, lat)); Pm = add(add(add(eo, dir, m.occhio[0]), up, -m.occhio[1]), lat, m.occhio[2]); Qa = qGuarda(dir, add(up, lat, -.05)); }
+      Pm = add(Pm, dir, -K.rin.x * (m.fianco ? .5 : 1)); p = vm(p, Pm, mi); if (mi < 1) p = add(p, qV(U, [0, 0, 1]), .10 * sin(Math.PI * mi)); Q = qM(Q, Qa, mi);
+    }
+    if (K.st > 0) { const j = sm(.25, .8, K.st), R = qE(0, K.verso - tv, 0); if (K.prono) { p = vm(p, add(qV(R, [-.40, .14, .62 + this.zGiu]), [0, 1, 0], this.yGiu + .06 * sin(Math.PI * j)), j); Q = qM(Q, qPer(R, qGuarda([.85, 0, .5], [0, 1, 0])), j); } }
+    if (K.k < 1) p = add(p, [0, 1, 0], -.16 * sin(Math.PI * K.k));
+    if (m.gira) Q = qPer(Q, qPer(base([0, -1, 0], [0, 0, 1]), qInv(base([0, 0, 1], [0, 1, 0])))); // bottiglia costruita in piedi: il collo è +Y
+    return { p, Q };
+  }
+  /** Le due braccia sull'arma: prima la destra sulla presa, poi la sinistra dove l'arma è davvero */
+  bracciaArma(q, K, e) {
+    const { Qc } = e, tv = K.tv.x, mi = K.mi.x, giu = K.st > 0 ? sm(.25, .8, K.st) : 0, fa = id => {
+      const m = MISURE[id], A = this.posaArma(K, id, e), gR = qE(0, K.gi.x * mi - tv, 0), polD = qV(gR, vm([-.62, -.75, -.45], m.fianco ? [-.55, -.5, -.9] : id === 'molotov' ? [-1, -.25 - .9 * sm(.2, .4, K.lan) * (1 - sm(.8, 1.1, K.lan)), .1] : [-.55, -1, 0], mi)); let pre = A.p, D, S = null; const rel = sub(m.altra, m.presa), wD = p => add(p, qV(A.Q, m.F), -PRESA), wS = p => { const c = add(p, qV(A.Q, rel)); return add(add(c, qV(A.Q, m.giu)), qV(A.Q, m.FS), -PRESA); };
+      if (!m.una) { const pet = this.mondo[OSSO.petto], sp = add(pet.p, qV(Qc, sub(O('spallaS'), O('petto')))), br = sub(O('braccioS'), O('spallaS')), av = qV(Qc, qV(qE(0, -.78, 0), br)), ax = qV(A.Q, [0, 0, 1]); for (let k = 0; k < 4; k++) { const d = len(sub(wS(pre), add(sp, av))); if (d < .528) break; pre = add(pre, ax, -min(.06, (d - .522) * 1.15)); } } // il braccio sinistro non ci arriva: l'arma si tiene un po' più vicina
+      D = this.mano('D', -1, Qc, wD(pre), qV(A.Q, m.F), qV(A.Q, m.T), polD);
+      if (m.una) { if (mi > .001) { const g = K.gi.x - tv, su = K.su.x, T = K.lan, giuT = sm(.05, .30, T) * (1 - sm(.75, 1.1, T)), F = nor([sin(g) + .12 * cos(g), su * .8 + .10 - giuT * .8, cos(g) - .12 * sin(g)]), pet = this.mondo[OSSO.petto], sp = add(pet.p, qV(Qc, sub(O('braccioS'), O('petto')))), P = add(add(sp, F, mix(.50, .30, giuT)), [0, 1, 0], -.05 - giuT * .14), T0 = nor(add([0, 1, 0], F, -F[1])); S = this.mano('S', 1, Qc, P, F, T0, [.7, -.7, 0]); } }
+      else { const F = qV(A.Q, m.FS), T = qV(A.Q, m.TS); S = this.mano('S', 1, Qc, wS(pre), F, T, qV(gR, vm([.75, -.75, -.25], m.fianco ? [.7, -.6, -.3] : [.45, -1, -.05], mi))); }
+      return [D, S, m.una ? mi : 1];
+    };
+    let [D, S, wS] = fa(K.id); if (K.prima && K.k < 1) { const [D0, S0, w0] = fa(K.prima), k = sm(0, 1, K.k); D = D.map((x, i) => qM(D0[i], x, k)); S = S && S0 ? S.map((x, i) => qM(S0[i], x, k)) : S || S0; wS = mix(w0, wS, k); }
+    const nomi = ['spalla', 'braccio', 'gomito', 'mano'], ar = lim(K.ar.x, 0, 1), mette = (l, R, w) => { if (R && w > 0) nomi.forEach((n, i) => { q[n + l] = w >= .999 ? R[i] : qM(q[n + l], R[i], w); }); }; mette('D', D, ar); mette('S', S, ar * wS * (1 - giu));
+  }
+  /** Buttato a terra: steso 1 = lungo disteso, .4 = accucciato con una mano a terra, 0 = in piedi. Parte dalla posa in piedi già in q */
+  terra_(q, K, r) {
+    const st = K.st, w = sm(0, .5, st), j = sm(.38, 1, st), R = qE(0, K.verso - K.tv.x, 0), pr = K.prono, su = this.suolo, al = (x, z) => { const v = qV(R, [x, 0, z]); return su(v[0], v[2]); }, inc = Math.atan(lim((al(0, .5) - al(0, -.5)), -.7, .7)), Z = (a, b) => mix(a, b, j), pz = Z(-.10, pr ? .28 : -.34), y = al(0, pz) + Z(.44, pr ? .16 : .19), rad = sub(qV(R, [0, 0, pz]), O('bacino')); rad[1] = y - O('bacino')[1]; this.yGiu = al(0, .6); this.zGiu = pr ? .28 : 0;
+    const Qb = qPer(R, qE(Z(.28, pr ? 1.50 : -1.22) - inc * j, 0, Z(.02, pr ? 0 : .06))), Qc = qPer(R, qE(Z(.62, pr ? 1.36 : -1.02) - inc * j, Z(.12, pr ? 0 : -.10), Z(0, pr ? 0 : .05))), Qt = qPer(R, qE(Z(.30, pr ? .95 : -.42) - inc * j, Z(0, pr ? .35 : .15), Z(.05, .10)));
+    const Rb = qM(r.Qb, Qb, w), Rc = qM(r.Qc, Qc, w), Rt = qM(r.Qt, Qt, w), rr = vm(this.radice, rad, w), W = this.tronco(Rb, Rc, Rt, rr); this.radice = rr; q.bacino = Rb; q.vita = qPer(qInv(Rb), W[OSSO.vita].q); q.petto = qPer(qInv(W[OSSO.vita].q), Rc); q.collo = qPer(qInv(Rc), W[OSSO.collo].q); q.testa = qPer(qInv(W[OSSO.collo].q), Rt);
+    for (const p of this.p) { // i piedi: da dove sono piantati a dove finiscono, in un arco
+      const l = p.l, s = p.s, h = add(add(O('bacino'), rr), qV(Rb, [s * ANCHE[0], ANCHE[1], ANCHE[2]])), acc = s > 0 ? [.15, CAV[1], .16] : [-.13, CAV[1] + .085, -.26], giu = pr ? [s * .16, .11, -.545] : s > 0 ? [.17, CAV[1], .16] : [-.17, CAV[1] - .01, .44], a = vm(acc, giu, j), pi0 = s > 0 ? 0 : .62, pi1 = pr ? 1.35 : s > 0 ? -.05 : -.75, v = qV(R, a); v[1] = a[1] + al(a[0], a[2]); const c = vm(p.c, v, w); c[1] += .07 * sin(Math.PI * w) + (pr ? .10 : .05) * sin(Math.PI * j);
+      const Qp = qM(p.Q || qE(0, p.ya, 0), qPer(R, qE(Z(pi0, pi1), s * .18, 0)), w), polo = nor(vm([s * .2, .05, 1], qV(R, pr ? vm([s * .30, .7, .8], [s, .12, .25], j) : [s * .30, .7, .8]), w)), [q1, q2, gi] = arto(O('coscia' + l), O('ginocchio' + l), O('caviglia' + l), [0, 0, 1], h, c, polo); q['coscia' + l] = qPer(qInv(Rb), q1); q['ginocchio' + l] = qPer(qInv(q1), q2); q['caviglia' + l] = qPer(qInv(q2), Qp); q['punta' + l] = qE(-Z(s > 0 ? 0 : .62, 0) * w, 0, 0); p.h = h; p.gi = gi; p.c = c;
+    }
+    // la mano sinistra cerca terra: accanto al fianco da accucciato, larga da disteso. La destra lo stesso se non ha armi
+    for (const [l, s] of LATI) { if (s < 0 && K.ar.x > .5) continue; const b = qV(R, [s * Z(.30, pr ? .36 : .52), 0, Z(.36, pr ? .62 : -.44)]), P = add(b, [0, 1, 0], al(b[0], b[2]) + Z(.10, .09) + (pr ? .09 * sin(Math.PI * j) : 0)), F = qV(R, nor([s * .25, Z(-.35, -.05), Z(.9, pr ? 1 : .5)])), T0 = qV(R, [-s, .1, .1]), M = this.mano(l, s, Rc, P, F, nor(add(T0, F, -dot(T0, F))), qV(R, [s * .9, .4, -.4])), k = w * sm(.05, .3, st); ['spalla', 'braccio', 'gomito', 'mano'].forEach((n, i) => { q[n + l] = qM(q[n + l], M[i], k); }); }
+    return [Rb, Rc, Rt];
+  }
 }
+
+function dot(a, b) { return pr(a, b); }
+/** Rotazione di un'arma con la canna (+Z) lungo d e l'alto (+Y) verso u */
+const qGuarda = (d, u) => { const Z = nor(d); let X = vx(u, Z); if (len(X) < 1e-4) X = vx([0, 0, 1], Z); X = nor(X); return qBase(X, vx(Z, X), Z); };
+// ---- come si tiene ogni arma. presa e altra: dove vanno la mano destra e la sinistra, nelle coordinate dell'arma (canna lungo +Z, alto +Y): quelle vere le dà il fabbro con impugna()
+// F e T: verso delle nocche e del pollice della destra; FS, TS: della sinistra, che regge da sotto; giu: quanto il palmo sta sotto il punto 'altra'. porta e corre: [presa, canna, alto] attaccati al petto, in coordinate della posa in piedi. occhio: [avanti, sotto, di fianco] rispetto all'occhio destro
+const N3 = nor, sin_ = (f, t) => ({ FS: N3(f), TS: N3(add(t, N3(f), -pr(t, N3(f)))) });
+const MISURE = {
+  balestra: { presa: [0, 0, 0], altra: [0, 0, .34], F: N3([0, -.12, 1]), T: N3([0, 1, .12]), ...sin_([-.86, .28, .42], [0, 0, 1]), giu: [0, -.018, 0], porta: [[-.17, 1.21, .25], [.62, -.42, .58], [.25, .82, .40]], corre: [[-.19, 1.17, .27], [.84, .24, .42], [-.10, .74, .62]], busto: -.58, chino: .16, testa: [.09, 0, .20], occhio: [.27, .098, .010], calcio: 1 },
+  chiodi_mano: { presa: [0, 0, 0], altra: [0, 0, .24], F: N3([0, -.12, 1]), T: N3([0, 1, .12]), ...sin_([-.86, .28, .42], [0, 0, 1]), giu: [0, -.018, 0], porta: [[-.15, 1.18, .27], [.62, -.38, .60], [.20, .76, .50]], corre: [[-.17, 1.17, .27], [.84, .22, .40], [-.10, .62, .74]], busto: -.42, chino: .18, testa: [.07, 0, .14], occhio: [.33, .102, .008], calcio: .42 },
+  fiamme_mano: { presa: [0, 0, 0], altra: [0, 0, .30], F: N3([0, -.12, 1]), T: N3([0, 1, .12]), ...sin_([-.86, .28, .42], [0, 0, 1]), giu: [0, -.018, 0], porta: [[-.23, 1.05, .17], [.42, -.30, .86], [0, 1, .25]], corre: [[-.21, 1.10, .22], [.80, .10, .50], [0, .75, .65]], busto: -.38, chino: .14, testa: [.02, 0, .03], fianco: true, continua: true, calcio: 0 },
+  molotov: { presa: [0, 0, 0], altra: [0, 0, .2], F: [0, -1, 0], T: [0, 0, 1], ...sin_([0, 0, 1], [0, 1, 0]), giu: [0, 0, 0], porta: [[-.27, 1.13, .25], [.10, .97, .20], [0, .2, -1]], corre: [[-.27, 1.17, .22], [.12, .96, .25], [0, .25, -1]], busto: -.85, chino: -.12, testa: [0, 0, .02], una: true, calcio: 0 },
+};
+const MANO0 = s => qInv(base([s * Math.SQRT1_2, -Math.SQRT1_2, 0], [0, 0, 1]));
+/** Le misure vere di un'arma a mano (INMANO di src/armi/forme.js): presa, altra e bocca nelle coordinate dell'arma. Se la bottiglia è costruita in piedi (collo lungo +Y) la mano la prende lo stesso dal lato giusto */
+export function impugna(id, { presa, altra, bocca } = {}) { const m = MISURE[id], ok = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite); if (!m) return; if (ok(presa)) m.presa = [...presa]; if (ok(altra)) m.altra = [...altra]; if (m.una && ok(bocca)) { const d = sub(bocca, m.presa); if (d[1] > abs(d[2])) { m.F = [0, 0, 1]; m.T = [0, 1, 0]; m.gira = true; } else { m.F = [0, -1, 0]; m.T = [0, 0, 1]; m.gira = false; } } }
+/** Dove sta la presa rispetto all'osso della mano destra: { p, q } (coordinate dell'osso). La canna è +Z */
+export function nellaMano(id) { const m = MISURE[id] || MISURE.balestra, k = qInv(qPer(base(m.F, m.T), MANO0(-1))); return { p: qV(k, m.F).map(x => x * PRESA), q: k, presa: m.presa, altra: m.altra, una: !!m.una }; }

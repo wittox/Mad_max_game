@@ -65,7 +65,7 @@ export class Posti {
     this.prepara = prepara; this.t = terreno; this.scena = scena; this.tex = tex; this.sq = squadra; this.fis = fisica; this.ao = ao; this.trovati = trovati; this.cose = []; const q = new T.Quaternion(), su = new T.Vector3(0, 1, 0);
     // le luci di posti e oggetti si disegnano tutte insieme, con una chiamata sola
     this.fuochi = []; const accesi = [], luci = [], vL = new T.Vector3(), porta = (L, m, copia) => { const W = p => vL.set(...p).applyMatrix4(m).toArray(), q = copia ? m.elements[12] * .137 + m.elements[14] * .291 : 0; // ogni copia trema per conto suo, e il suo alone con lei (stesso conto nel materiale)
-      for (const l of L || []) luci.push({ ...l, a: W(l.a), b: W(l.b), n: l.n && vL.set(...l.n).transformDirection(m).toArray(), fase: (((l.fase || 0) + q) % 1 + 1) % 1 }); }, arde = (def, m) => { for (const q of def.fuochi || []) { const P = vL.set(...q.p).applyMatrix4(m).toArray(); this.fuochi.push([...P, q.r]); accesi.push({ p: P, d: [0, 1, 0], r: q.r, l: q.l, quando: 'gas', notte: q.notte }); } };
+      for (const l of L || []) luci.push({ ...l, a: W(l.a), b: W(l.b), n: l.n && vL.set(...l.n).transformDirection(m).toArray(), fase: (((l.fase || 0) + q) % 1 + 1) % 1 }); }, arde = (def, m) => { for (const q of def.fuochi || []) { const P = vL.set(...q.p).applyMatrix4(m).toArray(); this.fuochi.push([...P, q.r, q.notte ? 1 : 0]); accesi.push({ p: P, d: [0, 1, 0], r: q.r, l: q.l, quando: 'gas', notte: q.notte }); } };
     // luoghi
     const mL = materiale(tex, false); this.luoghi = []; this.lista = [];
     for (const p of terreno.posti) {

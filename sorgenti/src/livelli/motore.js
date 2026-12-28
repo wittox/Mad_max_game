@@ -1,6 +1,6 @@
 // Le regole dei livelli. Partita: un livello che si gioca, senza grafica (gira anche nelle prove). Motore: partenza, conto alla rovescia, esito, salvataggio, uscita.
 import { Autista, Ammacchi, linea, dove, sgombro, piuVicino } from './autista.js';
-import { aperti } from './elenco.js';
+import { aperti, GRUPPI } from './elenco.js'; import { PASSI } from './bestie.js';
 const lim = (x, a, b) => Math.max(a, Math.min(b, x)), FERMO = { sterzo: 0, gas: 0, freno: 0 }, FRENA = { sterzo: 0, gas: 0, freno: 1 }, CHIAVE = 'ruggine.livelli';
 /** Metri -> 45 m, 320 m, 1,2 km: da lontano bastano le decine */
 export const metri = d => d < 100 ? `${Math.round(d)} m` : d < 995 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`;
@@ -56,12 +56,13 @@ const TIPI = {
         const f = fuochi[k], S = f.tappe; for (let i = u; i < S.length; i++) if (P.lontano(S[i].x, S[i].z) < 1.7 && Math.abs(P.pos[1] - S[i].y) < 1.5) u = i + 1; while (u && P.pos[1] < S[u - 1].y - 4) u--; // la salita: si indica il pianerottolo dopo; chi torna giù ricomincia da lì
         qui = P.lontano(f.x, f.z) < 1.9 && Math.abs(P.pos[1] - f.y) < 2; f.k = qui && P.azione ? f.k + dt / f.tiene : Math.max(0, f.k - dt); if (f.k >= 1) { f.acceso = true; f.k = 1; k++; u = 0; qui = false; P.dice('acceso'); } return k >= fuochi.length; } };
   },
+  ...PASSI,
 };
 
 export class Partita {
-  /** v: il Veicolo di chi gioca, oppure null e piedi: chi cammina. crea(id, x, z, rot) -> Veicolo degli altri */
-  constructor({ liv, t, fis, v = null, piedi = null, crea }) {
-    this.liv = liv; this.t = t; this.fis = fis; this.v = v; this.piedi = piedi; this.tempo = 0; this.fine = null; this.voci = []; this.azione = false; this.j = 0; this.tFermo = 0; this.voto = null; this.L = linea(t, liv.via); this.bidoni = []; this.avv = []; this.linee = liv.passi.map(d => d.via ? linea(t, d.via) : this.L);
+  /** v: il Veicolo di chi gioca, oppure null e piedi: chi cammina. crea(id, x, z, rot) -> Veicolo degli altri. mostri, armi, vita: servono ai livelli con le bestie (vedi bestie.js) */
+  constructor({ liv, t, fis, v = null, piedi = null, crea, mostri = null, armi = null, vita = null }) {
+    this.mostri = mostri; this.armi = armi; this.vita = vita; this.liv = liv; this.t = t; this.fis = fis; this.v = v; this.piedi = piedi; this.tempo = 0; this.fine = null; this.voci = []; this.azione = false; this.j = 0; this.tFermo = 0; this.voto = null; this.L = linea(t, liv.via); this.bidoni = []; this.avv = []; this.linee = liv.passi.map(d => d.via ? linea(t, d.via) : this.L);
     for (const b of liv.barriere || []) { for (const [y, n] of [[0, 8], [1, 6]]) for (let k = 0; k < n; k++) { const p = dove(t, { ...b, lato: (k - (n - 1) / 2) * 1.12 }); this.bidone(p.x, p.z, 70, y * .9); } }
     this.muri = (liv.muri || []).map(q => { const p = dove(t, q), w = q.largo / 2; return fis.creaFisso([[-w, w].flatMap(x => [-.6, .6].flatMap(z => [-1, 6].map(y => [x, y, z])))], p.x, t.altezza(p.x, p.z), p.z, [0, Math.sin(p.rot / 2), 0, Math.cos(p.rot / 2)]); });
     for (const d of liv.avversari || []) { const p = dove(t, d.dove), w = crea(d.mezzo, p.x, p.z, p.rot); this.avv.push({ id: d.mezzo, d, v: w, preda: !!d.preda, amm: new Ammacchi(w, d.resiste || 20, 1, liv.botta || 1), fuori: false, tRov: 0, a: new Autista(w, { L: this.L, umore: d.umore === 'scappa' ? 'segue' : d.umore, ritmo: d.ritmo ?? .85, vmax: (d.kmh || 200) / 3.6, seme: this.avv.length + 1, corsia: d.umore === 'segue' ? (d.dove.lato || 0) * .6 : 0, bersaglio: d.umore === 'insegue' ? v || { get pos() { return piedi.pos; }, R: [1, 0, 0, 0, 1, 0, 0, 0, 1], vel: [0, 0, 0] } : null }) }); }
@@ -70,7 +71,7 @@ export class Partita {
   get pos() { return this.v ? this.v.pos : this.piedi.pos; }
   get kmh() { return this.v ? this.v.kmh : Math.hypot(this.piedi.vx, this.piedi.vz) * 3.6; }
   get ora() { return this.passi[Math.min(this.k, this.passi.length - 1)]; }
-  get limite() { return this.liv.tempi ? this.liv.tempi[2] : 0; }
+  get limite() { return this.ora.limite || (this.liv.tempi ? this.liv.tempi[2] : 0); }
   get salute() { return this.ora.salute ?? (this.liv.resiste ? this.amm.salute : null); }
   lontano(x, z) { return Math.hypot(this.pos[0] - x, this.pos[2] - z); }
   /** Quanto mancava, per chi ha perso: '19 di 24', '151 di 160 all'ora', 'Mancavano 40 m' */
@@ -92,7 +93,7 @@ export class Partita {
     if (!this.fine && this.limite && this.tempo > this.limite) this.perde('Tempo scaduto'); if (!this.fine && this.liv.resiste && this.amm && this.amm.salute <= 0) this.perde('Mezzo distrutto');
   }
   vince() { const T = this.liv.tempi, t = this.tempo; this.fine = { riuscito: true, motivo: '', tempo: t, dadi: this.voto ?? (!T || t <= T[0] ? 3 : t <= T[1] ? 2 : 1) }; this.dice('vinto'); }
-  elimina() { for (const a of this.avv) a.v.elimina(); for (const m of this.muri) this.fis.togli(m); for (const b of this.bidoni) this.fis.togli(b.corpo); for (const p of this.passi) for (const f of p.fuochi || []) if (f.corpo) this.fis.togli(f.corpo); this.avv = []; this.bidoni = []; this.muri = []; }
+  elimina() { if (this.mostri && this.passi.some(p => p.bestie !== undefined)) this.mostri.svuota(); for (const a of this.avv) a.v.elimina(); for (const m of this.muri) this.fis.togli(m); for (const b of this.bidoni) this.fis.togli(b.corpo); for (const p of this.passi) for (const f of p.fuochi || []) if (f.corpo) this.fis.togli(f.corpo); this.avv = []; this.bidoni = []; this.muri = []; }
 }
 
 /** Dalla memoria si prende solo ciò che ha senso: { [id]: { dadi: 0..3, tempo } } */
@@ -103,7 +104,7 @@ export class Motore {
   constructor({ livelli, gioco, segni, Schermo }) {
     this.L = livelli; this.g = gioco; this.segni = segni; this.salvati = leggiSalvati(livelli); this.stato = 'spento'; this.p = null; this.liv = null; this.n = 0; this.tiene = false;
     this.schermo = new Schermo({ livelli, salvati: this.salvati, alEsplora: () => this.esplora(), alLivello: id => this.scegli(id), alAnnulla: () => { this.n++; }, alRiprova: () => this.riprova(), alAvanti: () => { const q = this.prossimo(); if (q) this.scegli(q); else this.menu(); }, alMenu: () => this.menu(),
-      alEsci: () => this.esci(), alPannello: a => gioco.pannello(a), alDado: () => gioco.suona('dado'), immagini: gioco.immagini, nomi: NOMI, aperto: l => this.aperti().has(l.id) });
+      alEsci: () => this.esci(), alPannello: a => gioco.pannello(a), alDado: () => gioco.suona('dado'), immagini: gioco.immagini, nomi: NOMI, gruppi: GRUPPI, aperto: l => this.aperti().has(l.id), mezzoDi: l => this.mezzoDi(l) });
   }
   get attivo() { return this.stato !== 'spento'; }
   /** Chi gioca può muoversi? Prima del VIA e dopo la fine il mezzo frena da solo */
@@ -113,7 +114,9 @@ export class Motore {
   /** Dalla schermata iniziale o dalla lista al gioco libero */
   esplora() { this.n++; this.schermo.lista(false); if (this.attivo) this.esci(); else this.g.parti(false); }
   menu() { this.n++; if (this.attivo) this.esci(); this.schermo.lista(true); }
-  prepara(l) { return this.g.prepara([l.mezzo || l.vicino, ...(l.avversari || []).map(a => a.mezzo)]); }
+  /** Il mezzo di un livello: dove si sceglie, quello che chi gioca guida di solito (Ruggine no: contro la Madre è troppo poco) */
+  mezzoDi(l) { if (!l.sceglie) return l.mezzo; const q = this.attivo && this.tornoA ? this.tornoA : this.g.ricorda ? this.g.ricorda() : null, id = q && q.def && q.def.id; return id && id !== 'ruggine' ? id : l.mezzo; }
+  prepara(l) { return this.g.prepara([this.mezzoDi(l) || l.vicino, ...(l.avversari || []).map(a => a.mezzo)]); }
   async scegli(id) { // la lista resta aperta finché il mezzo è pronto e si è fatto buio: sotto c'è ancora il titolo; conta solo l'ultima targa toccata
     const l = this.L.find(l => l.id === id); if (!l || !this.aperti().has(id)) return; const n = ++this.n; try { await this.prepara(l); } catch (e) { console.warn('livello:', e); if (n === this.n) this.schermo.dillo('Non è partito, riprova'); return; } if (n !== this.n) return;
     this.g.parti(true); if (!this.attivo) this.tornoA = this.g.ricorda(); this.stato = 'carica'; this.liv = l; this.g.buio(() => { if (n === this.n) { this.schermo.lista(false); this.stato = 'carica'; this.liv = l; this.parte(false); } }); // si riscrivono: un'uscita chiesta un attimo prima li ha appena cancellati
@@ -122,7 +125,7 @@ export class Motore {
   smonta() { if (this.segni) this.segni.via(); if (this.p) this.p.elimina(); this.p = null; this.schermo.via(); this.tiene = false; }
   /** Al buio: tutto al suo posto, da capo */
   parte(ancora) {
-    this.smonta(); const l = this.liv, q = dove(this.g.t, l.parte); this.g.metti(l, q); const { v, piedi } = this.g.io(); this.p = new Partita({ liv: l, t: this.g.t, fis: this.g.fis, v: l.mezzo ? v : null, piedi: l.mezzo ? null : piedi, crea: (id, x, z, r) => this.g.crea(id, x, z, r) });
+    this.smonta(); const l0 = this.liv, l = l0.sceglie ? { ...l0, mezzo: this.mezzoDi(l0) } : l0, q = dove(this.g.t, l.parte); this.g.metti(l, q); const { v, piedi } = this.g.io(); this.p = new Partita({ liv: l, t: this.g.t, fis: this.g.fis, v: l.mezzo ? v : null, piedi: l.mezzo ? null : piedi, crea: (id, x, z, r) => this.g.crea(id, x, z, r), mostri: this.g.mostri || null, armi: this.g.armi || null, vita: this.g.vita || null }); this.aspetta = l.bestie || l.gruppo ? 30 : 0;
     if (this.segni) this.segni.prepara(this.p); this.stato = 'conto'; this.tc = ancora ? 2.95 : 0; this.detto = ancora ? 1 : 4; const c = this.g.comandi ? this.g.comandi(l, this.salvati) : null; this.aiuto = l.mezzo ? null : c; if (!ancora) this.schermo.inizio({ nome: l.nome, cosa: l.cosa, comandi: c });
   }
   esci() { if (!this.attivo) return; this.n++; const n = this.n; this.g.buio(() => { this.smonta(); this.stato = 'spento'; this.liv = null; this.g.torna(this.tornoA); void n; }); }
@@ -132,11 +135,13 @@ export class Motore {
   /** A ogni fotogramma. t: quanto si è fra un passo di fisica e l'altro; vista: dove guarda la telecamera (rotta nel mondo) */
   quadro(dt, t, vista) {
     const p = this.p; if (!p) return; const o = p.ora, S = this.schermo;
+    if (this.stato === 'conto' && this.aspetta > 0 && this.g.mostri) { // la prima volta armi e bestie si stanno ancora costruendo: il conto aspetta loro
+      if (this.g.mostri.modo !== 'spento') this.aspetta = 0; else { this.tc = Math.min(this.tc, .8); if ((this.aspetta -= dt) <= 0) { this.menu(); S.dillo('Non è partito, riprova', 5000); return; } } }
     if (this.stato === 'conto') { this.tc += dt; const n = this.tc > 3.4 ? 0 : this.tc > 2.7 ? 1 : this.tc > 2 ? 2 : this.tc > 1.3 ? 3 : 4; if (n < this.detto) { this.detto = n; S.conto(n || 'VIA'); this.g.suona(n ? 'conto' : 'via'); if (!n) this.stato = 'gioca'; } }
     for (const v of p.voci) this.g.suona(v); p.voci.length = 0;
     if (this.stato === 'finito' && this.tf > 0 && (this.tf -= dt) <= 0) { const f = p.fine, record = this.segna(f), prossimo = this.prossimo(); S.esito({ ...f, record, prossimo }); if (prossimo && f.riuscito) this.prepara(this.L.find(l => l.id === prossimo)).catch(() => {}); } // mentre si guardano i dadi si prepara il mezzo del livello dopo
     const q = this.stato === 'finito' ? null : o.punto(), x = q && q[0] - p.pos[0], z = q && q[1] - p.pos[2]; if (o.fuochi) S.azione(this.stato === 'gioca' && o.vicino ? o.gesto : null, si => { this.tiene = si; }, o.quanto);
-    if (this.stato !== 'finito' || this.tf > 0) S.stato({ tempo: p.tempo, limite: p.limite, conto: o.conto || null, salute: p.salute, distanza: q ? Math.hypot(x, z) : null, angolo: q ? -Math.atan2(Math.sin(Math.atan2(x, z) - vista), Math.cos(Math.atan2(x, z) - vista)) : null, avviso: this.stato !== 'gioca' ? null : this.aiuto && p.tempo < 7 ? this.aiuto : o.avviso || null, barra: o.barra || 'Mezzo' });
+    if (this.stato !== 'finito' || this.tf > 0) S.stato({ tempo: p.tempo, limite: p.limite, conto: o.conto || null, salute: p.salute, distanza: q ? Math.hypot(x, z) : null, angolo: q ? -Math.atan2(Math.sin(Math.atan2(x, z) - vista), Math.cos(Math.atan2(x, z) - vista)) : null, avviso: this.stato !== 'gioca' ? this.aspetta > 0 && this.aspetta < 27 ? 'Un momento...' : null : this.aiuto && p.tempo < 7 ? this.aiuto : o.avviso || null, barra: o.barra || 'Mezzo' });
     if (this.segni) this.segni.aggiorna(dt, t, p, q);
   }
 }

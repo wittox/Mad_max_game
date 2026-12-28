@@ -1,6 +1,6 @@
 # Ruggine
 
-Gioco di guida 3D nel deserto, in un solo file HTML. Si apre nel browser, su telefono (tenuto di lato) e su PC. Non va installato niente. Se il telefono ha il blocco rotazione, il gioco si gira da solo.
+Gioco 3D di guida, armi e mostri nel deserto, in un solo file HTML. Si apre nel browser, su telefono (tenuto di lato) e su PC. Non va installato niente. Se il telefono ha il blocco rotazione, il gioco si gira da solo.
 
 **Si gioca qui: https://wittox.github.io/Mad_max_game/**
 
@@ -9,7 +9,26 @@ Deserto aperto di 4 x 4 km: strada spezzata, dune, gola di roccia, montagna, cav
 All'avvio si sceglie:
 
 - **Esplora**: si gira dove si vuole, si cercano gli altri sette mezzi (il fumo rosso dice dove) e si scoprono undici posti, fra cui una città sepolta, una diga asciutta, una raffineria, un'arena e un viadotto spezzato.
-- **Livelli**: sedici prove brevi, ognuna con una cosa diversa da fare: porte da passare, bidoni da buttare giù, un carico delicato, un convoglio da speronare, una fuga in moto, il salto del viadotto, uno scontro nell'arena, una gara, una valvola da aprire a piedi in cima alla diga. Con il tempo si prendono da uno a tre dadi, e i livelli dopo si aprono.
+- **Livelli**: ventiquattro prove brevi in due gruppi, ognuna con una cosa diversa da fare. *Strada*: porte da passare, bidoni da buttare giù, un carico delicato, un convoglio da speronare, una fuga in moto, il salto del viadotto, uno scontro nell'arena, una gara, una valvola da aprire a piedi in cima alla diga. *Bestie*: tiro a segno, pulci da investire, relitti che respirano, murene da arpionare, un turno di guardia di notte accanto al fuoco, nidi da bruciare, e la Madre. Con il tempo si prendono da uno a tre dadi, e i livelli dopo si aprono.
+
+La prima volta parte **la storia**: un filmato di quasi due minuti, girato con il motore del gioco, che va avanti da solo. Si può saltare, e rivedere dalle impostazioni.
+
+## Le bestie
+
+Qui c'era il mare. Quando si è asciugato, le bestie del fondo non sono morte tutte.
+
+- **Paguri giganti**: al posto della conchiglia portano la carcassa di un'auto. Fermi sembrano un relitto a bordo strada; si alzano quando passi vicino.
+- **Pulci di mare** grosse come cani, a sciami. Saltano sul mezzo e mordono: si scrollano via con sterzate, frenate e buche.
+- **Murene** che nuotano sotto le dune: si vede correre l'onda di sabbia, poi saltano fuori.
+- **La Madre**, lunga quarantasei metri, nel grande mare di dune a nord-est.
+
+Di giorno se ne incontrano poche, di notte escono. **Hanno paura del fuoco**: vicino a un falò o a un bidone acceso si è al sicuro, e lì vita e mezzo si aggiustano. A zero non si muore: si riparte dal fuoco più vicino. Chi vuole guidare in pace le spegne dalle impostazioni (Mostri).
+
+**Si uccidono sparando, oppure investendole**: più si va forte e più il mezzo pesa, più danno si fa.
+
+## Le armi
+
+Una per ogni mezzo, montata e fatta con quello che c'era: una balestra di camion che tira tondini, lo spargisale che spara chiodi, un maglio battipalo, una parabola di specchi che concentra il sole, l'arpione della nave, un tubo che lancia bidoni, il cherosene della turbina, la doppietta della pattuglia. A piedi se ne portano quattro: si parte con la balestra, le altre tre sono in casse di ferro accanto a un fuoco (cava, distributore, raffineria). La mira si aggancia da sola alla bestia davanti; l'arma si scalda e ogni tanto va lasciata raffreddare.
 
 Fra i mezzi c'è anche una **moto**: sta in piedi da sola, si piega in curva, impenna e cade solo per urti forti.
 
@@ -28,6 +47,7 @@ C'è il giorno e c'è la notte: luna, stelle, fari veri e fuochi che illuminano 
 | Freno | pedale largo | ↓ oppure S |
 | Retromarcia | freno tenuto premuto da fermi | uguale |
 | Burnout | freno e acceleratore insieme, da fermi | uguale |
+| **Sparare** | tondo sopra il pedale del gas: basta salire col pollice oltre la cima, si resta a tavoletta | Spazio o tasto destro del mouse |
 | Guardare intorno | trascina il dito dove non ci sono comandi; due dita avvicinano | trascina col mouse; rotella |
 | Scendere | icona dell'omino in alto (in corsa prima frena) | E |
 
@@ -36,6 +56,8 @@ C'è il giorno e c'è la notte: luna, stelle, fari veri e fuochi che illuminano 
 | | Telefono | PC |
 |---|---|---|
 | Camminare e correre | leva a sinistra: poca cammina, tutta corre | WASD o frecce; C cammina piano, Maiusc scatta |
+| **Mirare e sparare** | tondo sopra Salta: tenuto premuto si mira, trascinando si gira | tasto destro mira, sinistro spara |
+| Cambiare arma | icona dell'arma | Q o rotella |
 | Azione (in certi livelli) | tasto tondo Azione, tenuto premuto | F |
 | Guardare intorno | trascina il dito a destra | mouse |
 | Saltare | tasto con la freccia in su | Spazio |
@@ -45,7 +67,11 @@ In alto a destra: livelli (bandierina; su PC tasto L; in un livello serve per us
 
 - I mezzi trovati restano salvati nel browser, e riaprendo la pagina si riparte da dove si era.
 - Se il mezzo resta incastrato o si capovolge, dopo qualche secondo torna da solo in strada.
-- La vibrazione funziona su Android; su iPhone il browser non la permette.
+- La vibrazione funziona su Android; su iPhone il browser non la permette, l'app sì.
+
+## Su iPhone e iPad
+
+Nella cartella `ios/` c'è il progetto Xcode dell'app: stesso gioco, a schermo intero, senza internet, con la vibrazione. Come si apre e si firma è spiegato in [ios/LEGGIMI.md](ios/LEGGIMI.md).
 
 ## Modificarlo
 
@@ -60,7 +86,11 @@ In alto a destra: livelli (bandierina; su PC tasto L; in un livello serve per us
 | Camminata: velocità, salto, pendenze | `src/piedi.js` |
 | Un posto dove si trova un mezzo | `src/luoghi/<nome>.js`, spiegato in `src/luoghi/LEGGIMI.md` |
 | Terreno, strade, dove stanno i posti | `src/terreno.js` |
-| Un livello: mezzo, partenza, che cosa fare, tempi | `src/livelli/elenco.js` (le regole in `motore.js`); `node prove/umano.mjs` dice se una persona ci riesce |
+| Un livello: mezzo, partenza, che cosa fare, tempi | `src/livelli/elenco.js` (le regole in `motore.js` e `bestie.js`); `node prove/umano.mjs` dice se una persona ci riesce |
+| Le armi: danno, gittata, cadenza, calore | `src/armi/elenco.js` (le regole in `motore.js`, i modelli in `forme.js`) |
+| Le bestie: vita, velocità, attacchi | `src/mostri/motore.js`; dove vivono in `tane.js`; i modelli in `paguro.js`, `pulce.js`, `murena.js`, `madre.js`, foto con `prove/bestiario.mjs` |
+| Il filmato d'inizio: scene, inquadrature, scritte | `src/film/copione.js`; `node prove/film.mjs foglio.jpg 0:108:4` lo mette in un foglio |
+| Se il gioco è troppo facile o troppo difficile | `node prove/partita_libera.mjs` gioca da solo e conta scontri e colpi presi |
 
 ```
 cd sorgenti

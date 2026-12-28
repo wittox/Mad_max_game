@@ -9,6 +9,16 @@ uniform highp sampler2DArray uCol; uniform highp sampler2DArray uNor;
 void strato(float k, vec2 uv, vec2 dx, vec2 dy, out vec4 c, out vec3 n) { c = textureGrad(uCol, vec3(uv, k), dx, dy); vec4 q = textureGrad(uNor, vec3(uv, k), dx, dy); n = vec3(q.xy * 2. - 1., q.z); }
 `;
 
+/** La sabbia che si solleva sopra ciò che ci nuota sotto. Sei gobbe allungate: ognuna va da A a B, e a ogni capo ha posto, altezza e raggio (x, z, h, r); in fila seguono anche una scia che curva. Le scrive mostri/grafica.js; con uOndaN a zero non costano niente. */
+export const ONDE = { uOndaN: { value: 0 }, uOndaA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, uOndaB: { value: Array.from({ length: 6 }, () => new T.Vector4()) } };
+const GLSL_ONDE = /* glsl */`
+uniform int uOndaN; uniform vec4 uOndaA[6], uOndaB[6];
+vec2 onda(vec2 p) { // x: di quanto si alza la sabbia, y: quanto è smossa
+  vec2 o = vec2(0.); for (int i = 0; i < 6; i++) { if (i >= uOndaN) break; vec4 a = uOndaA[i], b = uOndaB[i]; vec2 v = b.xy - a.xy; float t = clamp(dot(p - a.xy, v) / max(dot(v, v), 1e-4), 0., 1.); vec2 q = p - a.xy - v * t; float R = mix(a.w, b.w, t), d = 1. - dot(q, q) / (R * R), h = mix(a.z, b.z, t); if (d > 0.) o = max(o, vec2(h * d * d, min(1., h * 2.6 / (.35 + R * .22)) * smoothstep(0., .30, d))); }
+  if (o.x > 0.) o.x *= 1. + .20 * sin(p.x * .83 + 1.7 * sin(p.y * .47)) * sin(p.y * 1.07 + 1.3 * sin(p.x * .39)) + .10 * sin(p.x * 2.3 + p.y * 1.1); return o; // le irregolarità stanno ferme nel mondo: è l'onda che ci passa sotto
+}
+`;
+
 export class SuoloGrafica {
   constructor(t, strati, scena) {
     this.t = t; const N = t.N, d = t.d, dt = (a, n, f, ty, o = {}) => { const x = new T.DataTexture(a, n, n, f, ty); Object.assign(x, o); x.needsUpdate = true; return x; }, liscio = { magFilter: T.LinearFilter, minFilter: T.LinearFilter }, livelli = { magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true };
@@ -17,15 +27,15 @@ export class SuoloGrafica {
     const S = dt(d.supG, N, T.RGBAFormat, T.UnsignedByteType, { ...livelli, anisotropy: 4 }); U.uZona.value = dt(d.zona, 512, T.RGBAFormat, T.UnsignedByteType, livelli); // superfici; tinta della zona e sale
     this.strati = strati;
     const mat = this.mat = vesti(new T.MeshStandardMaterial({ roughness: 1, metalness: 0 }), sh => {
-      Object.assign(sh.uniforms, { uHv: { value: H }, uSup: { value: S }, uCol: strati.col, uNor: strati.nor });
+      Object.assign(sh.uniforms, { uHv: { value: H }, uSup: { value: S }, uCol: strati.col, uNor: strati.nor }, ONDE);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec3 aPezzo; uniform highp usampler2D uHv; varying vec3 vP; float altoIn(ivec2 q) { return float(texelFetch(uHv, q, 0).r); }`).replace('#include <begin_vertex>', `
+        attribute vec3 aPezzo; uniform highp usampler2D uHv; varying vec3 vP; float altoIn(ivec2 q) { return float(texelFetch(uHv, q, 0).r); } ${GLSL_ONDE}`).replace('#include <begin_vertex>', `
         vec2 g = clamp(position.xz + aPezzo.xy, vec2(0.), vec2(${N - 1}.)); vec2 gc = clamp(floor(g + .5), vec2(1.), vec2(${N - 2}.)), gf = clamp(g - gc, -.5, .5); // la stessa curva di Terreno.campo(): la terra che si vede è quella che sentono le ruote
         vec3 ax = vec3(.5 * (.5 - gf.x) * (.5 - gf.x), .75 - gf.x * gf.x, .5 * (.5 + gf.x) * (.5 + gf.x)), az = vec3(.5 * (.5 - gf.y) * (.5 - gf.y), .75 - gf.y * gf.y, .5 * (.5 + gf.y) * (.5 + gf.y)); ivec2 gi = ivec2(gc); float h = 0.;
         for (int j = 0; j < 3; j++) h += az[j] * (ax.x * altoIn(gi + ivec2(-1, j - 1)) + ax.y * altoIn(gi + ivec2(0, j - 1)) + ax.z * altoIn(gi + ivec2(1, j - 1))); h = h * ${d.altPasso.toExponential(8)} + ${d.altMin.toFixed(5)};
-        vec3 transformed = vec3(g.x * ${t.passo.toFixed(1)} - ${t.meta.toFixed(1)}, h - position.y, g.y * ${t.passo.toFixed(1)} - ${t.meta.toFixed(1)}); vP = transformed;`);
+        vec3 transformed = vec3(g.x * ${t.passo.toFixed(1)} - ${t.meta.toFixed(1)}, h - position.y, g.y * ${t.passo.toFixed(1)} - ${t.meta.toFixed(1)}); if (uOndaN > 0) transformed.y += onda(transformed.xz).x; vP = transformed;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ, uFermoPos, uFermoX, uFermoZ, uUomo; uniform vec4 uAutoM, uFermoM; ${GLSL_STRATI} vec3 nMondo; float cava;
+        varying vec3 vP; uniform sampler2D uSup, uZona, uOmbreO; uniform float uOmbraDa; float ombraOgg; uniform vec3 uAutoPos, uAutoX, uAutoZ, uFermoPos, uFermoX, uFermoZ, uUomo; uniform vec4 uAutoM, uFermoM; ${GLSL_STRATI} ${GLSL_ONDE} vec3 nMondo; float cava;
         // distanza al quadrato dal centro della strada, con una curva morbida fra i punti della griglia (quattro letture): così la mezzeria e i solchi restano fili puliti anche con un punto ogni due metri
         float quadro(vec2 m) { vec2 q = m * ${N}. - .5, f = fract(q), b = q - f + .5, f2 = f * f, f3 = f2 * f, w1 = (4. - 6. * f2 + 3. * f3) / 6., w3 = f3 / 6., g0 = (1. - f) * (1. - f) * (1. - f) / 6. + w1, g1 = 1. - g0, h0 = (b - 1. + w1 / g0) / ${N}., h1 = (b + 1. + w3 / g1) / ${N}.;
           return g0.y * (g0.x * textureLod(uSup, h0, 0.).g + g1.x * textureLod(uSup, vec2(h1.x, h0.y), 0.).g) + g1.y * (g0.x * textureLod(uSup, vec2(h0.x, h1.y), 0.).g + g1.x * textureLod(uSup, h1, 0.).g); }`)
@@ -76,6 +86,12 @@ export class SuoloGrafica {
         nMondo = normalize(vec3(nG.x + det.x, nG.y, nG.z + det.y));
         { float alS = -exp(-so * so) * pista * .075 * (1. - sale), hx = dFdx(alS), hy = dFdy(alS), kS = 1. - smoothstep(25., 70., dist); vec3 r1 = cross(py, nG), r2 = cross(nG, px); float dt = dot(px, r1); // solchi: rilievo finto, la griglia è troppo larga per farli davvero
           if (abs(dt) > 1e-9) { vec3 gS = (hx * r1 + hy * r2) / dt; gS *= min(1., .9 / max(length(gS), 1e-4)); nMondo = normalize(nMondo - gS * kS); } }
+        if (uOndaN > 0) { // la sabbia che si gonfia: fianchi che franano a zolle, più scuri perché il sotto è umido, e la loro ombra lunga
+          vec2 o = onda(vP.xz); if (o.y > .002) { const vec2 E = vec2(.09, 0.); float lz = max(3.4, log2(dist * .16) + 3.4), vz = 1. - smoothstep(30., 110., dist);
+            #define ZOLLE(q) (textureLod(uCol, vec3((q) / 3.1 + .2, 1.), lz).a * .55 + textureLod(uCol, vec3((q).yx / 6.7, 3.), lz).a * .75)
+            float z0 = ZOLLE(p), zx = ZOLLE(p + E.xy), zy = ZOLLE(p + E.yx); vec2 gr = (vec2(onda(vP.xz + E.xy).x, onda(vP.xz + E.yx).x) - o.x + (vec2(zx, zy) - z0) * o.y * .19 * vz) / E.x; gr *= min(1., 1.6 / max(length(gr), 1e-4)); nMondo = normalize(nMondo / max(nMondo.y, .2) - vec3(gr.x, 0., gr.y));
+            float cre = smoothstep(.62, .40, z0); al *= mix(1., (.66 + .30 * z0) * (1. - .50 * cre * vz), o.y * .85); diffuseColor.rgb = al; cava *= 1. - .45 * cre * o.y * vz; }
+          vec2 sv = normalize(uSole.xz); float pen = uSole.y / length(uSole.xz), h0 = o.x; for (int k = 1; k < 4; k++) { float l = float(k * k) * 1.1 + .4, alto = onda(vP.xz + sv * l).x - h0 - l * pen; ombraOgg *= 1. - .85 * smoothstep(0., .22 + l * .05, alto); } }
         // ombra morbida sotto la scocca del mezzo che si guida e di quello parcheggiato più vicino
         vec3 dA = vP - uAutoPos; vec2 qa = abs(vec2(dot(dA, uAutoX), dot(dA, uAutoZ))) - uAutoM.xy; float oa = length(max(qa, 0.)) + min(max(qa.x, qa.y), 0.);
         cava *= mix(1., smoothstep(-.35, uAutoM.z, oa) * uAutoM.w + 1. - uAutoM.w, (1. - smoothstep(.15, 1.0, abs(dA.y))));
@@ -102,9 +118,11 @@ export class SuoloGrafica {
   }
   aggiorna(cam) {
     this._m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this._f.setFromProjectionMatrix(this._m); for (const l of this.livelli) l.n = 0; const D = this.dett;
-    for (const p of this.pezzi) { if (!this._f.intersectsBox(p.box)) continue; const d = p.box.distanceToPoint(cam.position), l = this.livelli[d < (D < .6 ? 1.5 : 16 * D) ? 0 : d < (D < .6 ? 40 : 130 * D) ? 1 : d < 320 * D ? 2 : d < 800 * D ? 3 : 4]; l.a.setXYZ(l.n++, p.x, p.z, 0); }
+    for (const p of this.pezzi) { if (!this._f.intersectsBox(p.box)) continue; const d = p.box.distanceToPoint(cam.position), l = this.livelli[d < (D < .6 ? 1.5 : 16 * D) || d < (D < .6 ? 8 : 45 * D) && this.onda(p.box) ? 0 : d < (D < .6 ? 40 : 130 * D) ? 1 : d < 320 * D ? 2 : d < 800 * D ? 3 : 4]; l.a.setXYZ(l.n++, p.x, p.z, 0); }
     for (const l of this.livelli) { l.g.instanceCount = l.n; l.a.clearUpdateRanges(); l.a.addUpdateRange(0, l.n * 3); l.a.needsUpdate = true; }
   }
+  /** C'è una gobba di sabbia in questo pezzo? Allora serve la griglia fitta */
+  onda(b) { for (let i = 0; i < ONDE.uOndaN.value; i++) { const a = ONDE.uOndaA.value[i]; if (a.z > .15 && a.x > b.min.x - 4 && a.x < b.max.x + 4 && a.y > b.min.z - 4 && a.y < b.max.z + 4) return true; } return false; }
   /** Ombre lunghe di relitti, costruzioni e massi (vedi stampaOmbre). */
   ombreOggetti(a) { const N = this.t.N, x = new T.DataTexture(a, N, N, T.RedFormat, T.UnsignedByteType); x.magFilter = T.LinearFilter; x.minFilter = T.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; U.uOmbreO.value = x; }
   orizzonte() { // oltre il bordo la terra continua: parte dalle altezze della mappa e diventa montagne lontane
