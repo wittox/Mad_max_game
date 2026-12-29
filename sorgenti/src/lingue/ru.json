@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "Нажми на значок оружия, чтобы его сменить",
   "Cambi arma con Q o la rotella": "Меняй оружие клавишей Q или колёсиком мыши",
   "Scendi per usarla": "Выйди из машины, чтобы применить",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "Графика остановилась. Обнови страницу, чтобы продолжить.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "Графика остановилась. Нажми здесь, чтобы перезапустить игру.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "Этот браузер не может показать 3D-графику (WebGL 2). Попробуй свежую версию Chrome.",
   "Il gioco non è partito: {e}": "Игра не запустилась: {e}",
   "Non è partito, riprova": "Не запустилось, попробуй ещё раз",

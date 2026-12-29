@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "Dotknij ikony broni, żeby ją zmienić",
   "Cambi arma con Q o la rotella": "Zmień broń: Q albo kółko myszy",
   "Scendi per usarla": "Wysiądź, żeby użyć tej broni",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "Grafika przestała działać. Odśwież stronę, żeby grać dalej.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "Grafika przestała działać. Dotknij tutaj, żeby uruchomić grę ponownie.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "Ta przeglądarka nie pokaże grafiki 3D (WebGL 2). Spróbuj w aktualnej wersji Chrome.",
   "Il gioco non è partito: {e}": "Gra się nie uruchomiła: {e}",
   "Non è partito, riprova": "Nie uruchomiło się, spróbuj znowu",

@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "المس رمز السلاح لتبديله",
   "Cambi arma con Q o la rotella": "لتبديل السلاح: Q أو عجلة الفأرة",
   "Scendi per usarla": "انزل من المركبة لاستخدام السلاح",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "توقفت الرسومات. أعد تحميل الصفحة للمتابعة.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "توقفت الرسومات. المس هنا للمتابعة.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "هذا المتصفح لا يستطيع عرض الرسومات ثلاثية الأبعاد (WebGL 2). جرب نسخة حديثة من Chrome.",
   "Il gioco non è partito: {e}": "لم تعمل اللعبة: {e}",
   "Non è partito, riprova": "لم تعمل، حاول مجددا",

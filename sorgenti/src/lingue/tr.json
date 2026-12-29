@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "Silah değiştirmek için simgesine dokun",
   "Cambi arma con Q o la rotella": "Q ya da fare tekerleğiyle silah değiştir",
   "Scendi per usarla": "Kullanmak için araçtan in",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "Grafik durdu. Devam etmek için sayfayı yenile.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "Grafik durdu. Yeniden başlatmak için buraya dokun.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "Bu tarayıcı 3B grafikleri (WebGL 2) gösteremiyor. Güncel bir Chrome ile dene.",
   "Il gioco non è partito: {e}": "Oyun açılmadı: {e}",
   "Non è partito, riprova": "Açılmadı, yeniden dene",

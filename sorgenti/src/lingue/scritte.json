@@ -161,7 +161,7 @@
 ["Cambi arma con la sua icona", "Consiglio in gioco (titolo grande o riga piccola sotto).", 44],
 ["Cambi arma con Q o la rotella", "Consiglio in gioco (titolo grande o riga piccola sotto). Rotella del mouse", 44],
 ["Scendi per usarla", "Consiglio in gioco (titolo grande o riga piccola sotto). Un'arma da usare a piedi: scendi dal veicolo", 34],
-["La grafica si è fermata. Ricarica la pagina per ripartire.", "Messaggio di errore.", 90],
+["La grafica si è fermata. Tocca qui per ripartire.", "Messaggio di errore: si tocca l'avviso e il gioco riparte dall'inizio del caricamento. La posizione è salvata, non si perde niente.", 90],
 ["Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.", "Messaggio di errore.", 130],
 ["Il gioco non è partito: {e}", "Messaggio di errore.", 50],
 ["Non è partito, riprova", "Messaggio di errore.", 36],

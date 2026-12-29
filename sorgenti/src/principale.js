@@ -32,9 +32,19 @@ function pixel(i, w, h, sx = 0, sy = 0, sw = i.width, sh = i.height) { const c =
 const QUAL = [ // Bassa, Media, Alta
   { px: 1.0, ombra: 1024, area: 34, arr: .5, part: 110, pq: .45, dett: .5, tex: 512, aa: false }, { px: 1.4, ombra: 1536, area: 44, arr: .8, part: 230, pq: .8, dett: 1, tex: 1024, aa: true }, { px: 2, ombra: 2048, area: 56, arr: 1.15, part: 420, pq: 1.1, dett: 1.4, tex: 1024, aa: true }];
 
+// La scheda grafica può sparire: il telefono se la riprende quando si passa a un'altra app, o se un lavoro dura troppo. Mentre si gioca si aspetta che torni.
+// Mentre si carica non c'è ancora niente da salvare: si ricomincia da capo da soli. Due volte, la seconda in qualità Bassa; poi resta l'avviso, che si tocca per riprovare
+let persa = false, tolta = false, daCapo = false, morto = false; const attesa = ms => new Promise(r => setTimeout(r, ms));
+const volte = () => { try { return +sessionStorage.getItem('ruggine.dacapo') || 0; } catch { return 9; } }; // senza memoria non si può contare: allora si avvisa e basta
+const avvisa = () => { const m = $('errore'); scrivi(m, 'La grafica si è fermata. Tocca qui per ripartire.'); m.onclick = () => location.reload(); m.style.cursor = 'pointer'; m.hidden = false; };
+const rifai = () => {
+  if (daCapo) return; const n = volte(); if (n > 1) return avvisa(); daCapo = true;
+  const via = () => { if (document.hidden) return document.addEventListener('visibilitychange', via, { once: true }); try { sessionStorage.setItem('ruggine.dacapo', n + 1); } catch { daCapo = false; return avvisa(); } location.reload(); }; setTimeout(via, 1200);
+};
+
 async function avvia() {
   misuraPalco(); addEventListener('resize', misuraPalco); // anche la schermata di avvio deve stare in orizzontale
-  const imp = leggiImp(), Q0 = QUAL[imp.qualita], garage = new Garage(), def0 = mezzo(garage.ora);
+  const imp = leggiImp(); if (volte() === 2) imp.qualita = 0; const Q0 = QUAL[imp.qualita], garage = new Garage(), def0 = mezzo(garage.ora);
   // barra: ogni pezzo dell'avvio ha il suo peso
   const PESI = { terreno: .40, foto: .14, forme: .16, suoni: .06, scena: .24 }, quota = {}, segna = (k, f) => { quota[k] = Math.max(quota[k] || 0, f); let s = 0; for (const q in quota) s += quota[q] * PESI[q]; $('barra').style.transform = `scaleX(${s})`; };
   // i conti lunghi partono subito, su altri processori: mappa, modelli, suoni
@@ -43,6 +53,7 @@ async function avvia() {
   let fatti = 0; for (const p of [pL, pM, pV, pS]) p.then(() => segna('forme', ++fatti / 4), () => {}); await respiro();
 
   const ren = new T.WebGLRenderer({ canvas: $('tela'), antialias: Q0.aa, powerPreference: 'high-performance' });
+  let tPersa, inizio = true; $('tela').addEventListener('webglcontextlost', () => { persa = true; if (inizio || (pausa && film.coda)) { tolta = true; return rifai(); } clearTimeout(tPersa); tPersa = setTimeout(avvisa, 4000); });
   ren.toneMapping = T.ACESFilmicToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFShadowMap; ren.info.autoReset = true;
   const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .22, 7000); scena.fog = new T.Fog(0xffffff, 1, 2);
   // texture a strati: colore + altezza, normali. Quattro foto e la crosta di sale
@@ -64,8 +75,7 @@ async function avvia() {
   let notte = -1; const ora = n => { if (n === notte) return; notte = U.uNotte.value = U.uTono.value = n; const L = LUCI[n]; sole.color.setRGB(...L.col); sole.intensity = L.forza; scena.environmentIntensity = L.cielo; ren.toneMappingExposure = L.esposizione; if (!n) U.uFaroK.value = 0; riflesso(); };
   let cambiata = 0; const passaOra = () => { if (mot.attivo) ora(mot.liv.notte ? 1 : 0); else if (imp.ora < 2) ora(imp.ora); else if (U.uTempo.value - cambiata > 300) alterna(); }, alterna = () => { cambiata = U.uTempo.value; ora(1 - notte); imp.poi = 1 - notte; salvaImp(imp); }; ora(imp.ora < 2 ? imp.ora : imp.poi); if (imp.ora > 1) { imp.poi = 1 - notte; salvaImp(imp); } let oraScelta = imp.ora; scena.add(cielo); // "Cambia": subito quando la si sceglie, poi ogni cinque minuti appena lo schermo è scuro (si trova o si cambia mezzo, si scende da un livello), così la luce non salta mai sotto gli occhi
   // il telefono può togliere la scheda grafica alla pagina: quando la ridà il riflesso va rifatto, se non la ridà si avvisa
-  let tPersa, persa = false; $('tela').addEventListener('webglcontextlost', () => { persa = true; clearTimeout(tPersa); tPersa = setTimeout(() => { scrivi($('errore'), 'La grafica si è fermata. Ricarica la pagina per ripartire.'); $('errore').hidden = false; }, 4000); });
-  $('tela').addEventListener('webglcontextrestored', () => { persa = false; clearTimeout(tPersa); $('errore').hidden = true; for (const k of [0, 1]) if (rif[k]) { rif[k].dispose(); rif[k] = null; } riflesso(); });
+  $('tela').addEventListener('webglcontextrestored', () => { persa = false; clearTimeout(tPersa); if (!morto) $('errore').hidden = true; for (const k of [0, 1]) if (rif[k]) { rif[k].dispose(); rif[k] = null; } riflesso(); });
 
   const voci = { [def0.id]: pV }, voceDi = id => voci[id] || (voci[id] = sq.fai('voce', id)); // i campioni di ogni motore, calcolati una volta sola
 
@@ -181,7 +191,7 @@ async function avvia() {
     const v = accanto(); if (!mot.attivo && !!v !== !!vicino) document.body.classList.toggle('vicino', !!v); if (v && (!vicino || v.p !== vicino.p)) document.body.dataset.sali = (v.p ? v.p.def : def).moto ? 'moto' : 'auto'; vicino = v;
   };
   // ---- il filmato d'inizio (src/film): finché è acceso conduce lui, e il gioco sta fermo dov'è
-  const film = new Film({ cmd, scena, cam, ren, tex, sq, terreno, posti, suolo, arredo, eff, suono, sole, tel, garage, ombre: OMBRE, vesti, schermo, get notte() { return notte; }, get Q() { return Q; }, get ag() { return ag; }, get pil() { return pil; }, get auto() { return auto; }, get def() { return def; }, get area() { return area; },
+  const film = new Film({ cmd, scena, cam, ren, tex, sq, terreno, posti, suolo, arredo, eff, suono, sole, tel, garage, ombre: OMBRE, vesti, schermo, get daCapo() { return daCapo; }, get notte() { return notte; }, get Q() { return Q; }, get ag() { return ag; }, get pil() { return pil; }, get auto() { return auto; }, get def() { return def; }, get area() { return area; },
     ora: n => { if (n === notte) ora(1 - n); ora(n); }, fine: () => { ombre(); tel._n = null; tel.subito(); acc = 0; suono.motore(!aPiedi); ridisegna = true; }, ombreGioco: ombre });
   const quadro = ora => {
     requestAnimationFrame(quadro);
@@ -210,13 +220,15 @@ async function avvia() {
   };
   if (garage.piede) aPiediQui(garage.piede); // chi aveva lasciato il gioco a piedi riparte a piedi, con il mezzo dove l'aveva lasciato
   // i programmi della scheda grafica che servirebbero più tardi si preparano adesso, disegnando un solo punto con tutto acceso: il manubrio della moto (l'unica forma che si deforma), l'ombra di chi cammina, le luci della notte. Altrimenti ognuno nasce mentre si guida, e sul telefono è uno scatto
-  await Promise.race([ren.compileAsync(scena, cam), new Promise(r => setTimeout(r, 15000))]); segna('scena', .93); await respiro(); /* si aspettano senza fermare la pagina: intanto c'è chi sta scegliendo la lingua */ { const c = ag.corpo.geometry, g = new T.BufferGeometry(), N = posti.diNotte.map(o => o.visible), om = pil.m.castShadow, cu = pil.m.frustumCulled; for (const k in c.attributes) { const a = c.attributes[k]; g.setAttribute(k, new T.BufferAttribute(a.array.slice(0, 3 * a.itemSize), a.itemSize, a.normalized)); } g.morphAttributes.position = [g.attributes.position.clone()]; g.morphTargetsRelative = true; const o = new T.Mesh(g, ag.matC); o.castShadow = o.receiveShadow = pil.m.castShadow = true; o.frustumCulled = pil.m.frustumCulled = false; ag.g.add(o); for (const q of posti.diNotte) q.visible = true;
+  // nascono tutti insieme e si aspettano senza fermare la pagina: chi sta scegliendo la lingua non se ne accorge, e a un telefono lento nessuno toglie la scheda grafica. Se per venti secondi non ne arriva nemmeno uno si va avanti lo stesso
+  ren.compile(scena, cam); for (let n = -1, t = 0; !daCapo;) { const P = ren.info.programs, k = P.filter(p => p.isReady()).length, adesso = performance.now(); if (k === P.length) break; if (k > n) { n = k; t = adesso; segna('scena', .85 + .08 * k / P.length); } else if (adesso - t > 20000) break; await attesa(40); }
+  if (daCapo) return; segna('scena', .93); await respiro(); { const c = ag.corpo.geometry, g = new T.BufferGeometry(), N = posti.diNotte.map(o => o.visible), om = pil.m.castShadow, cu = pil.m.frustumCulled; for (const k in c.attributes) { const a = c.attributes[k]; g.setAttribute(k, new T.BufferAttribute(a.array.slice(0, 3 * a.itemSize), a.itemSize, a.normalized)); } g.morphAttributes.position = [g.attributes.position.clone()]; g.morphTargetsRelative = true; const o = new T.Mesh(g, ag.matC); o.castShadow = o.receiveShadow = pil.m.castShadow = true; o.frustumCulled = pil.m.frustumCulled = false; ag.g.add(o); for (const q of posti.diNotte) q.visible = true;
     ren.setScissorTest(true); ren.setScissor(0, 0, 1, 1); ren.render(scena, cam); ren.setScissorTest(false); ag.g.remove(o); g.dispose(); pil.m.castShadow = om; pil.m.frustumCulled = cu; posti.diNotte.forEach((q, i) => { q.visible = N[i]; }); }
   segna('scena', 1); await respiro(); requestAnimationFrame(quadro); sq.congeda();
   if (!DITO) scrivi($('sali').lastElementChild, 'Sali', null, ' (E)');
   // i consigli della prima volta: corti, uno alla volta. Se c'è già una scritta, un pannello o un livello si aspetta; se non servono più non si dicono
   const consiglia = (fra, serve, dici) => { const via = () => { if (!serve()) return; if (menu || sfuma || mot.attivo || caccia.scontro > 0 || $('titolo').getAnimations().length) setTimeout(via, 1200); else dici(); }; setTimeout(via, fra); };
-  const parti = () => { if (!pausa) return; pausa = false; suono.attiva(); $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 700); document.body.classList.add('gioca'); schermo(); setTimeout(() => caccia.carica(), 500);
+  const parti = () => { if (!pausa) return; pausa = false; try { sessionStorage.removeItem('ruggine.dacapo'); } catch { /* non c'era */ } suono.attiva(); $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 700); document.body.classList.add('gioca'); schermo(); setTimeout(() => caccia.carica(), 500);
     const solo = () => garage.trovati.size === 1 && MEZZI.length > 1; consiglia(900, solo, () => scritta(trad('Segui il fumo rosso'), trad(DITO ? 'Frecce per sterzare, pedale a destra per andare' : 'Guidi con le frecce o con WASD'), 5200));
     consiglia(solo() ? 9000 : 1500, () => !guardato && !garage.visto && !aPiedi, () => { garage.visto = true; garage.salva(); scritta(trad('Guardati intorno'), trad(DITO ? 'Trascina il dito dove non ci sono comandi' : 'Trascina con il mouse'), 5200); });
     consiglia(garage.visto ? 6000 : 19000, () => !garage.sceso && !aPiedi, () => scritta(trad('Puoi scendere'), trad(DITO ? 'Tocca l\'omino in alto' : 'Premi E'), 5200)); };
@@ -224,6 +236,9 @@ async function avvia() {
   film.apertura(mot.schermo); { const b = $('rivedi'); b.onclick = async () => { if (b.disabled) return; b.disabled = true; scrivi(b, 'Un momento...'); await film.prepara(); b.disabled = false; scrivi(b, 'Rivedi la storia'); if ($('pannello').hidden || mot.attivo) return; $('chiudi').click(); film.parte(); }; } for (const n of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(n, () => { if (!pausa || film.attivo) suono.attiva(); }, true); // iOS riaccende l'audio solo quando il dito si alza
   const ricorda = () => { if (!pausa) garage.segna(mot.attivo && mot.tornoA ? mot.tornoA.posto : auto.buoni[auto.buoni.length - 1] || [auto.pos[0], auto.pos[2], Math.atan2(auto.R[6], auto.R[8]), auto.pos[1]], tel.mostra > 0 ? tel.eraDentro : tel.dentro, mot.attivo && mot.tornoA ? mot.tornoA.piede : aPiedi ? [...piedi.pos, piedi.rotta] : null); }; addEventListener('pagehide', ricorda); // la prossima volta si riparte da qui
   document.addEventListener('visibilitychange', () => { if (document.hidden) { ricorda(); if (mot.attivo && mot.stato !== 'finito' && $('pannello').hidden && !menu) $('ingranaggio').click(); /* al ritorno il livello aspetta */ suono.c.suspend().catch(() => {}); } else if (!pausa) { suono.attiva(); rientro = true; } });
-  window.__gioco = { film, ora, caccia, livelli: mot, schermo: mot.schermo, segni, get aPiedi() { return aPiedi; }, get vicino() { return vicino; }, piedi, get pil() { return pil; }, azione, get auto() { return auto; }, get ag() { return ag; }, get def() { return def; }, fisica, terreno, cam, tel, ren, cmd, eff, scena, suono, posti, garage, scegli, monta: (id, x, z, r) => monta(mezzo(id), x, z, r), stato: () => ({ mezzo: def.id, kmh: auto.kmh, pos: [...auto.pos], giri: auto.giri, marcia: auto.marcia, gas: cmd.gas, freno: cmd.freno, sterzo: cmd.sterzo, ms: sc.media, scala: sc.scala, tri: ren.info.render.triangles, draw: ren.info.render.calls, part: eff.p.vivi.length }) };
+  inizio = false; window.__gioco = { film, ora, caccia, livelli: mot, schermo: mot.schermo, segni, get aPiedi() { return aPiedi; }, get vicino() { return vicino; }, piedi, get pil() { return pil; }, azione, get auto() { return auto; }, get ag() { return ag; }, get def() { return def; }, fisica, terreno, cam, tel, ren, cmd, eff, scena, suono, posti, garage, scegli, monta: (id, x, z, r) => monta(mezzo(id), x, z, r), stato: () => ({ mezzo: def.id, kmh: auto.kmh, pos: [...auto.pos], giri: auto.giri, marcia: auto.marcia, gas: cmd.gas, freno: cmd.freno, sterzo: cmd.sterzo, ms: sc.media, scala: sc.scala, tri: ren.info.render.triangles, draw: ren.info.render.calls, part: eff.p.vivi.length }) };
 }
-avvia().catch(e => { console.error(e); const m = $('errore'); m.hidden = false; scrivi(m, /webgl/i.test(String(e)) ? 'Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.' : 'Il gioco non è partito: {e}', { e: e && e.message || e }); });
+avvia().catch(e => {
+  morto = true; const c = $('tela').getContext('webgl2'); if (tolta || (c ? c.isContextLost() : volte())) { console.warn('avvio interrotto:', e); return rifai(); }
+  console.error(e); const m = $('errore'); m.hidden = false; scrivi(m, /webgl/i.test(String(e)) ? 'Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.' : 'Il gioco non è partito: {e}', { e: e && e.message || e });
+});

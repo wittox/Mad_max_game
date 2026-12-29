@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "무기 아이콘을 눌러 무기를 바꾼다",
   "Cambi arma con Q o la rotella": "Q 키나 휠로 무기를 바꾼다",
   "Scendi per usarla": "차에서 내려야 쓸 수 있다",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "그래픽이 멈췄습니다. 페이지를 새로고침하세요.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "그래픽이 멈췄습니다. 여기를 누르면 다시 시작합니다.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "이 브라우저는 3D 그래픽(WebGL 2)을 표시할 수 없습니다. 최신 Chrome에서 다시 시도하세요.",
   "Il gioco non è partito: {e}": "게임을 시작하지 못했습니다: {e}",
   "Non è partito, riprova": "시작 실패. 다시 시도하세요",

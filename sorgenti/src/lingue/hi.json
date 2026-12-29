@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "हथियार बदलने के लिए उसका आइकन छुओ",
   "Cambi arma con Q o la rotella": "Q या माउस के पहिये से हथियार बदलो",
   "Scendi per usarla": "इस्तेमाल के लिए गाड़ी से उतरो",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "ग्राफ़िक्स रुक गए। आगे खेलने के लिए पेज रीलोड करो।",
+  "La grafica si è fermata. Tocca qui per ripartire.": "ग्राफ़िक्स रुक गए। दोबारा शुरू करने के लिए यहाँ छुओ।",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "यह ब्राउज़र 3D ग्राफ़िक्स (WebGL 2) नहीं दिखा सकता। नए Chrome में खोलकर देखो।",
   "Il gioco non è partito: {e}": "गेम शुरू नहीं हुआ: {e}",
   "Non è partito, riprova": "शुरू नहीं हुआ, फिर कोशिश करो",

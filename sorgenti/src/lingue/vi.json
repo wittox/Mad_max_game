@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "Chạm biểu tượng vũ khí để đổi",
   "Cambi arma con Q o la rotella": "Đổi vũ khí bằng Q hoặc con lăn chuột",
   "Scendi per usarla": "Xuống xe để dùng",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "Đồ họa đã ngừng chạy. Tải lại trang để chơi tiếp.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "Đồ họa đã ngừng chạy. Chạm vào đây để khởi động lại.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "Trình duyệt này không hiển thị được đồ họa 3D (WebGL 2). Hãy thử Chrome bản mới nhất.",
   "Il gioco non è partito: {e}": "Trò chơi không khởi động được: {e}",
   "Non è partito, riprova": "Không mở được, hãy thử lại",

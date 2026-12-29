@@ -9,10 +9,7 @@ permissions:
   contents: read
 jobs:
   compila:
-    # il primo c'è sempre ma non ha scheda grafica: dice se si compila. Il secondo ce l'ha, e lì il gioco si vede davvero, ma spesso è occupato: se non si libera pazienza
-    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-15] } }
-    continue-on-error: ${{ matrix.mac == 'macos-15' }}
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-15-intel # gli altri Mac gratuiti sono quasi sempre occupati
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +45,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: foto-${{ matrix.mac }}
+          name: foto
           path: /tmp/foto
           if-no-files-found: ignore

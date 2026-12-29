@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "Touche l'icône de l'arme pour en changer",
   "Cambi arma con Q o la rotella": "Change d'arme avec A ou la molette",
   "Scendi per usarla": "Descends pour t'en servir",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "L'affichage s'est arrêté. Recharge la page pour repartir.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "L'affichage s'est arrêté. Touche ici pour repartir.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "Ce navigateur ne peut pas afficher la 3D (WebGL 2). Essaie avec une version à jour de Chrome.",
   "Il gioco non è partito: {e}": "Le jeu n'a pas démarré : {e}",
   "Non è partito, riprova": "Ça n'a pas démarré, réessaie",

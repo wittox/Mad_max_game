@@ -97,14 +97,15 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
     }
 
     #if DEBUG
-    /// Solo quando si prova da Xcode. Ogni programma della scheda grafica si annuncia prima di aspettarlo: se si blocca, si vede quale.
+    /// Solo quando si prova da Xcode. Dice anche quando la scheda grafica sparisce, e quali lavori tengono ferma la pagina.
     private static let diario = """
         (() => {
           const manda = t => window.webkit.messageHandlers.app.postMessage({ cosa: 'diario', t: (performance.now() / 1000).toFixed(1) + ' s  ' + t }), testo = a => [...a].map(x => x && x.stack || String(x)).join(' ').slice(0, 800);
           for (const k of ['error', 'warn']) { const f = console[k]; console[k] = function () { manda(k + ': ' + testo(arguments)); f.apply(console, arguments); }; }
           addEventListener('error', e => manda('ERRORE ' + e.message + ' riga ' + e.lineno)); addEventListener('unhandledrejection', e => manda('ERRORE ' + testo([e.reason])));
-          const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype; let n = 0, somma = 0;
-          if (G) { const legge = G.getProgramParameter; G.getProgramParameter = function (p, q) { if (q !== this.LINK_STATUS || p.__visto) return legge.call(this, p, q); p.__visto = true; const k = ++n, t = performance.now(); manda('programma ' + k + '...'); const r = legge.call(this, p, q), d = performance.now() - t; somma += d; manda('programma ' + k + (r ? ' pronto in ' : ' SBAGLIATO in ') + d.toFixed(0) + ' ms, in tutto ' + (somma / 1000).toFixed(1) + ' s'); return r; }; }
+          for (const [e, t] of [['webglcontextlost', 'SCHEDA GRAFICA PERSA'], ['webglcontextrestored', 'scheda grafica tornata']]) addEventListener(e, () => manda(t), true);
+          const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype; let n = 0;
+          if (G) for (const k of ['getProgramParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getShaderParameter', 'getError', 'finish', 'readPixels', 'clientWaitSync', 'checkFramebufferStatus']) { const f = G[k]; G[k] = function (p, q) { const t = performance.now(), r = f.apply(this, arguments), d = performance.now() - t; if (k === 'getProgramParameter' && q === this.LINK_STATUS && !p.__visto) { p.__visto = true; manda('programma ' + ++n + (r ? ' pronto' : ' SBAGLIATO')); } if (d > 300) manda(k + ' ha fermato la pagina ' + (d / 1000).toFixed(1) + ' s'); return r; }; }
           let prima = ''; setInterval(() => { const b = document.getElementById('barra'), a = document.getElementById('avvio'), g = window.__gioco, v = g && g.film.attivo ? 'filmato ' + Math.floor(g.film.t / 5) * 5 + ' s' : (b ? 'avvio ' + b.style.transform : '') + (a && a.classList.contains('pronto') ? ' pronto' : ''); if (v !== prima) manda(prima = v); }, 500);
         })();
         """

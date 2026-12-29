@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "点武器图标切换武器",
   "Cambi arma con Q o la rotella": "用 Q 或滚轮切换武器",
   "Scendi per usarla": "下车后才能用",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "画面停住了。请刷新页面重新开始。",
+  "La grafica si è fermata. Tocca qui per ripartire.": "画面停住了。点这里重新开始。",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "这个浏览器显示不了 3D 画面（WebGL 2）。请用最新版 Chrome 试试。",
   "Il gioco non è partito: {e}": "游戏没能启动：{e}",
   "Non è partito, riprova": "没能启动，再试一次",

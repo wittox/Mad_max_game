@@ -161,7 +161,7 @@
   "Cambi arma con la sua icona": "Ganti senjata lewat ikonnya",
   "Cambi arma con Q o la rotella": "Ganti senjata dengan Q atau roda mouse",
   "Scendi per usarla": "Turun untuk memakainya",
-  "La grafica si è fermata. Ricarica la pagina per ripartire.": "Grafisnya berhenti. Muat ulang halaman untuk melanjutkan.",
+  "La grafica si è fermata. Tocca qui per ripartire.": "Grafisnya berhenti. Ketuk di sini untuk memulai lagi.",
   "Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.": "Browser ini tidak bisa menampilkan grafis 3D (WebGL 2). Coba pakai Chrome versi terbaru.",
   "Il gioco non è partito: {e}": "Game gagal dimulai: {e}",
   "Non è partito, riprova": "Gagal dimulai, coba lagi",
