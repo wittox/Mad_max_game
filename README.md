@@ -6,12 +6,14 @@ Gioco 3D di guida, armi e mostri nel deserto, in un solo file HTML. Si apre nel 
 
 Deserto aperto di 4 x 4 km: strada spezzata, dune, gola di roccia, montagna, cava, lago di sale. Una volta qui c'era il mare: sono rimaste le dune, il sale e una nave in secca. Niente più fabbriche, niente corrente: si vive con la tecnologia rimasta, quella che si ripara con un martello. Ogni mezzo è fatto con i pezzi di altre macchine e con le cose del posto in cui si trova: uno spazzaneve dove la neve non è mai caduta, un portavalori chiuso dalla porta di un caveau, un'utilitaria sui trampoli con una parabola di specchi, un buggy con un braccio da gru, un camion di miniera con la cabina di un autobus, un'auto da record fatta di fusoliera, la vecchia moto della pattuglia dell'autostrada. Si parte con la vecchia Ruggine; gli altri sette sono da trovare. **Dove c'è una colonna di fumo rosso c'è un mezzo da trovare**: ci si va vicino, in auto o a piedi, e da quel momento è tuo. Di fianco alle strade e sul lago di sale ci sono dodici rampe per saltare.
 
-All'avvio si sceglie:
+**La prima volta si sceglie la lingua**, fra venti: italiano, inglese, spagnolo, portoghese, francese, tedesco, olandese, polacco, rumeno, turco, russo, ucraino, arabo, hindi, indonesiano, vietnamita, thai, cinese, giapponese e coreano. Si cambia quando si vuole dalla schermata iniziale o dalle impostazioni.
+
+Poi:
 
 - **Esplora**: si gira dove si vuole, si cercano gli altri sette mezzi (il fumo rosso dice dove) e si scoprono undici posti, fra cui una città sepolta, una diga asciutta, una raffineria, un'arena e un viadotto spezzato.
 - **Livelli**: ventiquattro prove brevi in due gruppi, ognuna con una cosa diversa da fare. *Strada*: porte da passare, bidoni da buttare giù, un carico delicato, un convoglio da speronare, una fuga in moto, il salto del viadotto, uno scontro nell'arena, una gara, una valvola da aprire a piedi in cima alla diga. *Bestie*: tiro a segno, pulci da investire, relitti che respirano, murene da arpionare, un turno di guardia di notte accanto al fuoco, nidi da bruciare, e la Madre. Con il tempo si prendono da uno a tre dadi, e i livelli dopo si aprono.
 
-La prima volta parte **la storia**: un filmato di quasi due minuti, girato con il motore del gioco, che va avanti da solo. Si può saltare, e rivedere dalle impostazioni.
+Scelta la lingua, la prima volta parte **la storia**: un filmato di quasi due minuti, girato con il motore del gioco, che va avanti da solo. Si può saltare, e rivedere dalle impostazioni.
 
 ## Le bestie
 
@@ -63,7 +65,7 @@ C'è il giorno e c'è la notte: luna, stelle, fari veri e fuochi che illuminano 
 | Saltare | tasto con la freccia in su | Spazio |
 | Risalire | tasto Sali, vicino a un mezzo | E |
 
-In alto a destra: livelli (bandierina; su PC tasto L; in un livello serve per uscire o ricominciare, anche con Esc), garage (chi guida, mezzi trovati, indizi per gli altri e mappa; su PC tasto G), cambio visuale (tasto V, al volante anche C) e impostazioni (qualità, giorno o notte, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, schermo intero).
+In alto a destra: livelli (bandierina; su PC tasto L; in un livello serve per uscire o ricominciare, anche con Esc), garage (chi guida, mezzi trovati, indizi per gli altri e mappa; su PC tasto G), cambio visuale (tasto V, al volante anche C) e impostazioni (qualità, giorno o notte, volume, aiuto stabilità, vibrazione, grandezza e posizione dei comandi, lingua, schermo intero).
 
 - I mezzi trovati restano salvati nel browser, e riaprendo la pagina si riparte da dove si era.
 - Se il mezzo resta incastrato o si capovolge, dopo qualche secondo torna da solo in strada.
@@ -90,6 +92,8 @@ Nella cartella `ios/` c'è il progetto Xcode dell'app: stesso gioco, a schermo i
 | Le armi: danno, gittata, cadenza, calore | `src/armi/elenco.js` (le regole in `motore.js`, i modelli in `forme.js`) |
 | Le bestie: vita, velocità, attacchi | `src/mostri/motore.js`; dove vivono in `tane.js`; i modelli in `paguro.js`, `pulce.js`, `murena.js`, `madre.js`, foto con `prove/bestiario.mjs` |
 | Il filmato d'inizio: scene, inquadrature, scritte | `src/film/copione.js`; `node prove/film.mjs foglio.jpg 0:108:4` lo mette in un foglio |
+| Una scritta del gioco | Nel codice è in italiano, dentro `T('...')`; va aggiunta anche in `src/lingue/scritte.json` con una nota per chi traduce, e in ogni `src/lingue/<lingua>.json`. `node prove/lingue.mjs dati` dice che cosa manca |
+| Una lingua in più | `src/lingue/elenco.js` e il suo `src/lingue/<lingua>.json`; `node prove/lingue.mjs schermo foto` controlla che ogni scritta stia al suo posto |
 | Se il gioco è troppo facile o troppo difficile | `node prove/partita_libera.mjs` gioca da solo e conta scontri e colpi presi |
 
 ```

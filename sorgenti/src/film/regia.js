@@ -11,7 +11,7 @@ import { SCENE } from './copione.js';
 import { Mezzo, Persona, Fuoco, Comparse, Bestie, Armeria, curva, scatto, dove } from './attori.js';
 import { suoniFilm } from './suoni.js';
 import { Mare, NaveViva } from './mare.js';
-import { apri } from './riprese.js';
+import { apri } from './riprese.js'; import { T as trad, scrivi, lingua } from '../lingua.js';
 import GUIDA from '../../dati/film_guida.bin';
 
 const $ = id => document.getElementById(id), respiro = () => new Promise(r => setTimeout(r, 0)), K = Math.random, PASSI = 1 / 30, AZ0 = Math.atan2(SOLE[0], SOLE[2]), AL0 = Math.asin(SOLE[1]);
@@ -29,9 +29,9 @@ export class Film {
   /** Al posto delle due scelte un solo bottone, Comincia. Finito il film torna la schermata di sempre. schermo: le schermate dei livelli (livelli/schermo.js), che finché c'è "primo" mandano qui tocchi e tasti */
   apertura(schermo) {
     const { garage } = this.g, a = $('avvio'), S = $('scelte'), fatto = () => { schermo.primo = null; schermo.iniziale(); }; if (garage.storia || garage.visioni > 1 || !a || !S || (navigator.webdriver && !window.__filmato)) return fatto();
-    const altri = [...S.children], b = document.createElement('button'); b.className = 'lastra dipinta'; b.innerHTML = '<b>Comincia</b><small>La storia, poi si guida</small>'; altri.forEach(e => { e.style.display = 'none'; }); S.append(b); a.classList.add('pronto'); if (!matchMedia('(pointer: coarse)').matches) b.focus({ preventScroll: true }); const pronto = this.prepara().catch(e => console.warn('film:', e));
-    const via = async () => { if (b.disabled) return; b.disabled = true; this.g.suono.attiva(); this.g.schermo(true); b.querySelector('small').textContent = 'Un momento...'; await pronto; garage.visioni++; garage.salva(); /* interrotto a metà riparte una volta sola, non all'infinito */ a.style.display = 'none'; await this.parte(); b.remove(); altri.forEach(e => { e.style.display = ''; }); a.style.display = ''; garage.storia = true; garage.salva(); fatto(); };
-    schermo.primo = via; b.onclick = e => { e.stopPropagation(); via(); }; if (window.__app) pronto.then(via); // nell'app il suono non aspetta un tocco: il film parte da solo
+    const altri = [...S.children], b = document.createElement('button'); b.className = 'lastra dipinta'; b.innerHTML = '<b></b><small></small>'; const [tb, ts] = b.children; scrivi(tb, 'Comincia'); scrivi(ts, 'La storia, poi si guida'); altri.forEach(e => { e.style.display = 'none'; }); S.append(b); a.classList.add('pronto'); if (!matchMedia('(pointer: coarse)').matches) b.focus({ preventScroll: true }); const pronto = this.prepara().catch(e => console.warn('film:', e));
+    const via = async () => { if (b.disabled) return; b.disabled = true; this.g.suono.attiva(); this.g.schermo(true); scrivi(ts, 'Un momento...'); await pronto; garage.visioni++; garage.salva(); /* interrotto a metà riparte una volta sola, non all'infinito */ a.style.display = 'none'; await this.parte(); b.remove(); altri.forEach(e => { e.style.display = ''; }); a.style.display = ''; garage.storia = true; garage.salva(); fatto(); };
+    schermo.primo = via; b.onclick = e => { e.stopPropagation(); via(); }; lingua.alla(() => { if (window.__app || lingua.toccata) via(); }); // il tocco sulla lingua basta: la storia parte da sola appena è pronta. Nell'app parte sempre da sola, il suono non aspetta un tocco
   }
 
   // ---- preparazione: modelli, programmi della scheda grafica, elementi della pagina
@@ -42,7 +42,7 @@ export class Film {
     this.persone = Object.fromEntries([...chi].map((id, i) => [id, g.vesti(id, P[i])])); for (const id in this.persone) this.persone[id].g.visible = false; await respiro(); this.mezzi = {}; for (const d of M) { this.mezzi[d.id] = new Mezzo(this, { p: [0, 0, 0] }, d); await respiro(); }
     if (this.scene.some(s => (s.attori || []).some(a => a.nasce))) for (const s of this.scene) for (const a of s.attori || []) if (a.nasce) this.mezzi[a.mezzo].costruibile();
     this.bestie = new Bestie(this, B); await this.bestie.pronte(); this.armi = new Armeria(this, A); if (this.mezzi.ruggine) this.armi.monta(this.mezzi.ruggine); await respiro(); this.comparse = new Comparse(g.posti, g.terreno); await respiro(); this.mare = new Mare(g.scena, g.tex, g.Q.dett < .6); this.nave = new NaveViva(g.posti, ruota); await respiro();
-    this.luci = g.scena.children.filter(o => o.isMesh && (o.renderOrder === 29 || o.renderOrder === 31)); const c = this.el = document.createElement('div'), st = document.createElement('style'); st.textContent = STILE; c.id = 'film'; c.hidden = true; c.innerHTML = '<i></i><i></i><div class="nero"></div><div class="film-t"><h1>Ruggine</h1></div><p></p><button>Salta</button>'; c.prepend(st); c.append(st); [this.b1, this.b2, this.nero, this.titolo, this.riga, this.bSalta] = c.children; this.bSalta.onclick = () => this.salta(); this.tela = g.ren.domElement; this.tela.parentElement.append(c);
+    this.luci = g.scena.children.filter(o => o.isMesh && (o.renderOrder === 29 || o.renderOrder === 31)); const c = this.el = document.createElement('div'), st = document.createElement('style'); st.textContent = STILE; c.id = 'film'; c.hidden = true; c.innerHTML = '<i></i><i></i><div class="nero"></div><div class="film-t"><h1 lang="it">Ruggine</h1></div><p></p><button></button>'; c.prepend(st); c.append(st); [this.b1, this.b2, this.nero, this.titolo, this.riga, this.bSalta] = c.children; scrivi(this.bSalta, 'Salta|film'); this.bSalta.onclick = () => this.salta(); this.tela = g.ren.domElement; this.tela.parentElement.append(c);
     this.veloce = new T.Vector3(); this.pp = new T.Vector3(); this.mm = new T.Vector3(); this.ds = new T.Vector3(...SOLE); this.sd = new T.Vector3(...SOLE); this.FERMO = { P: { motore: {} }, R: new Float64Array(9), vel: [0, 0, 0], kmh: 0, ruote: [], gasEff: 0, spento: true, scoppio: 0, giri: 800 };
     // i programmi si compilano adesso, disegnando un punto solo di ogni scena: ai tagli non ci sono scatti
     if (!this.mano) await new Promise(r => { this.coda = this.scene.flatMap(s => (s.scalda || s.inq.slice(0, 3).map(q => q.da + .05)).map(t => s.da + t)); this.caldo = r; }); if (!this.mano) await Promise.race([this.suoniPronti, new Promise(r => setTimeout(r, 4000))]);
@@ -129,7 +129,7 @@ export class Film {
   }
 
   scrivi() {
-    const s = this.sc, t = this.ts, A = palco.alt || innerHeight, Lp = palco.larg || innerWidth, b = Math.max(A * .088, (A - Lp / 2.35) / 2); this.el.style.setProperty('--b', b.toFixed(1) + 'px'); this.el.style.setProperty('--L', Lp + 'px'); let o = 0, testo = ''; for (const [da, a, x] of s.scritte || []) if (t >= da && t <= a) { testo = x; o = Math.min(1, (t - da) / .8, (a - t) / .8); } if (testo && this.riga.textContent !== testo) this.riga.textContent = testo; this.riga.style.opacity = o.toFixed(3); this.nero.style.opacity = Math.max(0, Math.min(1, this.pista('nero', 0))).toFixed(3); const k = this.pista('titolo', 0); this.titolo.style.opacity = Math.max(0, Math.min(1, k)).toFixed(3); this.titolo.style.transform = `scale(${(1.02 + this.pista('titoloS', 0)).toFixed(4)})`;
+    const s = this.sc, t = this.ts, A = palco.alt || innerHeight, Lp = palco.larg || innerWidth, b = Math.max(A * .088, (A - Lp / 2.35) / 2); this.el.style.setProperty('--b', b.toFixed(1) + 'px'); this.el.style.setProperty('--L', Lp + 'px'); let o = 0, testo = ''; for (const [da, a, x] of s.scritte || []) if (t >= da && t <= a) { testo = trad(x); o = Math.min(1, (t - da) / .8, (a - t) / .8); } if (testo && this.riga.textContent !== testo) this.riga.textContent = testo; this.riga.style.opacity = o.toFixed(3); this.nero.style.opacity = Math.max(0, Math.min(1, this.pista('nero', 0))).toFixed(3); const k = this.pista('titolo', 0); this.titolo.style.opacity = Math.max(0, Math.min(1, k)).toFixed(3); this.titolo.style.transform = `scale(${(1.02 + this.pista('titoloS', 0)).toFixed(4)})`;
   }
 
   /** Un fotogramma, chiamato dal gioco al posto del suo */

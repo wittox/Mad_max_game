@@ -1,5 +1,5 @@
 // Frecce e pedali sullo schermo (multitocco), leva e tasti per chi cammina, tastiera, impostazioni.
-import { palco, sulPalco, riquadro } from './palco.js';
+import { palco, sulPalco, riquadro } from './palco.js'; import { T as trad } from './lingua.js';
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 const CHIAVE = 'ruggine.impostazioni';
 export const BASE = { qualita: 1, ora: 2, poi: 0, dim: 1, lato: 0, alto: 0, opac: .72, aiuto: true, vibra: true, mostri: true, volume: .8 };
@@ -167,7 +167,7 @@ export class Comandi {
   /** L'arma che si ha adesso, a ogni quadro: { id, nome, caldo 0..1, bloccata, cambia: ce n'è più di una }, oppure null: disarmati, Spara sparisce */
   arma(a) {
     const o = this.ora, $ = this.$; if (this.armato !== !!a) { this.armato = !!a; document.body.classList.toggle('armato', this.armato); this.misura = null; if (!a) { this.disarma(); this.mirino(null); o.id = null; } } if (!a) return;
-    if (o.id !== a.id) { o.id = a.id; if (SAGOME[a.id]) disegnaArma($('arma').firstElementChild, a.id); $('arma').setAttribute('aria-label', 'Cambia arma: ' + a.nome); this.mostra($('nomearma'), 1500, a.nome); }
+    if (o.id !== a.id) { o.id = a.id; if (SAGOME[a.id]) disegnaArma($('arma').firstElementChild, a.id); $('arma').setAttribute('aria-label', trad('Cambia arma: {nome}', { nome: a.nome })); this.mostra($('nomearma'), 1500, a.nome); }
     if (o.cambia !== !!a.cambia) $('arma').hidden = !(o.cambia = !!a.cambia); const q = Math.round(lim(a.caldo || 0, 0, 1) * 50); if (o.q !== q) { o.q = q; $('spara').style.setProperty('--q', q / 50); } if (o.bloccata !== !!a.bloccata) $('spara').classList.toggle('bloccata', o.bloccata = !!a.bloccata);
   }
   /** Fa vedere una cosa per un po', poi la sfuma */
@@ -189,7 +189,7 @@ export class Comandi {
   /** Una bestia uccisa: n = quante in tutto. Tacche di gesso a gruppi di cinque, la quinta di traverso; si vedono gli ultimi tre gruppi */
   tacca(n) {
     if (!(n > 0)) return; n = Math.floor(n); const e = this.$('tacche'), m = (n - 1) % 15 + 1, r = casuale(907 + n - m), G = Math.ceil(m / 5); let s = ''; for (let i = 0; i < m; i++) { const g = Math.floor(i / 5) * 48 + 7, k = i % 5, j = () => (r() - .5) * 3, x = g + k * 8.5, d = k < 4 ? `M${(x + j()).toFixed(1)} ${(5 + j()).toFixed(1)}Q${(x + j()).toFixed(1)} 17 ${(x + j()).toFixed(1)} ${(29 + j()).toFixed(1)}` : `M${g - 5} ${(25 + j()).toFixed(1)}Q${g + 13} ${(17 + j()).toFixed(1)} ${g + 31} ${(8 + j()).toFixed(1)}`, c = i === m - 1 ? ' nuova' : ''; s += `<path class="o${c}" d="${d}"/><path class="g${c}" d="${d}"/>`; }
-    e.style.width = G * 48 + 'px'; e.innerHTML = s; e.setAttribute('aria-label', n + (n === 1 ? ' bestia uccisa' : ' bestie uccise')); this.mostra(e, 2000);
+    e.style.width = G * 48 + 'px'; e.innerHTML = s; e.setAttribute('aria-label', trad('Bestie uccise: {n}', { n })); this.mostra(e, 2000);
   }
   pannello() {
     const $ = this.$, i = this.imp, ap = () => { salvaImp(i); this.applica(); this.alCambio(i); }; $('ingranaggio').onclick = e => { if (e.detail) $('ingranaggio').blur(); $('pannello').hidden = !$('pannello').hidden; this.lascia(); this.alPannello && this.alPannello(!$('pannello').hidden); }; $('chiudi').onclick = $('ingranaggio').onclick;

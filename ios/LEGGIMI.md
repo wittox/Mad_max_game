@@ -22,4 +22,5 @@ Serve un Mac con l'account sviluppatore Apple e Xcode, dall'App Store. **Xcode 1
 
 - `Ruggine/Gioco.swift`: la pagina a schermo intero e il ponte col telefono (vibrazione, schermo acceso, salvataggi).
 - `Ruggine/Vibrazione.swift`: il motorino.
+- `Info.plist`: fra l'altro l'elenco delle venti lingue, che l'App Store mostra nella scheda. La lingua si sceglie nel gioco, alla prima apertura; quella del telefono è già evidenziata.
 - L'app non raccoglie nessun dato e non si collega a internet.

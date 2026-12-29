@@ -1,7 +1,7 @@
 // I passi dei livelli con armi e bestie: uccidi, relitti, madre, resisti, tiro. Le bestie le muove mostri/motore.js: qui si decide solo quali arrivano, quando, e che cosa conta.
 // Un'ondata: { t: dopo tanti secondi dall'inizio del passo | k: appena se ne sono contate tante | vicino: [punto, raggio] (la prima condizione vera basta), metti: [gruppo, ...], dillo: avviso di due secondi e mezzo, soffia: quanto resta del fuoco }
 // Un gruppo: { tipo, n, a: punto del mondo | attorno: [min, max] metri da chi gioca, davanti: vero = dove si sta andando, largo: metri dello sciame, op }. sempre: { tipo, vivi, attorno, davanti, ogni, n }: ne arrivano finché ce ne sono meno di vivi
-import { dove, sgombro } from './autista.js';
+import { dove, sgombro } from './autista.js'; import { T } from '../lingua.js';
 const { hypot: ip, sin, cos, atan2, min, max } = Math, lim = (x, a, b) => max(a, min(b, x));
 const viva = b => !b.via && b.stato !== 'muore' && !b.finta;
 
@@ -20,7 +20,7 @@ function metti(P, q) {
 class Ondate {
   constructor(P, L = [], sempre = null) { this.P = P; this.L = L.map(o => ({ ...o, fatta: false, p: o.vicino && dove(P.t, o.vicino[0]) })); this.sempre = sempre; this.t = 0; this.tS = 0; this.testo = null; this.fino = 0; }
   dico(s, n = 2.5) { this.testo = s; this.fino = this.t + n; }
-  get avviso() { return this.t < this.fino ? this.testo : null; }
+  get avviso() { return this.t < this.fino ? T(this.testo) : null; }
   /** k: quante contate. -> quanto resta del fuoco, se è arrivato il vento */
   passo(dt, k) {
     const P = this.P, M = P.mostri; let soffio = null; this.t += dt; if (!M) return soffio;
@@ -42,7 +42,7 @@ export const PASSI = {
   uccidi(P, d) {
     const O = new Ondate(P, d.ondate, d.sempre), C = contatore(P, { tipo: d.bersaglio, come: d.come, vale: d.vale }); let sporca = 0; for (const q of d.gia || []) metti(P, q);
     return { bestie: true, vicina: () => vicina(P, d.bersaglio), punto: () => { const b = vicina(P, d.bersaglio); return b ? [b.x, b.z] : null; }, get conto() { return [min(C.k, d.quanti), d.quanti]; },
-      get avviso() { return O.avviso || (O.t < sporca ? 'Valgono solo investite' : addosso(P) > 1 ? 'Sterza forte e scrollale via' : d.aiuto && C.k < 1 && O.t > 4 ? d.aiuto : null); },
+      get avviso() { return O.avviso || (O.t < sporca ? T('Valgono solo investite') : addosso(P) > 1 ? T('Sterza forte e scrollale via') : d.aiuto && C.k < 1 && O.t > 4 ? T(d.aiuto) : null); },
       passo(dt) { const no = C.no; O.passo(dt, C.passo()); if (d.addosso) frena(P, d.addosso); if (d.arena && P.mostri) for (const b of P.mostri.attivi) if (b.tipo === 'murena') { if (b.stato === 'tuffo' && b._volata) { b._volata = false; P.mostri.stordisci(b, d.arena); } else if (b.stato === 'aria') b._volata = true; b._cool = min(b._cool, 2.2); b._attesa = b.stato === 'sotto' ? (b._attesa || 0) + dt : 0; const dx = P.pos[0] - b.x, dz = P.pos[2] - b.z, e = ip(dx, dz); if (b._attesa > 5 && e > 10 && e < 36 && P.mostri.approdo(b, dx, dz)) { b.stato = 'attacca'; b.t = 0; b._preso = false; b._d = e; P.mostri.ev('attacca', b, null, .9); } } if (C.no > no) sporca = O.t + 2; return C.k >= d.quanti; } };
   },
   /** Relitti a bordo strada: i vivi respirano e si alzano, gli altri sono ferro. Chi è vivo cambia a ogni tentativo, uno per ogni terzo della fila */
@@ -51,15 +51,15 @@ export const PASSI = {
     const L = d.relitti.map((q, i) => { const p = sgombro(P.t, q, 2.4), y = P.t.altezza(p.x, p.z), rotta = p.rot + (i * 2.4 % 1.4) - .7, v = vivi.has(i), o = { x: p.x, z: p.z, v, visto: false }; if (M) o.b = M.crea('paguro', p.x, p.z, { stato: 'finto', rotta, scocca: S[(i * 5 + 1) % 6], seme: (i * .37 + .11) % 1, attore: !v, finta: !v, ...(v && d.salute ? { salute: d.salute } : {}) });
       if (!v) { const s = [-.8, .8].flatMap(x => [0, 1.35].flatMap(h => [-2, 2].map(z => [x, h, z]))); P.muri.push(P.fis.creaFisso([s], p.x, y, p.z, [0, sin(rotta / 2), 0, cos(rotta / 2)])); } return o; });
     return { bestie: true, vicina: () => vicina(P, 'paguro'), relitti: L, get fumo() { const q = this.punto(); return !vicina(P, 'paguro') && !!q && P.lontano(...q) > 30; }, punto: () => { const b = vicina(P, 'paguro'); if (b) return [b.x, b.z]; let m = 1e9, q = null; for (const o of L) if (!o.visto && !(o.v && o.b.stato === 'muore')) { const e = P.lontano(o.x, o.z); if (e < m) { m = e; q = o; } } return q && [q.x, q.z]; }, get conto() { return [C.k, d.quanti]; },
-      get avviso() { return P.tempo < fino ? 'Era solo ferro: +3 s' : O.avviso; },
+      get avviso() { return P.tempo < fino ? T('Era solo ferro: +3 s') : O.avviso; },
       passo(dt) { O.passo(dt, C.passo()); if (d.addosso) frena(P, d.addosso); for (const o of L) { if (!o.b) continue; const b = o.b; if (!o.v) { if (b.stato !== 'finto') { b.stato = 'finto'; b.salute = 1; b.alza = 0; b.sabbia = .75; if (P.tempo > fino) { P.tempo += 3; fino = P.tempo + 2; P.dice('saltata'); } } } else if (b.stato === 'finto') b.alza = .05 + .045 * sin(P.tempo * 2.6 + o.x); if (!o.visto && P.lontano(o.x, o.z) < 15) o.visto = b.stato === 'finto' && !o.v; }
         return C.k >= d.quanti; } };
   },
   /** La Madre, in tre tempi: gira e affonda; chiama le pulci; furiosa. Il danno la ferma tre secondi a bocca aperta dopo ogni affondo */
   madre(P, d) {
     const M = P.mostri, a = dove(P.t, d.dove), b = M && M.crea('madre', a.x, a.z, { rotta: a.rot, _sveglia: true }), O = new Ondate(P); let fase = 1, tP = 0, giu = 0, s0 = 1; const dura = d.dura || 1; if (b) { b._casa = [a.x, a.z]; b._cool = 3; } const pulci = n => metti(P, { tipo: 'pulce', n, attorno: [9, 15], largo: 5 });
-    return { bestie: true, madre: b, vicina: () => b && viva(b) ? b : null, barra: 'La Madre', get salute() { return b ? b.salute : 1; }, get fase() { return fase; }, punto: () => b ? [b.x, b.z] : null, get resta() { return `Le restava il ${Math.ceil(b.salute * 100)}%`; },
-      get avviso() { return O.avviso || (b.stato === 'stordito' && giu < 4 ? 'Adesso! Mira alla gola' : addosso(P) > 1 ? 'Sterza forte e scrollale via' : P.lontano(a.x, a.z) > 380 ? 'Torna nel suo mare' : null); },
+    return { bestie: true, madre: b, vicina: () => b && viva(b) ? b : null, barra: 'La Madre', get salute() { return b ? b.salute : 1; }, get fase() { return fase; }, punto: () => b ? [b.x, b.z] : null, get resta() { return T('Le restava il {n}%', { n: Math.ceil(b.salute * 100) }); },
+      get avviso() { return O.avviso || (b.stato === 'stordito' && giu < 4 ? T('Adesso! Mira alla gola') : addosso(P) > 1 ? T('Sterza forte e scrollale via') : P.lontano(a.x, a.z) > 380 ? T('Torna nel suo mare') : null); },
       passo(dt) {
         if (!b) return false; O.passo(dt, 0); b._sveglia = true; frena(P, 2); if (b.stato === 'stordito' && b.t < dt * 1.5) giu++; if (b.salute > 0 && b.salute < s0) b.salute = s0 - (s0 - b.salute) * dura; const s = s0 = b.salute; if (s <= 0 || b.stato === 'muore') return b.t > 1.2; let n = 0; for (const q of M.attivi) if (q.tipo === 'pulce' && viva(q)) n++;
         if (fase === 1 && s < .67) { fase = 2; tP = 0; O.dico('Chiama le pulci!'); P.dice('ondata'); M.ev('verso', b, null, 1); } if (fase === 2 && s < .34) { fase = 3; tP = 9; O.dico('È furiosa!'); P.dice('ondata'); M.ev('verso', b, null, 1); }
@@ -70,9 +70,9 @@ export const PASSI = {
   resisti(P, d) {
     const p = sgombro(P.t, d.fuoco, 1.2), f = { x: p.x, z: p.z, rot: p.rot, y: P.t.altezza(p.x, p.z), k: d.parte ?? .8, acceso: true, gesto: 'Legna', tappe: [], forza: 1 }, O = new Ondate(P, d.ondate, d.sempre), C = contatore(P, {}); let qui = false, spinge = false, vento = 0; const fuochi = [f];
     f.corpo = P.fis.creaRoccia('bracere', () => { const o = []; for (let i = 0; i < 8; i++) for (const y of [0, .9]) o.push([cos(i * .785) * .3, y, sin(i * .785) * .3]); return o; }, null, f.x, f.y, f.z, [0, 0, 0, 1], 4);
-    return { bestie: true, vicina: () => vicina(P), fuochi, fiamma: f, limite: d.secondi, quota: () => f.y, gesto: 'Legna', get quale() { return 0; }, get vicino() { return qui && f.k < .93 && vento <= 0; }, get quanto() { return f.k; }, get conto() { return [C.k, d.voti[0]]; }, get resta() { return `Mancavano ${Math.ceil(d.secondi - P.tempo)} secondi`; },
+    return { bestie: true, vicina: () => vicina(P), fuochi, fiamma: f, limite: d.secondi, quota: () => f.y, gesto: 'Legna', get quale() { return 0; }, get vicino() { return qui && f.k < .93 && vento <= 0; }, get quanto() { return f.k; }, get conto() { return [C.k, d.voti[0]]; }, get resta() { return T('Mancavano {n} secondi', { n: Math.ceil(d.secondi - P.tempo) }); },
       get fumo() { return P.lontano(f.x, f.z) > 16 || f.k < .3; }, punto: () => { if (P.lontano(f.x, f.z) > 16 || f.k < .3) return [f.x, f.z]; const b = vicina(P); return b ? [b.x, b.z] : null; },
-      get avviso() { return O.avviso || (!f.acceso ? vento > 0 ? 'Troppo vento per accendere' : qui ? P.azione ? null : 'Riaccendi il fuoco' : 'Il fuoco è spento!' : f.k < .4 ? 'Il fuoco cala' : null); },
+      get avviso() { return O.avviso || (!f.acceso ? vento > 0 ? T('Troppo vento per accendere') : qui ? P.azione ? null : T('Riaccendi il fuoco') : T('Il fuoco è spento!') : f.k < .4 ? T('Il fuoco cala') : null); },
       passo(dt) {
         const s = O.passo(dt, C.passo()); if (s !== null) { f.k = min(f.k, s); vento = d.vento || 0; } vento -= dt; qui = P.lontano(f.x, f.z) < 2.1; spinge = qui && P.azione && vento <= 0; f.k = lim(f.k + (spinge ? d.legna || .4 : -1 / d.dura) * dt, 0, 1); const era = f.acceso; f.acceso = f.k > (era ? .16 : .3); if (f.acceso && !era) P.dice('acceso'); if (!f.acceso && era) P.dice('spento'); f.forza = .35 + f.k * .75;
         if (P.tempo < d.secondi) return false; P.voto = C.k >= d.voti[0] ? 3 : C.k >= d.voti[1] ? 2 : 1; return true; } };
@@ -82,7 +82,7 @@ export const PASSI = {
     const L = d.bersagli.map(([metro, lato, alto = .9]) => { const q = P.L[min(P.L.length - 2, metro)], p = sgombro(P.t, [q.x + q.tz * lato, q.z - q.tx * lato], .8), y = P.t.altezza(p.x, p.z), w = .34; P.muri.push(P.fis.creaFisso([[-w, w].flatMap(x => [-w, w].flatMap(z => [-1, alto].map(h => [x, h, z])))], p.x, y, p.z, [0, 0, 0, 1])); const b = P.bidone(p.x, p.z, 30, alto); b.spinto = (D, k) => { P.fis.bi.ActivateBody(b.corpo.GetID()); b.corpo.SetLinearVelocity(new P.fis.J.Vec3(D[0] * k, 1.2 + k * .2, D[2] * k)); }; return { x: p.x, z: p.z, y, alto, rot: atan2(q.tx, q.tz), b, y0: y + alto + .46, giu: false }; }), O = new Ondate(P, d.ondate); let k = 0, t = 0;
     P.avv.bersagli = L.map(o => o.b); const avanti = o => { const R = P.v.R, l = P.lontano(o.x, o.z); return l + ((o.x - P.pos[0]) * R[6] + (o.z - P.pos[2]) * R[8] < -3 ? 250 : 0); };
     const meta = () => { let m = 1e9, r = null; for (const o of L) if (!o.giu) { const q = avanti(o); if (q < m) { m = q; r = o; } } return r && [r.x, r.z]; };
-    return { bestie: false, trespoli: L, punto: meta, get fumo() { const q = meta(); return !!q && P.lontano(...q) > 55; }, vicina: () => vicina(P), get conto() { return [min(k, d.quanti), d.quanti]; }, get avviso() { return O.avviso || (k < 1 && O.t > 5 && O.t < 12 ? 'Tieni premuto Spara' : null); },
+    return { bestie: false, trespoli: L, punto: meta, get fumo() { const q = meta(); return !!q && P.lontano(...q) > 55; }, vicina: () => vicina(P), get conto() { return [min(k, d.quanti), d.quanti]; }, get avviso() { return O.avviso || (k < 1 && O.t > 5 && O.t < 12 ? T('Tieni premuto Spara') : null); },
       passo(dt) { O.passo(dt, k); if (d.addosso) frena(P, d.addosso); if (t++ % 6) return false; for (const o of L) if (!o.giu) { const c = o.b.corpo.GetPosition(), q = o.b.corpo.GetRotation(); if (c.GetY() < o.y0 - .3 || ip(c.GetX() - o.x, c.GetZ() - o.z) > .55 || 1 - 2 * (q.GetX() ** 2 + q.GetZ() ** 2) < .6) { o.giu = o.b.giu = true; k++; P.dice('giu'); } } return k >= d.quanti; } };
   },
 };

@@ -51,9 +51,11 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
         }
         let dati = (try? JSONSerialization.data(withJSONObject: salvati)) ?? Data("{}".utf8)
         let json = String(decoding: dati, as: UTF8.self)
+        // la scelta della lingua, alla prima apertura, parte da quella del telefono
+        let lingue = String(decoding: (try? JSONSerialization.data(withJSONObject: Locale.preferredLanguages)) ?? Data("[]".utf8), as: UTF8.self)
         return """
         (() => {
-          window.__app = 'ios';
+          window.__app = 'ios'; window.__lingue_telefono = \(lingue);
           const manda = m => window.webkit.messageHandlers.app.postMessage(m), S = \(json);
           try {
             for (const k in S) if (localStorage.getItem(k) === null) localStorage.setItem(k, S[k]);

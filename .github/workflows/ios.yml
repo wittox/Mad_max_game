@@ -30,12 +30,19 @@ jobs:
       - name: Prova nel simulatore
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; L=[(k,x) for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']]; print(L[-1][1]['udid']); print(L[-1][0], L[-1][1]['name'], file=sys.stderr)")
+          APP=com.wittox.ruggine; mkdir -p /tmp/foto
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
           xcrun simctl install "$ID" /tmp/ds/Build/Products/Debug-iphonesimulator/Ruggine.app
-          xcrun simctl launch "$ID" com.wittox.ruggine
-          mkdir -p /tmp/foto; for s in 20 45 75 110; do sleep $(( s == 20 ? 20 : 30 )); xcrun simctl io "$ID" screenshot "/tmp/foto/$s.png" || true; done
-          xcrun simctl spawn "$ID" log show --last 4m --predicate 'process == "Ruggine" OR process CONTAINS "WebContent"' --style compact 2>/dev/null | grep -iE "error|fail|crash|terminat" | head -40 > /tmp/foto/log.txt || true
+          # una foto, e la sua copia piccola nel registro: così si vede senza scaricare niente
+          foto() { xcrun simctl io "$ID" screenshot "/tmp/foto/$1.png" >/dev/null 2>&1 || return 0; sips -Z 640 -s format jpeg -s formatOptions 50 "/tmp/foto/$1.png" --out "/tmp/foto/$1.jpg" >/dev/null; echo "FOTO $1"; base64 -i "/tmp/foto/$1.jpg" | fold -w 3000; echo "FINE $1"; }
+          # la prima volta: la scelta della lingua
+          xcrun simctl launch "$ID" $APP; sleep 25; foto lingua; xcrun simctl terminate "$ID" $APP
+          # lingua già scelta: la storia parte da sola
+          xcrun simctl spawn "$ID" defaults write $APP ruggine.lingua -string de; xcrun simctl launch "$ID" $APP; sleep 50; foto storia1; sleep 25; foto storia2; xcrun simctl terminate "$ID" $APP
+          # storia già vista: la schermata iniziale
+          xcrun simctl spawn "$ID" defaults write $APP ruggine.garage -string '{"storia":true}'; xcrun simctl spawn "$ID" defaults write $APP ruggine.lingua -string ja; xcrun simctl launch "$ID" $APP; sleep 45; foto titolo
           xcrun simctl spawn "$ID" launchctl list | grep -i ruggine || echo "l'app non è più aperta"
+          xcrun simctl spawn "$ID" log show --last 6m --predicate 'process == "Ruggine" OR process CONTAINS "WebContent"' --style compact 2>/dev/null | grep -iE "error|fail|crash|terminat" | cut -c1-240 | head -30 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
