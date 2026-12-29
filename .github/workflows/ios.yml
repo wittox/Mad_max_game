@@ -37,11 +37,9 @@ jobs:
           # ogni volta da un'app appena installata: la pagina tiene i suoi salvataggi, che vincono su quelli scritti da fuori
           APPDIR=/tmp/ds/Build/Products/Debug-iphonesimulator/Ruggine.app; nuova() { xcrun simctl terminate "$ID" $APP || true; xcrun simctl uninstall "$ID" $APP; xcrun simctl install "$ID" $APPDIR; }; scrivi() { xcrun simctl spawn "$ID" defaults write $APP "$1" -string "$2"; }
           # la prima volta: la scelta della lingua. Il simulatore disegna senza scheda grafica: ci vuole pazienza
-          xcrun simctl launch "$ID" $APP; sleep 60; foto lingua1; sleep 40; foto lingua2; nuova
-          # lingua già scelta: la storia parte da sola
-          scrivi ruggine.lingua de; xcrun simctl launch "$ID" $APP; for k in 1 2 3 4 5; do sleep 80; foto storia$k; done; nuova
-          # storia già vista: la schermata iniziale
-          scrivi ruggine.lingua ja; scrivi ruggine.garage '{"storia":true}'; xcrun simctl launch "$ID" $APP; sleep 160; foto titolo
+          xcrun simctl launch "$ID" $APP; sleep 60; foto lingua; nuova
+          # lingua già scelta e qualità Bassa: la storia parte da sola. Il caricamento, dove tocca alla scheda grafica, qui dura minuti
+          scrivi ruggine.lingua de; scrivi ruggine.impostazioni '{"qualita":0,"ora":0}'; xcrun simctl launch "$ID" $APP; for k in 1 2 3 4 5 6 7 8 9; do sleep 110; foto storia$k; done
           xcrun simctl spawn "$ID" launchctl list | grep -i ruggine || echo "l'app non è più aperta"
           xcrun simctl spawn "$ID" log show --last 6m --predicate 'process == "Ruggine" OR process CONTAINS "WebContent"' --style compact 2>/dev/null | grep -iE "error|fail|crash|terminat" | cut -c1-240 | head -30 || true
       - uses: actions/upload-artifact@v4

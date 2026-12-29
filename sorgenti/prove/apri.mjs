@@ -4,9 +4,9 @@ import { createRequire } from 'module'; import { createServer } from 'http'; imp
 const { chromium } = createRequire(import.meta.url)('playwright'), FILE = process.env.PAGINA || new URL('../../index.html', import.meta.url); // PAGINA: un'altra versione del gioco, per i confronti
 let sito; const pagina = () => sito ||= new Promise(r => { const h = readFileSync(FILE), s = createServer((q, a) => { if (q.url !== '/') { a.statusCode = 404; return a.end(); } a.setHeader('content-type', 'text/html; charset=utf-8'); a.end(h); }); s.listen(0, '127.0.0.1', () => { s.unref(); r(`http://127.0.0.1:${s.address().port}/`); }); });
 
-export async function apri(nome, larg, alt, { tocco = false, qualita = 0, prima, attendi = '#avvio.pronto', locale = 'it-IT' } = {}) {
+export async function apri(nome, larg, alt, { tocco = false, qualita = 0, prima, attendi = '#avvio.pronto', locale = 'it-IT', scala = 1 } = {}) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const x = await b.newContext({ viewport: { width: larg, height: alt }, deviceScaleFactor: 1, isMobile: tocco, hasTouch: tocco, locale }), p = await x.newPage(), err = [], rete = []; let ko = 0;
+  const x = await b.newContext({ viewport: { width: larg, height: alt }, deviceScaleFactor: scala, isMobile: tocco, hasTouch: tocco, locale }), p = await x.newPage(), err = [], rete = []; let ko = 0;
   p.on('pageerror', e => err.push(e.message)); p.on('console', m => m.type() === 'error' && err.push(m.text().slice(0, 500))); const PAGINA = await pagina(); p.on('request', r => /^https?:/.test(r.url()) && r.url() !== PAGINA && !r.url().endsWith('/favicon.ico') && rete.push(r.url()));
   await p.addInitScript(q => { window.__fermaScala = true; if (!localStorage.getItem('ruggine.impostazioni')) localStorage.setItem('ruggine.impostazioni', JSON.stringify({ qualita: q, ora: 0 })); }, qualita);
   if (prima) await p.addInitScript(prima); await p.goto(PAGINA, attendi === '#avvio.pronto' ? {} : { waitUntil: 'commit' }); await p.waitForSelector(attendi, { timeout: 90000 });
