@@ -9,9 +9,8 @@ permissions:
   contents: read
 jobs:
   compila:
-    strategy: { fail-fast: false, matrix: { mac: [macos-latest, macos-15-intel] } } # due tipi di Mac: spesso uno dei due è occupato
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 30
+    runs-on: macos-15-intel # gli altri Mac gratuiti sono quasi sempre occupati
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Che cosa c'è su questo Mac
@@ -35,17 +34,19 @@ jobs:
           xcrun simctl install "$ID" /tmp/ds/Build/Products/Debug-iphonesimulator/Ruggine.app
           # una foto, e la sua copia piccola nel registro: così si vede senza scaricare niente
           foto() { xcrun simctl io "$ID" screenshot "/tmp/foto/$1.png" >/dev/null 2>&1 || return 0; sips -Z 640 -s format jpeg -s formatOptions 50 "/tmp/foto/$1.png" --out "/tmp/foto/$1.jpg" >/dev/null; echo "FOTO $1"; base64 -i "/tmp/foto/$1.jpg" | fold -w 3000; echo "FINE $1"; }
-          # la prima volta: la scelta della lingua
-          xcrun simctl launch "$ID" $APP; sleep 25; foto lingua; xcrun simctl terminate "$ID" $APP
+          # ogni volta da un'app appena installata: la pagina tiene i suoi salvataggi, che vincono su quelli scritti da fuori
+          APPDIR=/tmp/ds/Build/Products/Debug-iphonesimulator/Ruggine.app; nuova() { xcrun simctl terminate "$ID" $APP || true; xcrun simctl uninstall "$ID" $APP; xcrun simctl install "$ID" $APPDIR; }; scrivi() { xcrun simctl spawn "$ID" defaults write $APP "$1" -string "$2"; }
+          # la prima volta: la scelta della lingua. Il simulatore disegna senza scheda grafica: ci vuole pazienza
+          xcrun simctl launch "$ID" $APP; sleep 60; foto lingua1; sleep 40; foto lingua2; nuova
           # lingua già scelta: la storia parte da sola
-          xcrun simctl spawn "$ID" defaults write $APP ruggine.lingua -string de; xcrun simctl launch "$ID" $APP; sleep 50; foto storia1; sleep 25; foto storia2; xcrun simctl terminate "$ID" $APP
+          scrivi ruggine.lingua de; xcrun simctl launch "$ID" $APP; for k in 1 2 3 4 5; do sleep 80; foto storia$k; done; nuova
           # storia già vista: la schermata iniziale
-          xcrun simctl spawn "$ID" defaults write $APP ruggine.garage -string '{"storia":true}'; xcrun simctl spawn "$ID" defaults write $APP ruggine.lingua -string ja; xcrun simctl launch "$ID" $APP; sleep 45; foto titolo
+          scrivi ruggine.lingua ja; scrivi ruggine.garage '{"storia":true}'; xcrun simctl launch "$ID" $APP; sleep 160; foto titolo
           xcrun simctl spawn "$ID" launchctl list | grep -i ruggine || echo "l'app non è più aperta"
           xcrun simctl spawn "$ID" log show --last 6m --predicate 'process == "Ruggine" OR process CONTAINS "WebContent"' --style compact 2>/dev/null | grep -iE "error|fail|crash|terminat" | cut -c1-240 | head -30 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: foto-${{ matrix.mac }}
+          name: foto
           path: /tmp/foto
           if-no-files-found: ignore
