@@ -126,8 +126,15 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
 
     // MARK: niente esce dal gioco, e se iOS chiude la pagina per fare spazio la si riapre
     func webView(_ webView: WKWebView, decidePolicyFor azione: WKNavigationAction) async -> WKNavigationActionPolicy {
-        let schema = azione.request.url?.scheme
-        return schema == Ponte.schema || schema == "about" ? .allow : .cancel
+        guard let indirizzo = azione.request.url else { return .cancel }
+        if indirizzo.scheme == Ponte.schema || indirizzo.scheme == "about" { return .allow }
+        // un link toccato (c'è solo l'informativa sulla privacy) si apre in Safari, non al posto del gioco
+        if azione.navigationType == .linkActivated, indirizzo.scheme == "https" { _ = await UIApplication.shared.open(indirizzo) }
+        return .cancel
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        UIApplication.shared.isIdleTimerDisabled = false   // una pagina nuova non sa niente di quella di prima: lo schermo torna a spegnersi da solo finché non si gioca
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

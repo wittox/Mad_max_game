@@ -10,7 +10,7 @@ permissions:
 jobs:
   compila:
     runs-on: macos-15-intel # gli altri Mac gratuiti sono quasi sempre occupati
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Che cosa c'è su questo Mac
@@ -30,18 +30,22 @@ jobs:
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; L=[(k,x) for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']]; print(L[-1][1]['udid']); print(L[-1][0], L[-1][1]['name'], file=sys.stderr)")
           APP=com.wittox.ruggine; mkdir -p /tmp/foto
+          # il simulatore a volte si pianta: ogni comando ha un tempo massimo, così il registro arriva sempre
+          entro() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
           xcrun simctl install "$ID" /tmp/ds/Build/Products/Debug-iphonesimulator/Ruggine.app
           # una foto, e la sua copia piccola nel registro: così si vede senza scaricare niente
-          foto() { xcrun simctl io "$ID" screenshot "/tmp/foto/$1.png" >/dev/null 2>&1 || return 0; sips -Z 640 -s format jpeg -s formatOptions 50 "/tmp/foto/$1.png" --out "/tmp/foto/$1.jpg" >/dev/null; echo "FOTO $1"; base64 -i "/tmp/foto/$1.jpg" | fold -w 3000; echo "FINE $1"; }
+          foto() { entro 90 xcrun simctl io "$ID" screenshot "/tmp/foto/$1.png" >/dev/null 2>&1 || return 0; sips -Z 640 -s format jpeg -s formatOptions 50 "/tmp/foto/$1.png" --out "/tmp/foto/$1.jpg" >/dev/null; echo "FOTO $1"; base64 -i "/tmp/foto/$1.jpg" | fold -w 3000; echo "FINE $1"; }
           # ogni volta da un'app appena installata: la pagina tiene i suoi salvataggi, che vincono su quelli scritti da fuori
           APPDIR=/tmp/ds/Build/Products/Debug-iphonesimulator/Ruggine.app; nuova() { xcrun simctl terminate "$ID" $APP || true; xcrun simctl uninstall "$ID" $APP; xcrun simctl install "$ID" $APPDIR; }; scrivi() { xcrun simctl spawn "$ID" defaults write $APP "$1" -string "$2"; }
+          # il diario scorre da solo mentre la prova va avanti
+          (xcrun simctl spawn "$ID" log stream --predicate 'process == "Ruggine" AND eventMessage BEGINSWITH "Ruggine:"' --style compact 2>/dev/null | sed -l 's/^.*Ruggine: /DIARIO /' | cut -c1-300) & DIARIO=$!
           # la prima volta: la scelta della lingua. Il simulatore disegna senza scheda grafica: ci vuole pazienza
-          xcrun simctl launch "$ID" $APP; sleep 60; foto lingua; nuova
+          xcrun simctl launch "$ID" $APP; sleep 50; foto lingua; nuova
           # lingua già scelta e qualità Bassa: la storia parte da sola. Il caricamento, dove tocca alla scheda grafica, qui dura minuti
-          scrivi ruggine.lingua de; scrivi ruggine.impostazioni '{"qualita":0,"ora":0}'; xcrun simctl launch "$ID" $APP; for k in 1 2 3 4 5 6 7 8 9; do sleep 110; foto storia$k; done
-          xcrun simctl spawn "$ID" launchctl list | grep -i ruggine || echo "l'app non è più aperta"
-          xcrun simctl spawn "$ID" log show --last 25m --predicate 'process == "Ruggine" AND eventMessage BEGINSWITH "Ruggine:"' --style compact 2>/dev/null | sed 's/^.*Ruggine: /DIARIO /' | cut -c1-300 | tail -400 || true
+          scrivi ruggine.lingua de; scrivi ruggine.impostazioni '{"qualita":0,"ora":0}'; xcrun simctl launch "$ID" $APP; INIZIO=$SECONDS; for k in 1 2 3 4 5 6 7 8; do sleep 100; echo "DIARIO --- foto $k, $((SECONDS - INIZIO)) s dopo l'apertura"; foto storia$k; [ $((SECONDS - INIZIO)) -gt 1300 ] && break; done
+          entro 60 xcrun simctl spawn "$ID" launchctl list | grep -i ruggine || echo "l'app non è più aperta"
+          pkill -f 'log stream --predicate' || true; kill $DIARIO 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

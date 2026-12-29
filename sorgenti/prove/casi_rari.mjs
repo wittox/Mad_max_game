@@ -1,5 +1,5 @@
-// Le cose che capitano di rado: memoria rovinata, niente audio, schermo intero perso, scheda grafica tolta dal telefono (mentre si gioca e mentre si carica), suoni con le impostazioni aperte, auto rimessa in strada.
-// node prove/casi_rari.mjs <cartella> [memoria] [intero] [grafica] [carica] [sempre] [storia] [suono]
+// Le cose che capitano di rado: memoria rovinata, niente audio, schermo intero perso, scheda grafica tolta dal telefono (mentre si gioca, si carica o si guarda la storia), schermo che si deve spegnere da solo, suoni con le impostazioni aperte, auto rimessa in strada.
+// node prove/casi_rari.mjs <cartella> [memoria] [intero] [grafica] [carica] [sempre] [storia] [filmato] [mouse] [veglia] [suono]
 import { apri, parti } from './apri.mjs'; const [out, ...scelte] = process.argv.slice(2);
 
 async function memoria() { // impostazioni salvate senza senso e browser senza audio né rettangoli arrotondati: si gioca lo stesso
@@ -37,13 +37,31 @@ async function carica() { // si passa a un'altra app durante il caricamento e la
 }
 
 async function sempre() { // se sparisce ogni volta non si gira in tondo: due tentativi, poi un avviso da toccare
-  const g = await apri('grafica sempre persa', 480, 270, { qualita: 2, prima: rompi(99, 'barra() > .3'), attendi: '#errore:not([hidden])' }), { p, w, ok } = g, a = await conto(p); ok('due tentativi e poi avvisa', a.aperture === 3, JSON.stringify(a) + ' ' + await p.textContent('#errore'));
-  await p.screenshot({ path: out + '/avviso_grafica.png' }); await w(3000); ok('e sta fermo', (await conto(p)).aperture === 3 && await p.isVisible('#errore')); await p.evaluate(() => localStorage.setItem('prova.volte', 0)); await p.click('#errore'); await p.waitForFunction(() => window.__gioco, null, { timeout: 60000 }); ok('toccando l\'avviso riparte, in qualità Bassa ma senza cambiare la scelta salvata', (await conto(p)).aperture === 4 && !(await p.isVisible('#errore')) && await p.evaluate(() => document.querySelector('[data-q][aria-pressed=true]').dataset.q) === '0' && (await conto(p)).qualita === 2); return g.fine();
+  const g = await apri('grafica sempre persa', 480, 270, { prima: `if (!localStorage.getItem('prova.aperture')) localStorage.setItem('ruggine.impostazioni', '{"qualita":2,"ora":2,"poi":0}');` + rompi(99, 'barra() > .3'), attendi: '#errore:not([hidden])' }), { p, w, ok } = g, a = await conto(p); ok('due tentativi e poi avvisa', a.aperture === 3, JSON.stringify(a) + ' ' + await p.textContent('#errore'));
+  await p.screenshot({ path: out + '/avviso_grafica.png' }); await w(3000); ok('e sta fermo', (await conto(p)).aperture === 3 && await p.isVisible('#errore')); await p.evaluate(() => localStorage.setItem('prova.volte', 0)); await p.click('#errore'); await p.waitForFunction(() => window.__gioco, null, { timeout: 60000 }); ok('toccando l\'avviso riparte, in qualità Bassa ma senza cambiare la scelta salvata', (await conto(p)).aperture === 4 && !(await p.isVisible('#errore')) && await p.evaluate(() => document.querySelector('[data-q][aria-pressed=true]').dataset.q) === '0' && (await conto(p)).qualita === 2);
+  await p.keyboard.press('Enter'); await w(900); const i = await g.imp(); ok('giocando resta salvata la qualità scelta, e la prossima volta sarà notte', i.qualita === 2 && i.poi === 1 && i.scelta === undefined, JSON.stringify(i)); return g.fine();
 }
 
 async function storia() { // sparisce mentre si prepara il filmato della prima volta, e torna subito: il gioco riparte e la storia si vede lo stesso
-  const g = await apri('grafica persa prima della storia', 480, 270, { prima: "window.__filmato = true; window.__app = 'prova'; " + rompi(1, 'window.__gioco && __gioco.film.coda', 'setTimeout(() => e.restoreContext(), 300);'), attendi: '#avvio' }), { p, ok } = g; await p.waitForFunction(() => window.__gioco && __gioco.film.attivo && __gioco.film.t > .5, null, { timeout: 100000 }).catch(() => {});
+  const g = await apri('grafica persa prima della storia', 480, 270, { prima: "window.__filmato = true; window.__app = 'prova'; " + rompi(1, 'window.__gioco && __gioco.film.pronta', 'setTimeout(() => e.restoreContext(), 300);'), attendi: '#avvio' }), { p, ok } = g; await p.waitForFunction(() => window.__gioco && __gioco.film.attivo && __gioco.film.t > .5, null, { timeout: 100000 }).catch(() => {});
   const a = await conto(p); ok('la storia parte da sola', a.aperture === 2 && await p.evaluate(() => __gioco.film.attivo && !__gioco.film.rotto), JSON.stringify(a)); return g.fine();
+}
+
+async function filmato() { // sparisce durante la storia e non torna: l'avviso sta sopra il filmato e si può toccare
+  const g = await apri('grafica persa durante la storia', 844, 390, { tocco: true, prima: "window.__filmato = true; window.__app = 'prova'; " + rompi(1, 'window.__gioco && __gioco.film.attivo && __gioco.film.t > 1'), attendi: '#avvio' }), { p, w, ok } = g; await p.waitForSelector('#errore:not([hidden])', { timeout: 100000 });
+  const v = await p.evaluate(() => { const r = document.getElementById('errore').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { sopra: e && e.id, film: __gioco.film.attivo }; }); ok("l'avviso è sopra il filmato", v.sopra === 'errore' && v.film, JSON.stringify(v)); await p.tap('#errore'); await p.waitForFunction(() => +localStorage.getItem('prova.aperture') === 2, null, { timeout: 15000 }).catch(() => {}); await w(300); ok('e toccandolo si riparte', (await conto(p)).aperture === 2); return g.fine();
+}
+
+async function mouse() { // sul PC, a piedi, il gioco tiene il mouse: l'avviso si deve poter cliccare lo stesso
+  const g = await apri('grafica persa a piedi', 800, 450), { p, w, ok } = g; await g.disegna(false); await p.keyboard.press('Enter'); await w(1200); await p.keyboard.press('KeyE'); await p.waitForFunction(() => __gioco.aPiedi, null, { timeout: 9000 }); await p.mouse.click(400, 200); await w(400); const preso = await p.evaluate(() => !!document.pointerLockElement);
+  await p.evaluate(() => { window.__vecchia = true; __gioco.ren.getContext().getExtension('WEBGL_lose_context').loseContext(); }); await p.waitForSelector('#errore:not([hidden])', { timeout: 9000 }); await w(200); ok('il mouse torna libero', preso && !(await p.evaluate(() => !!document.pointerLockElement)), 'prima era preso: ' + preso); await p.click('#errore'); await p.waitForFunction(() => !window.__vecchia, null, { timeout: 9000 }).catch(() => {}); ok('il clic fa ripartire', !(await p.evaluate(() => window.__vecchia))); return g.fine();
+}
+
+async function veglia() { // due minuti senza toccare niente e lo schermo si può spegnere: sul titolo, guidando, e con le impostazioni aperte. L'orologio dei fotogrammi va dodici volte più in fretta
+  const g = await apri('schermo acceso', 480, 270, { prima: () => { let su = false; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { su = true; const e = new EventTarget(); e.release = async () => { su = false; e.dispatchEvent(new Event('release')); }; return e; } } }); window.__acceso = () => su; const r = requestAnimationFrame.bind(window); let u = null, t = 0; window.__s = () => t / 1000; window.requestAnimationFrame = f => r(q => { if (u === null) u = q; if (q !== u) { t += Math.min(240, (q - u) * 12); u = q; } f(t); }); } });
+  const { p, w, ok } = g, passa = async (s, ms = 40000) => { const da = await p.evaluate(() => __s()), t = Date.now(); while (await p.evaluate(() => __s()) < da + s && Date.now() - t < ms) await w(150); }, acceso = () => p.evaluate(() => __acceso()); await g.disegna(false);
+  ok('sul titolo non serve', !(await acceso())); await p.keyboard.press('Enter'); await w(700); await p.keyboard.down('ArrowUp'); await passa(6); await p.keyboard.up('ArrowUp'); ok('guidando resta acceso', await acceso()); await p.click('#ingranaggio'); await passa(140); ok('con le impostazioni aperte, dopo due minuti si può spegnere', !(await acceso()));
+  await p.click('#chiudi'); await p.keyboard.down('ArrowUp'); await passa(4); await p.keyboard.up('ArrowUp'); ok('appena si riparte torna acceso', await acceso()); return g.fine();
 }
 
 async function suono() {
@@ -57,4 +75,4 @@ async function suono() {
   ok("fuori dalla mappa: rimessa in strada, telecamera subito dietro l'auto", r.ok && r.d < 9, JSON.stringify(r, (k, x) => typeof x === 'number' ? +x.toFixed(2) : x)); return g.fine();
 }
 
-await parti({ memoria, intero, grafica, carica, sempre, storia, suono }, scelte);
+await parti({ memoria, intero, grafica, carica, sempre, storia, filmato, mouse, veglia, suono }, scelte);

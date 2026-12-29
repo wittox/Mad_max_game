@@ -36,15 +36,15 @@ const QUAL = [ // Bassa, Media, Alta
 // Mentre si carica non c'è ancora niente da salvare: si ricomincia da capo da soli. Due volte, la seconda in qualità Bassa; poi resta l'avviso, che si tocca per riprovare
 let persa = false, tolta = false, daCapo = false, morto = false; const attesa = ms => new Promise(r => setTimeout(r, ms));
 const volte = () => { try { return +sessionStorage.getItem('ruggine.dacapo') || 0; } catch { return 9; } }; // senza memoria non si può contare: allora si avvisa e basta
-const avvisa = () => { const m = $('errore'); scrivi(m, 'La grafica si è fermata. Tocca qui per ripartire.'); m.onclick = () => location.reload(); m.style.cursor = 'pointer'; m.hidden = false; };
+const avvisa = () => { const m = $('errore'); if (document.pointerLockElement) document.exitPointerLock(); /* a piedi il gioco tiene il mouse */ scrivi(m, 'La grafica si è fermata. Tocca qui per ripartire.'); m.onclick = () => location.reload(); m.style.cursor = 'pointer'; m.hidden = false; };
 const rifai = () => {
   if (daCapo) return; const n = volte(); if (n > 1) return avvisa(); daCapo = true;
-  const via = () => { if (document.hidden) return document.addEventListener('visibilitychange', via, { once: true }); try { sessionStorage.setItem('ruggine.dacapo', n + 1); } catch { daCapo = false; return avvisa(); } location.reload(); }; setTimeout(via, 1200);
+  const via = () => { if (document.hidden) return document.addEventListener('visibilitychange', via, { once: true }); try { sessionStorage.setItem('ruggine.dacapo', n + 1); } catch { morto = true; return avvisa(); } location.reload(); }; setTimeout(via, 1200);
 };
 
 async function avvia() {
   misuraPalco(); addEventListener('resize', misuraPalco); // anche la schermata di avvio deve stare in orizzontale
-  const imp = leggiImp(); if (volte() === 2) imp.qualita = 0; const Q0 = QUAL[imp.qualita], garage = new Garage(), def0 = mezzo(garage.ora);
+  const imp = leggiImp(); if (volte() === 2) { imp.scelta = imp.qualita; imp.qualita = 0; } /* solo per questa volta: nella memoria resta quella scelta (salvaImp) */ const Q0 = QUAL[imp.qualita], garage = new Garage(), def0 = mezzo(garage.ora);
   // barra: ogni pezzo dell'avvio ha il suo peso
   const PESI = { terreno: .40, foto: .14, forme: .16, suoni: .06, scena: .24 }, quota = {}, segna = (k, f) => { quota[k] = Math.max(quota[k] || 0, f); let s = 0; for (const q in quota) s += quota[q] * PESI[q]; $('barra').style.transform = `scaleX(${s})`; };
   // i conti lunghi partono subito, su altri processori: mappa, modelli, suoni
@@ -53,7 +53,7 @@ async function avvia() {
   let fatti = 0; for (const p of [pL, pM, pV, pS]) p.then(() => segna('forme', ++fatti / 4), () => {}); await respiro();
 
   const ren = new T.WebGLRenderer({ canvas: $('tela'), antialias: Q0.aa, powerPreference: 'high-performance' });
-  let tPersa, inizio = true; $('tela').addEventListener('webglcontextlost', () => { persa = true; if (inizio || (pausa && film.coda)) { tolta = true; return rifai(); } clearTimeout(tPersa); tPersa = setTimeout(avvisa, 4000); });
+  let tPersa, inizio = true; $('tela').addEventListener('webglcontextlost', () => { persa = true; if (inizio || (pausa && film.pronta && !film.attivo)) { tolta = true; return rifai(); } clearTimeout(tPersa); tPersa = setTimeout(avvisa, 4000); });
   ren.toneMapping = T.ACESFilmicToneMapping; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFShadowMap; ren.info.autoReset = true;
   const scena = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .22, 7000); scena.fog = new T.Fog(0xffffff, 1, 2);
   // texture a strati: colore + altezza, normali. Quattro foto e la crosta di sale
@@ -73,7 +73,7 @@ async function avvia() {
   const rif = [null, null], cielo = creaCielo(tex.cielo), riflesso = () => { const n = U.uNotte.value ? 1 : 0; if (!rif[n]) { const s2 = new T.Scene(), c2 = creaCielo(tex.cielo); c2.material.uniforms.uDisco = { value: 0 }; c2.material.toneMapped = false; s2.add(c2); const pm = new T.PMREMGenerator(ren); rif[n] = pm.fromScene(s2, .02, .1, 100, { size: 128 }); pm.dispose(); c2.geometry.dispose(); c2.material.dispose(); } scena.environment = rif[n].texture; }; // uno di giorno e uno di notte: si calcolano una volta sola
   // giorno e notte: stessa direzione della luce (le ombre lunghe sono già disegnate), al posto del sole una luna piena
   let notte = -1; const ora = n => { if (n === notte) return; notte = U.uNotte.value = U.uTono.value = n; const L = LUCI[n]; sole.color.setRGB(...L.col); sole.intensity = L.forza; scena.environmentIntensity = L.cielo; ren.toneMappingExposure = L.esposizione; if (!n) U.uFaroK.value = 0; riflesso(); };
-  let cambiata = 0; const passaOra = () => { if (mot.attivo) ora(mot.liv.notte ? 1 : 0); else if (imp.ora < 2) ora(imp.ora); else if (U.uTempo.value - cambiata > 300) alterna(); }, alterna = () => { cambiata = U.uTempo.value; ora(1 - notte); imp.poi = 1 - notte; salvaImp(imp); }; ora(imp.ora < 2 ? imp.ora : imp.poi); if (imp.ora > 1) { imp.poi = 1 - notte; salvaImp(imp); } let oraScelta = imp.ora; scena.add(cielo); // "Cambia": subito quando la si sceglie, poi ogni cinque minuti appena lo schermo è scuro (si trova o si cambia mezzo, si scende da un livello), così la luce non salta mai sotto gli occhi
+  let cambiata = 0; const passaOra = () => { if (mot.attivo) ora(mot.liv.notte ? 1 : 0); else if (imp.ora < 2) ora(imp.ora); else if (U.uTempo.value - cambiata > 300) alterna(); }, alterna = () => { cambiata = U.uTempo.value; ora(1 - notte); imp.poi = 1 - notte; salvaImp(imp); }; ora(imp.ora < 2 ? imp.ora : imp.poi); const dopo = 1 - notte; /* la prossima volta l'altra luce: si salva quando si comincia a giocare, un avvio interrotto non conta */ let oraScelta = imp.ora; scena.add(cielo); // "Cambia": subito quando la si sceglie, poi ogni cinque minuti appena lo schermo è scuro (si trova o si cambia mezzo, si scende da un livello), così la luce non salta mai sotto gli occhi
   // il telefono può togliere la scheda grafica alla pagina: quando la ridà il riflesso va rifatto, se non la ridà si avvisa
   $('tela').addEventListener('webglcontextrestored', () => { persa = false; clearTimeout(tPersa); if (!morto) $('errore').hidden = true; for (const k of [0, 1]) if (rif[k]) { rif[k].dispose(); rif[k] = null; } riflesso(); });
 
@@ -117,7 +117,7 @@ async function avvia() {
   const schermo = scelto => { rientro = false; if (!puoIntero || intero() || !(scelto || matchMedia('(pointer: coarse)').matches)) return; const e = document.documentElement; Promise.resolve((e.requestFullscreen || e.webkitRequestFullscreen).call(e)).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); };
   const bIntero = () => { $('intero').hidden = !puoIntero || !!intero(); }; bIntero(); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, bIntero); $('intero').onclick = () => { schermo(true); $('chiudi').click(); };
   // lo schermo resta acceso finché si gioca; dopo due minuti che nessuno tocca niente può spegnersi
-  let veglia = null, quieto = 0; const sveglia = () => { if (veglia || !navigator.wakeLock) return; veglia = {}; navigator.wakeLock.request('screen').then(w => { veglia = w; w.addEventListener('release', () => { veglia = null; }); }).catch(() => {}); }; // se il telefono dice di no non si insiste
+  let veglia = null, quieto = 0, tQuieto = 0; const sveglia = () => { if (veglia || !navigator.wakeLock) return; veglia = {}; navigator.wakeLock.request('screen').then(w => { veglia = w; w.addEventListener('release', () => { veglia = null; }); }).catch(() => {}); }; // se il telefono dice di no non si insiste
   const fps = []; let nq = 0, tq = 0, guardato = false, tiene = false; const fluido = () => { const e = $('fluido'), m = Math.round(fps.reduce((a, b) => a + b, 0) / fps.length); e.hidden = !fps.length; scrivi(e, sc.scala < .99 ? 'Fluidità: {n} fps, nitidezza {m}%' : 'Fluidità: {n} fps', { n: m, m: Math.round(sc.scala * 100) }); }; // media degli ultimi 15 secondi di guida
   cmd.alPannello = a => { menu = a; $('rivedi').hidden = !garage.storia || mot.attivo; if (a) fluido(); else schermo(); }; addEventListener('pointerup', e => { if (rientro && !pausa && !menu && !e.target.closest('button,#pannello,#garage')) schermo(); });
   $('occhio').onclick = e => { if (e.detail) $('occhio').blur(); tel.dentro = !tel.dentro; if (!aPiedi) tel.subito(); }; // senza fuoco, lo spazio non cambia più visuale per sbaglio
@@ -191,14 +191,16 @@ async function avvia() {
     const v = accanto(); if (!mot.attivo && !!v !== !!vicino) document.body.classList.toggle('vicino', !!v); if (v && (!vicino || v.p !== vicino.p)) document.body.dataset.sali = (v.p ? v.p.def : def).moto ? 'moto' : 'auto'; vicino = v;
   };
   // ---- il filmato d'inizio (src/film): finché è acceso conduce lui, e il gioco sta fermo dov'è
-  const film = new Film({ cmd, scena, cam, ren, tex, sq, terreno, posti, suolo, arredo, eff, suono, sole, tel, garage, ombre: OMBRE, vesti, schermo, get daCapo() { return daCapo; }, get notte() { return notte; }, get Q() { return Q; }, get ag() { return ag; }, get pil() { return pil; }, get auto() { return auto; }, get def() { return def; }, get area() { return area; },
+  const film = new Film({ cmd, scena, cam, ren, tex, sq, terreno, posti, suolo, arredo, eff, suono, sole, tel, garage, ombre: OMBRE, vesti, schermo, get daCapo() { return daCapo; }, get persa() { return persa; }, get notte() { return notte; }, get Q() { return Q; }, get ag() { return ag; }, get pil() { return pil; }, get auto() { return auto; }, get def() { return def; }, get area() { return area; },
     ora: n => { if (n === notte) ora(1 - n); ora(n); }, fine: () => { ombre(); tel._n = null; tel.subito(); acc = 0; suono.motore(!aPiedi); ridisegna = true; }, ombreGioco: ombre });
   const quadro = ora => {
     requestAnimationFrame(quadro);
     // sui telefoni a 120 Hz si disegna un quadro sì e uno no: 60 bastano, e la batteria ringrazia. Con un pannello aperto non si muove niente: ne bastano dieci
     if (ora - prima < (menu && !sfuma && !ridisegna ? 90 : DITO ? 10 : 0)) return; ridisegna = false; const vero = Math.min(.25, (ora - prima) / 1000 || .016); prima = ora; if (film.attivo) { sveglia(); return film.quadro(vero); } /* due minuti senza toccare niente: lo schermo non si deve spegnere */ film.scalda(); if (!lingua.scelta) { ridisegna = true; return; } /* dietro la scelta della lingua non si vede niente: disegnare rallenterebbe solo il tocco */ let dt = Math.min(vero, .066); tick++; if (menu || persa) dt = 0;
     if (tick > 20 && !menu && !window.__fermaScala && sc.passo(vero * 1000)) ridim(); // prima del disegno: cambiare misura cancella la tela
-    if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; quieto = cmd.gas || cmd.freno || cmd.sterzo || cmd.tiene || cmd.spara || cmd.mira || auto.kmh > 3 || (aPiedi && (cmd.cammina.x || cmd.cammina.y || cmd.cammina.salta)) ? 0 : quieto + 1; if (quieto < 120) sveglia(); else if (veglia && veglia.release) veglia.release().catch(() => {}); } }
+    if (!menu && !pausa) { nq++; tq += vero; if (tq >= 1) { fps.push(nq / tq); if (fps.length > 15) fps.shift(); nq = tq = 0; } }
+    // due minuti senza toccare niente e lo schermo si può spegnere, anche sul titolo o con un pannello aperto
+    if ((tQuieto += vero) >= 1) { tQuieto = 0; const gioca = !menu && !pausa; quieto = gioca && (cmd.gas || cmd.freno || cmd.sterzo || cmd.tiene || cmd.spara || cmd.mira || auto.kmh > 3 || (aPiedi && (cmd.cammina.x || cmd.cammina.y || cmd.cammina.salta))) ? 0 : quieto + 1; if (quieto >= 120) { if (veglia && veglia.release) veglia.release().catch(() => {}); } else if (gioca) sveglia(); }
     if (sfuma) { sfuma.t += Math.min(vero, .05); if (sfuma.t >= GIU && !sfuma.fatto) { sfuma.fatto = true; sfuma.fai(); passaOra(); acc = 0; } const o = sfuma.t < GIU ? sfuma.t / GIU : 1 - (sfuma.t - GIU) / SU; $('velo').style.opacity = Math.max(0, o); if (o <= 0) sfuma = null; }
     fisica.urti.length = 0; let ruv = 0;
     if (dt) { cmd.aggiorna(dt); acc += dt; let n = 0; while (acc >= PASSO && n < 10) { if (pausa) { cmd.gas = cmd.sterzo = 0; cmd.freno = 0; } passo(); acc -= PASSO; n++; for (const o of auto.ruote) if (o.aTerra) ruv = Math.max(ruv, Math.abs(o.velCompr)); } if (n === 10) acc = 0; }
@@ -228,7 +230,7 @@ async function avvia() {
   if (!DITO) scrivi($('sali').lastElementChild, 'Sali', null, ' (E)');
   // i consigli della prima volta: corti, uno alla volta. Se c'è già una scritta, un pannello o un livello si aspetta; se non servono più non si dicono
   const consiglia = (fra, serve, dici) => { const via = () => { if (!serve()) return; if (menu || sfuma || mot.attivo || caccia.scontro > 0 || $('titolo').getAnimations().length) setTimeout(via, 1200); else dici(); }; setTimeout(via, fra); };
-  const parti = () => { if (!pausa) return; pausa = false; try { sessionStorage.removeItem('ruggine.dacapo'); } catch { /* non c'era */ } suono.attiva(); $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 700); document.body.classList.add('gioca'); schermo(); setTimeout(() => caccia.carica(), 500);
+  const parti = () => { if (!pausa) return; pausa = false; try { sessionStorage.removeItem('ruggine.dacapo'); } catch { /* non c'era */ } if (imp.ora > 1) { imp.poi = dopo; salvaImp(imp); } suono.attiva(); $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 700); document.body.classList.add('gioca'); schermo(); setTimeout(() => caccia.carica(), 500);
     const solo = () => garage.trovati.size === 1 && MEZZI.length > 1; consiglia(900, solo, () => scritta(trad('Segui il fumo rosso'), trad(DITO ? 'Frecce per sterzare, pedale a destra per andare' : 'Guidi con le frecce o con WASD'), 5200));
     consiglia(solo() ? 9000 : 1500, () => !guardato && !garage.visto && !aPiedi, () => { garage.visto = true; garage.salva(); scritta(trad('Guardati intorno'), trad(DITO ? 'Trascina il dito dove non ci sono comandi' : 'Trascina con il mouse'), 5200); });
     consiglia(garage.visto ? 6000 : 19000, () => !garage.sceso && !aPiedi, () => scritta(trad('Puoi scendere'), trad(DITO ? 'Tocca l\'omino in alto' : 'Premi E'), 5200)); };
@@ -239,6 +241,6 @@ async function avvia() {
   inizio = false; window.__gioco = { film, ora, caccia, livelli: mot, schermo: mot.schermo, segni, get aPiedi() { return aPiedi; }, get vicino() { return vicino; }, piedi, get pil() { return pil; }, azione, get auto() { return auto; }, get ag() { return ag; }, get def() { return def; }, fisica, terreno, cam, tel, ren, cmd, eff, scena, suono, posti, garage, scegli, monta: (id, x, z, r) => monta(mezzo(id), x, z, r), stato: () => ({ mezzo: def.id, kmh: auto.kmh, pos: [...auto.pos], giri: auto.giri, marcia: auto.marcia, gas: cmd.gas, freno: cmd.freno, sterzo: cmd.sterzo, ms: sc.media, scala: sc.scala, tri: ren.info.render.triangles, draw: ren.info.render.calls, part: eff.p.vivi.length }) };
 }
 avvia().catch(e => {
-  morto = true; const c = $('tela').getContext('webgl2'); if (tolta || (c ? c.isContextLost() : volte())) { console.warn('avvio interrotto:', e); return rifai(); }
+  morto = true; const c = $('tela').getContext('webgl2'); if (tolta || (c ? c.isContextLost() : [1, 2].includes(volte()))) { console.warn('avvio interrotto:', e); return rifai(); }
   console.error(e); const m = $('errore'); m.hidden = false; scrivi(m, /webgl/i.test(String(e)) ? 'Questo browser non riesce a mostrare la grafica 3D (WebGL 2). Prova con Chrome aggiornato.' : 'Il gioco non è partito: {e}', { e: e && e.message || e });
 });
