@@ -51,6 +51,11 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
         }
         let dati = (try? JSONSerialization.data(withJSONObject: salvati)) ?? Data("{}".utf8)
         let json = String(decoding: dati, as: UTF8.self)
+        #if DEBUG
+        let diario = Ponte.diario
+        #else
+        let diario = ""
+        #endif
         // la scelta della lingua, alla prima apertura, parte da quella del telefono
         let lingue = String(decoding: (try? JSONSerialization.data(withJSONObject: Locale.preferredLanguages)) ?? Data("[]".utf8), as: UTF8.self)
         return """
@@ -68,6 +73,7 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
             manda({ cosa: 'veglia', si: true }); const e = new EventTarget();
             e.release = async () => { manda({ cosa: 'veglia', si: false }); e.dispatchEvent(new Event('release')); }; return e; } } });
         })();
+        \(diario)
         """
     }
 
@@ -81,10 +87,28 @@ final class Ponte: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
             if let chiave = m["k"] as? String, chiave.hasPrefix("ruggine."), let valore = m["v"] as? String { UserDefaults.standard.set(valore, forKey: chiave) }
         case "veglia":
             UIApplication.shared.isIdleTimerDisabled = (m["si"] as? Bool) ?? false
+        #if DEBUG
+        case "diario":   // nella console di Xcode: come va l'avvio, errori della pagina, quanto ci mette la scheda grafica
+            NSLog("Ruggine: %@", (m["t"] as? String) ?? "")
+        #endif
         default:
             break
         }
     }
+
+    #if DEBUG
+    /// Solo quando si prova da Xcode. Ogni programma della scheda grafica si annuncia prima di aspettarlo: se si blocca, si vede quale.
+    private static let diario = """
+        (() => {
+          const manda = t => window.webkit.messageHandlers.app.postMessage({ cosa: 'diario', t: (performance.now() / 1000).toFixed(1) + ' s  ' + t }), testo = a => [...a].map(x => x && x.stack || String(x)).join(' ').slice(0, 800);
+          for (const k of ['error', 'warn']) { const f = console[k]; console[k] = function () { manda(k + ': ' + testo(arguments)); f.apply(console, arguments); }; }
+          addEventListener('error', e => manda('ERRORE ' + e.message + ' riga ' + e.lineno)); addEventListener('unhandledrejection', e => manda('ERRORE ' + testo([e.reason])));
+          const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype; let n = 0, somma = 0;
+          if (G) { const legge = G.getProgramParameter; G.getProgramParameter = function (p, q) { if (q !== this.LINK_STATUS || p.__visto) return legge.call(this, p, q); p.__visto = true; const k = ++n, t = performance.now(); manda('programma ' + k + '...'); const r = legge.call(this, p, q), d = performance.now() - t; somma += d; manda('programma ' + k + (r ? ' pronto in ' : ' SBAGLIATO in ') + d.toFixed(0) + ' ms, in tutto ' + (somma / 1000).toFixed(1) + ' s'); return r; }; }
+          let prima = ''; setInterval(() => { const b = document.getElementById('barra'), a = document.getElementById('avvio'), g = window.__gioco, v = g && g.film.attivo ? 'filmato ' + Math.floor(g.film.t / 5) * 5 + ' s' : (b ? 'avvio ' + b.style.transform : '') + (a && a.classList.contains('pronto') ? ' pronto' : ''); if (v !== prima) manda(prima = v); }, 500);
+        })();
+        """
+    #endif
 
     // MARK: la pagina arriva dall'app, non da internet
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
