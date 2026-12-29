@@ -4,7 +4,7 @@
 export const ARMI = {
   balestrone: { nome: 'Balestrone', modo: 'colpo', danno: 30, cadenza: 2, lungo: 90, v: 95, g: 5, tipo: 'punta', urta: 6, passa: 2, scalda: .07, raffredda: .30, contro: { paguro: .36, madre: .75 } },
   chiodi: { nome: 'Sparachiodi', modo: 'colpo', danno: 6, cadenza: 12, lungo: 55, v: 80, g: 5, largo: .022, tipo: 'punta', urta: .9, scalda: .022, raffredda: .32, contro: { paguro: .4 } },
-  maglio: { nome: 'Maglio', modo: 'maglio', danno: 140, cadenza: .9, lungo: 3.2, v: 0, tipo: 'urto', spinta: 14, urta: 12, scalda: .16, raffredda: .30, contro: { paguro: .4, madre: 1.5 } },
+  maglio: { nome: 'Maglio', modo: 'maglio', danno: 140, cadenza: .9, lungo: 3.2, v: 0, tipo: 'urto', spinta: 14, urta: 12, scalda: .16, raffredda: .30, contro: { paguro: .4, madre: 2.1 } },
   specchio: { nome: 'Specchio', modo: 'raggio', danno: 55, cadenza: 0, lungo: 70, v: 0, tipo: 'fuoco', scalda: .20, raffredda: .34, contro: { paguro: .5 } },
   arpione: { nome: 'Arpione', modo: 'colpo', danno: 75, cadenza: .9, lungo: 80, v: 70, g: 5, grosso: .06, tipo: 'punta', spinta: -7, urta: 7, cavo: 1.2, scalda: .15, raffredda: .30, contro: { paguro: .3, madre: .7 } },
   bidoni: { nome: 'Bidoni', modo: 'lancio', danno: 110, cadenza: .6, lungo: 60, v: 26, g: 9.81, grosso: .3, raggio: 5.5, tipo: 'botto', spinta: 9, arde: 2.5, brace: 12, piazza: 2.2, scalda: .20, raffredda: .28, contro: { paguro: .36, madre: .7 } },
